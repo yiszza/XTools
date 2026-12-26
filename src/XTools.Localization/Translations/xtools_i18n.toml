@@ -214,7 +214,7 @@ extensions_uninstall_body = "Uninstall “{0}”? The extension folder is delete
 
 # 插件市场页
 store_repo_name = "Extension store repository"
-store_repo_placeholder = "https://github.com/user/xtools-plugins or a local folder"
+store_repo_placeholder = "GitHub repository, HTTPS index URL or local folder"
 store_refresh = "Refresh"
 store_check_updates = "Check for updates"
 store_hint = "Use a GitHub repository, HTTPS index.json, legacy Git URL or local folder."
@@ -227,7 +227,7 @@ store_install_name = "Install or update extension"
 store_readme = "View README"
 store_readme_name = "View extension README"
 store_empty = "No extensions available"
-store_empty_hint = "Enter a repository address, then click Refresh."
+store_empty_hint = "Refresh the store or choose another plugin source."
 store_need_repo = "Enter a repository address first."
 store_syncing = "Syncing repository…"
 store_sync_failed = "Sync failed: {0}"

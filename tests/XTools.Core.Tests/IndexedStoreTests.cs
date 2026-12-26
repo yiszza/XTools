@@ -19,8 +19,8 @@ public sealed class IndexedStoreTests : IAsyncLifetime
     private readonly StoreService _store;
     private readonly HttpClient _client;
     private readonly ConcurrentQueue<string> _requests = new();
-    private const string Github = "https://github.com/example/store";
-    private const string Raw = "https://raw.githubusercontent.com/example/store/HEAD/";
+    private static readonly string Github = new Settings.AppSettings().StoreRepositoryUrl;
+    private const string Raw = "https://raw.githubusercontent.com/yiszza/XTools.Store/HEAD/";
     private string Root => Path.Combine(_profile.Paths.Root, "source");
 
     public IndexedStoreTests()
@@ -55,6 +55,21 @@ public sealed class IndexedStoreTests : IAsyncLifetime
         Assert.Null(await _manager.RollbackAsync("sample"));
         Assert.Equal("1.1.0", _manager.GetPluginInfo("sample")!.Version);
         Assert.Empty(Directory.GetDirectories(_profile.Paths.StoreDirectory, "install-*"));
+    }
+
+    [Fact]
+    public async Task DefaultStoreCanRefreshAfterItsIndexIsPublished()
+    {
+        var missing = await _store.SyncAsync(Github);
+        Assert.False(missing.Success);
+        Assert.Null(_store.LoadCached());
+        Assert.Equal([Raw + "index.json"], _requests);
+
+        Directory.CreateDirectory(Root);
+        Write(Path.Combine(Root, "index.json"), new StoreIndex(1, []));
+        var refreshed = await _store.SyncAsync(Github);
+        Assert.True(refreshed.Success, refreshed.Message);
+        Assert.Empty(refreshed.Catalog!.Plugins);
     }
 
     [Fact]
@@ -181,6 +196,8 @@ public sealed class IndexedStoreTests : IAsyncLifetime
             var prefix = url.StartsWith(Raw, StringComparison.Ordinal) ? Raw : "https://mirror.example/store/";
             Assert.StartsWith(prefix, url);
             var path = Path.Combine(root, Uri.UnescapeDataString(url[prefix.Length..]));
+            if (!File.Exists(path))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(File.ReadAllBytes(path)) });
         }
     }

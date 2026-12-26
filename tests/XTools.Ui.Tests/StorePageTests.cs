@@ -137,10 +137,16 @@ public sealed class StorePageTests
         await using var env = new UiTestEnvironment();
         await using var settings = new SettingsService(env.Paths.SettingsFile);
         var page = CreatePage(env, settings);
+        JsonFiles.Write(env.Paths.StoreCatalogFile, new StoreCatalog
+        {
+            Location = "https://github.com/yiszza/XTools.Store", IsIndexed = true,
+        });
         await page.InitializeAsync();
-        Assert.True(page.SourceExpanded);
+        Assert.Equal("https://github.com/yiszza/XTools.Store", page.RepositoryUrl);
+        Assert.False(page.SourceExpanded);
         page.RepositoryUrl = "  ";
         await page.RefreshCommand.ExecuteAsync(null);
+        Assert.True(page.SourceExpanded);
         Assert.Equal(Strings.store_need_repo.CurrentValue, page.StatusMessage);
 
         var repo = Path.Combine(env.Root, "local");
@@ -152,13 +158,29 @@ public sealed class StorePageTests
         Assert.False(page.IsBusy);
         var lastSync = page.LastSyncText;
 
+        page.SourceExpanded = false;
         page.RepositoryUrl = env.Paths.DataDirectory;
         await page.CheckUpdatesCommand.ExecuteAsync(null);
+        Assert.True(page.SourceExpanded);
         Assert.Equal(repo, settings.Snapshot().StoreRepositoryUrl);
-        Assert.Equal(repo, page.CatalogLocation);
         Assert.Equal(lastSync, page.LastSyncText);
+        Assert.Equal(repo, page.CatalogLocation);
         Assert.Equal(Strings.store_missing_plugins.CurrentValue, page.StatusMessage);
         Assert.False(page.IsBusy);
+    }
+
+    [AvaloniaFact]
+    public async Task RefreshDisplaysSkippedPluginWarningAlongsideSummary()
+    {
+        await using var env = new UiTestEnvironment();
+        await using var settings = new SettingsService(env.Paths.SettingsFile);
+        var page = CreatePage(env, settings);
+        var source = Path.Combine(env.Root, "catalog");
+        Directory.CreateDirectory(Path.Combine(source, "plugins", "broken"));
+        page.RepositoryUrl = source;
+        await page.RefreshCommand.ExecuteAsync(null);
+        Assert.Contains("broken", page.StatusMessage);
+        Assert.Contains(string.Format(Strings.store_sync_done.CurrentValue, 0), page.StatusMessage);
     }
 
     private static StorePageViewModel CreatePage(UiTestEnvironment env, SettingsService settings) =>

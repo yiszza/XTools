@@ -56,7 +56,7 @@ When you open a plugin panel, XTools chooses the window width based on its conte
 
 ### Use an extension store
 
-Open **Settings → Extension store**, expand **Plugin source**, enter a public GitHub repository URL such as `https://github.com/owner/XTools.Store`, an HTTPS URL ending in `/index.json`, or a local store directory and choose **Refresh**. GitHub sources use the default branch. The store fetches indexes and icons when browsing and downloads a README when you open it.
+**Settings → Extension store** uses `https://github.com/yiszza/XTools.Store` by default. To switch sources, expand **Plugin source**, enter a public GitHub repository URL, an HTTPS URL ending in `/index.json`, or a local store directory and choose **Refresh**. GitHub sources use the default branch. The store fetches indexes and icons when browsing and downloads a README when you open it.
 
 The default action installs the highest compatible version. Open **Versions** to see the recommended release, compatibility, dates and changes, or select an older version. Before updating or downgrading, check the source and both version numbers in the confirmation window. Updates reuse matching files. If verification fails, refresh and retry. SHA256 checks cannot establish publisher identity, so check the source before switching stores.
 

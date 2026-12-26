@@ -8,6 +8,8 @@ namespace XTools.Core.Settings;
 /// </summary>
 public sealed class AppSettings
 {
+    internal const string DefaultStoreRepositoryUrl = "https://github.com/yiszza/XTools.Store";
+
     /// <summary>
     /// 全局热键，默认 <c>Alt+Space</c>。
     /// Global hotkey, default <c>Alt+Space</c>.
@@ -33,7 +35,7 @@ public sealed class AppSettings
     /// 扩展商店仓库地址，可以是 <c>https://</c> 地址或本地目录。
     /// Store repository location, either an <c>https://</c> URL or a local directory.
     /// </summary>
-    public string StoreRepositoryUrl { get; set; } = string.Empty;
+    public string StoreRepositoryUrl { get; set; } = DefaultStoreRepositoryUrl;
 
     /// <summary>
     /// 外观主题：<c>system</c> 跟随系统、<c>light</c> 浅色、<c>dark</c> 深色。
@@ -236,6 +238,8 @@ public sealed class SettingsService : IAsyncDisposable
     private static void Normalize(AppSettings settings)
     {
         settings.CommandHotkeys ??= new();
+        if (string.IsNullOrWhiteSpace(settings.StoreRepositoryUrl))
+            settings.StoreRepositoryUrl = AppSettings.DefaultStoreRepositoryUrl;
         settings.Hotkey = string.IsNullOrWhiteSpace(settings.Hotkey) ? "Alt+Space" : settings.Hotkey.Trim();
         settings.Theme = AppThemeModes.ToSettingValue(AppThemeModes.Parse(settings.Theme));
         settings.Language = AppLanguages.Normalize(settings.Language);

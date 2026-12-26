@@ -109,6 +109,25 @@ public sealed class SettingsTests
         Assert.Equal(AutoPasteModes.Media, clone.AutoPasteMode);
     }
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"storeRepositoryUrl":""}""")]
+    [InlineData("""{"storeRepositoryUrl":"  "}""")]
+    [InlineData("""{"storeRepositoryUrl":null}""")]
+    public async Task MissingOrBlankStoreSourceUsesDefault(string json)
+    {
+        using var profile = new TestProfile();
+        File.WriteAllText(profile.Paths.SettingsFile, json);
+        await using var settings = new SettingsService(profile.Paths.SettingsFile);
+        settings.Load();
+        Assert.Equal("https://github.com/yiszza/XTools.Store", settings.Snapshot().StoreRepositoryUrl);
+
+        settings.Update(next => next.StoreRepositoryUrl = profile.Paths.Root);
+        await settings.FlushAsync();
+        settings.Load();
+        Assert.Equal(profile.Paths.Root, settings.Snapshot().StoreRepositoryUrl);
+    }
+
     [Fact]
     public async Task UpdateNormalizesBeforePublishing()
     {

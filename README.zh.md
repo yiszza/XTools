@@ -56,7 +56,7 @@ XTools 是一款使用 .NET 和 Avalonia 开发的 Windows x64 启动器。按 *
 
 ### 使用插件市场
 
-进入「设置 → 插件市场」，展开「插件源」，填写公开 GitHub 仓库地址（如 `https://github.com/owner/XTools.Store`）、以 `/index.json` 结尾的 HTTPS 地址或本地仓库根目录，点击「刷新」。XTools 从 GitHub 仓库的默认分支读取索引。浏览市场时只读取索引和图标，打开说明时再获取 README。
+「设置 → 插件市场」默认使用 `https://github.com/yiszza/XTools.Store`。如需切换，展开「插件源」，填写公开 GitHub 仓库地址、以 `/index.json` 结尾的 HTTPS 地址或本地仓库根目录，点击「刷新」。XTools 从 GitHub 仓库的默认分支读取索引。浏览市场时只读取索引和图标，打开说明时再获取 README。
 
 默认安装与当前 XTools 兼容的最高版本。打开「历史版本」可查看推荐版本、兼容性、发布日期和更新说明，也可以选择旧版。更新或降级前，请在确认窗口核对插件来源、当前版本和目标版本。更新会复用本地内容相同的文件，校验失败时请刷新后重试。切换插件源前请核对来源，SHA256 校验无法鉴别发布者身份。
 

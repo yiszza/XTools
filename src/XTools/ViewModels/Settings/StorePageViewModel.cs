@@ -306,6 +306,7 @@ public sealed partial class StorePageViewModel : PluginListViewModel<StoreItemVi
             var cached = await Task.Run(_store.LoadCached).ConfigureAwait(true);
             if (cached is not null && (SourceExpanded || cached.Location == RepositoryUrl.Trim()))
             {
+                StatusMessage = string.Empty;
                 await ApplyCatalogAsync(cached).ConfigureAwait(true);
                 return;
             }
@@ -353,11 +354,12 @@ public sealed partial class StorePageViewModel : PluginListViewModel<StoreItemVi
             if (result.Success && result.Catalog is not null)
             {
                 _settings.Update(settings => settings.StoreRepositoryUrl = url);
-                await ApplyCatalogAsync(result.Catalog).ConfigureAwait(true);
                 StatusMessage = result.Message;
+                await ApplyCatalogAsync(result.Catalog).ConfigureAwait(true);
             }
             else
             {
+                SourceExpanded = true;
                 StatusMessage = result.Message;
             }
         }
@@ -474,7 +476,8 @@ public sealed partial class StorePageViewModel : PluginListViewModel<StoreItemVi
             : string.Format(Strings.store_last_sync.CurrentValue, catalog.SyncedAt.ToString("yyyy-MM-dd HH:mm"));
         if (catalog.Warnings.Count > 0)
         {
-            StatusMessage = string.Join(LocalizationText.SentenceSeparator, catalog.Warnings.Take(3));
+            StatusMessage = string.Join(LocalizationText.SentenceSeparator,
+                catalog.Warnings.Take(3).Prepend(StatusMessage).Where(message => !string.IsNullOrWhiteSpace(message)));
         }
     }
 
