@@ -60,6 +60,16 @@ public sealed class WindowServiceTests
             Assert.True(Win32.HasClipboardImage(available => available == id));
     }
 
+    [Fact]
+    public void PasteRequiresTheSameForegroundWindowAndClipboardRevision()
+    {
+        Assert.True(WindowService.CanPaste(10, 10, 12, 12));
+        Assert.False(WindowService.CanPaste(10, 11, 12, 12));
+        Assert.False(WindowService.CanPaste(10, 10, 12, 13));
+        Assert.False(WindowService.CanPaste(0, 0, 12, 12));
+        Assert.False(WindowService.CanPaste(10, 10, 0, 0));
+    }
+
     [AvaloniaFact]
     public void 直接显示的窗口仍可通过服务隐藏()
     {

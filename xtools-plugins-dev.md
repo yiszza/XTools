@@ -391,7 +391,7 @@ The host identifies a binding by `pluginId:commandId`. Quick Note uses `quick-no
 | `ui` | Shows the launcher without importing the clipboard, then calls `CreateLayout` with empty input. Provide a useful empty state. |
 | `results` | Shows the launcher, seeds the search with the first keyword or the command name, and refreshes that command. The user still chooses a result. |
 
-For an action, `PreserveLauncherOnHotkey` defaults to `false`. The normal hotkey path closes an open plugin layout before dispatch. Quick Note sets it to `true` so an ongoing task stays visible. This also skips the usual refresh after `CopyText` or `KeepOpen`. The host still applies the returned action. Returning `Hide` or `PasteText` will hide the launcher.
+For an action, `PreserveLauncherOnHotkey` defaults to `false`. The normal hotkey path closes an open plugin layout before dispatch. Quick Note sets it to `true` so an ongoing task stays visible. This also skips the usual refresh after `CopyText` or `KeepOpen`. The host still applies the returned action. Returning `Hide` hides the launcher. `PasteText` hides it after a successful clipboard write to a valid paste target.
 
 A command that normally needs pasted files should handle empty input explicitly. Check [MainViewModel.Activation](src/XTools/ViewModels/Main/MainViewModel.Activation.cs) for dispatch and [CommandActivationTests](tests/XTools.Ui.Tests/CommandActivationTests.cs) for coverage.
 
@@ -441,7 +441,7 @@ Map each command ID to the correct interface in `GetHandlers()`. An [IActionComm
 | `KeepOpen(message)` | Leaves the launcher in its current state and requests a toast for nonempty text |
 | `Hide()` | Hides the launcher and resets the search |
 | `CopyText(text)` | Writes the clipboard and requests a success or failure toast |
-| `PasteText(text)` | Writes the clipboard, hides the launcher and sends the paste shortcut |
+| `PasteText(text)` | Writes the text and hides the launcher when a target exists. Sends the paste shortcut only if the intended window is in front and the clipboard is unchanged |
 | `OpenUrl(url)` | Validates an absolute HTTP or HTTPS URL and opens it through the shell |
 | `OpenPath(path)`, `ShowInFolder(path)` | Opens a local target or asks Explorer to locate it |
 

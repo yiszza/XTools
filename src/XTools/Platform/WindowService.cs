@@ -597,10 +597,21 @@ public sealed class WindowService : IDisposable
                 break;
 
             case CommandAction.PasteText paste:
-                Win32.SetClipboardText(paste.Text);
+                var target = _visible || _window.IsVisible ? _previousForeground : Win32.GetForegroundWindow();
+                if (target == 0 || !Win32.IsWindow(target) || !Win32.SetClipboardText(paste.Text))
+                {
+                    ToastRequested?.Invoke(this, Strings.toast_copy_failed.CurrentValue);
+                    break;
+                }
+
+                var sequence = Win32.GetClipboardSequenceNumber();
                 HideAfterCommand();
                 await Task.Delay(120).ConfigureAwait(true);
-                Win32.SendPasteShortcut();
+                if (!_disposed && !_visible && !_window.IsVisible && Win32.GetClipboardText() == paste.Text &&
+                    CanPaste(target, Win32.GetForegroundWindow(), sequence, Win32.GetClipboardSequenceNumber()))
+                {
+                    Win32.SendPasteShortcut();
+                }
                 break;
 
             case CommandAction.OpenUrl openUrl:
@@ -634,6 +645,9 @@ public sealed class WindowService : IDisposable
                 break;
         }
     }
+
+    internal static bool CanPaste(nint target, nint foreground, uint sequence, uint currentSequence) =>
+        target != 0 && target == foreground && sequence != 0 && sequence == currentSequence;
 
     internal static bool IsWebUrl(string? target) =>
         Uri.TryCreate(target, UriKind.Absolute, out var uri) &&
