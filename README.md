@@ -1,8 +1,15 @@
 # XTools
 
-[Chinese](README.zh.md) · [Plugin development](xtools-plugins-dev.md) · [Contributor guide](AGENT.md)
+[中文](README.zh.md) · [Plugin development](xtools-plugins-dev.md) · [Contributor guide](AGENT.md)
 
 XTools is a Windows x64 launcher built with .NET and Avalonia. Press **Alt+Space** to search for an app, calculate a value, retrieve clipboard entries or run a plugin. Commands can act on text, images and files.
+
+| Light mode | Dark mode |
+| :---: | :---: |
+| [![XTools launcher in light mode](docs/screenshots/home-light.png)](docs/screenshots/home-light.png) | [![XTools launcher in dark mode](docs/screenshots/home-dark.png)](docs/screenshots/home-dark.png) |
+| [![Sample file search results in light mode](docs/screenshots/file-search-light.png)](docs/screenshots/file-search-light.png) | [![Sample file search results in dark mode](docs/screenshots/file-search-dark.png)](docs/screenshots/file-search-dark.png) |
+
+The second row shows the **File Search** plugin with sample file names, paths and sizes.
 
 ## Get started
 

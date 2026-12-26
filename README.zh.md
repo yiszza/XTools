@@ -4,6 +4,13 @@
 
 XTools 是一款使用 .NET 和 Avalonia 开发的 Windows x64 启动器。按 **Alt+Space** 就能查找应用、计算表达式、找回剪贴板内容或运行插件。插件可以处理文本、图片和文件。
 
+| 浅色模式 | 深色模式 |
+| :---: | :---: |
+| [![XTools 启动器浅色模式首页](docs/screenshots/zh/home-light.png)](docs/screenshots/zh/home-light.png) | [![XTools 启动器深色模式首页](docs/screenshots/zh/home-dark.png)](docs/screenshots/zh/home-dark.png) |
+| [![浅色模式下的文件搜索示例](docs/screenshots/zh/file-search-light.png)](docs/screenshots/zh/file-search-light.png) | [![深色模式下的文件搜索示例](docs/screenshots/zh/file-search-dark.png)](docs/screenshots/zh/file-search-dark.png) |
+
+第二行展示「文件搜索」插件。图中的文件名、路径和大小均为示例数据。
+
 ## 开始使用
 
 如果你已有发布包，请保留完整的目录结构，运行其中的 **XTools.exe**。首次运行时，欢迎窗口会显示当前快捷键。点击「打开搜索框」即可试用，按 Esc 可直接关闭欢迎窗口。XTools 常驻系统托盘，可以从托盘菜单打开设置或退出程序。如果你下载的是源码，请先看[从源码构建](#从源码构建)。
