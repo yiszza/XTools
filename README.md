@@ -55,7 +55,11 @@ When you open a plugin panel, XTools chooses the window width based on its conte
 
 ### Use an extension store
 
-Open **Settings → Extension store**, expand **Plugin source**, enter a Git repository URL or a local directory and choose **Refresh**. The source must contain a `plugins` directory. For example, the Quick Note package would appear at `plugins/quick-note/plugin.json`. Select the source root in the store and the individual package folder for a local installation.
+Open **Settings → Extension store**, expand **Plugin source**, enter a public GitHub repository URL such as `https://github.com/owner/XTools.Store`, an HTTPS URL ending in `/index.json`, or a local store directory and choose **Refresh**. GitHub sources use the default branch. The store fetches indexes and icons when browsing and downloads a README when you open it.
+
+The default action installs the highest compatible version. Open **Versions** to review dates and changes or select and confirm a downgrade. Updates reuse matching files. If verification fails, refresh and retry. SHA256 checks cannot establish publisher identity, so check the source before switching stores.
+
+Legacy stores still support `plugins/<id>/plugin.json`. Use the HTTPS clone URL ending in `.git` for a legacy GitHub repository without an index. To install one plugin locally, select the version directory containing `plugin.json`.
 
 ### Assign a global command shortcut
 

@@ -1,5 +1,10 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using XTools.Core;
+using XTools.Core.Store;
 using XTools.Localization;
 using XTools.ViewModels;
 
@@ -46,34 +51,108 @@ public partial class StorePage : UserControl
             return;
         }
 
-        var tags = item.Info.Tags.Count == 0
+        await ConfirmInstallAsync(item, null);
+    }
+
+    private async void OnVersionsClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: StoreItemViewModel item } ||
+            TopLevel.GetTopLevel(this) is not Window owner)
+            return;
+
+        var versions = await ViewModel.LoadVersionsAsync(item);
+        if (versions.Count == 0 || !owner.IsVisible)
+            return;
+        var dialog = CreateVersionsDialog(item, versions);
+        if (await dialog.ShowDialog<StoreVersion?>(owner) is { } selected)
+            await ConfirmInstallAsync(item, selected);
+    }
+
+    internal static Window CreateVersionsDialog(StoreItemViewModel item, IReadOnlyList<StoreVersion> versions)
+    {
+        var list = new StackPanel { Spacing = 18, Margin = new Thickness(20) };
+        var dialog = new Window
+        {
+            Title = $"{item.Name} · {Strings.store_versions.CurrentValue}",
+            Width = 500,
+            Height = 380,
+            MinWidth = 380,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new ScrollViewer { Content = list },
+        };
+
+        foreach (var version in versions)
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
+            var text = new StackPanel { Spacing = 4 };
+            text.Children.Add(new TextBlock
+            {
+                Text = $"v{version.Version}   {version.PublishedAt}",
+                FontWeight = FontWeight.SemiBold,
+                TextWrapping = TextWrapping.Wrap,
+            });
+            if (!string.IsNullOrWhiteSpace(version.Changelog))
+                text.Children.Add(new TextBlock { Text = version.Changelog, TextWrapping = TextWrapping.Wrap });
+            row.Children.Add(text);
+            var installed = SemVer.TryParse(item.InstalledVersion, out var current) &&
+                SemVer.TryParse(version.Version, out var target) && current == target;
+            var select = new Button
+            {
+                Content = item.VersionAction(version),
+                IsEnabled = version.Compatible && !installed,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            select.Click += (_, _) => dialog.Close(version);
+            Grid.SetColumn(select, 1);
+            row.Children.Add(select);
+            list.Children.Add(row);
+        }
+        return dialog;
+    }
+
+    private async Task ConfirmInstallAsync(StoreItemViewModel item, StoreVersion? version)
+    {
+        var action = version is null ? item.ButtonText : item.VersionAction(version);
+        var downgradeFrom = version is not null && SemVer.TryParse(item.InstalledVersion, out var current) &&
+            SemVer.TryParse(version.Version, out var target) && target < current ? item.InstalledVersion : null;
+        var displayTags = item.Info.GetTags();
+        var tags = displayTags.Count == 0
             ? null
-            : string.Format(Strings.store_tags.CurrentValue, string.Join(UiText.ListSeparator, item.Info.Tags));
+            : string.Format(Strings.store_tags.CurrentValue, string.Join(UiText.ListSeparator, displayTags));
         var newline = Environment.NewLine;
         var message = string.Format(
             Strings.store_confirm_body.CurrentValue,
-            item.ButtonText,
+            action,
             item.Name,
-            item.VersionText,
+            version is null ? item.VersionText : "v" + version.Version,
             newline,
             tags is null ? newline : newline + tags + newline);
         if (await DialogHelper.ConfirmAsync(
                 this,
                 Strings.store_confirm_title.CurrentValue,
                 message,
-                item.ButtonText))
+                action))
         {
-            await ViewModel.InstallCommand.ExecuteAsync(item);
+            await ViewModel.InstallVersionAsync(item, version, downgradeFrom);
         }
     }
 
-    private void OnReadmeClick(object? sender, RoutedEventArgs e)
+    private async void OnReadmeClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: StoreItemViewModel item })
         {
             return;
         }
 
+        try
+        {
+            await ViewModel.PrepareReadmeAsync(item);
+        }
+        catch (Exception ex)
+        {
+            ViewModel.StatusMessage = string.Format(Strings.store_sync_failed.CurrentValue, ex.Message);
+            return;
+        }
         var owner = TopLevel.GetTopLevel(this) as Window;
         var error = ReadmeWindow.Show(owner, item.Name, item.Info.FolderPath);
         if (error is not null)

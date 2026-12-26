@@ -62,12 +62,14 @@
                   <TextBlock Grid.Row="2" Text="{Binding TagsText}" TextTrimming="CharacterEllipsis" FontSize="12"
                              Foreground="{DynamicResource XFTextSecondaryBrush}" ToolTip.Tip="{Binding TagsText}" IsVisible="{Binding HasTags}" />
                   <Border Grid.Row="3" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource XFCardBorderBrush}" Padding="0,10,0,0">
-                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
                       <TextBlock Text="{Binding InstallStateText}" IsVisible="{Binding HasUpdate}" Foreground="{DynamicResource XFTextSecondaryBrush}"
                                  VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis" />
                       <Button Grid.Column="1" Classes="text" Content="{echoes:Translate {x:Static l:Strings.store_readme}}"
                               IsVisible="{Binding HasReadme}" Click="OnReadmeClick" />
-                      <Button Grid.Column="2" Classes.accent="{Binding CanInstall}" Content="{Binding ButtonText}"
+                      <Button Grid.Column="2" Classes="text" Content="{echoes:Translate {x:Static l:Strings.store_versions}}"
+                              IsVisible="{Binding HasVersions}" Click="OnVersionsClick" />
+                      <Button Grid.Column="3" Classes.accent="{Binding CanInstall}" Content="{Binding ButtonText}"
                               IsEnabled="{Binding CanInstall}" Click="OnInstallClick" MinWidth="82" HorizontalContentAlignment="Center"
                               AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.store_install_name}}" />
                     </Grid>

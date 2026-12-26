@@ -58,33 +58,7 @@ public static class PluginReadme
                     Path.GetFileName(file).EndsWith(".md", StringComparison.OrdinalIgnoreCase) &&
                     Path.GetFileName(file).StartsWith("readme", StringComparison.OrdinalIgnoreCase))
                 .ToList();
-            if (candidates.Count == 0)
-            {
-                return null;
-            }
-
-            culture ??= CultureInfo.CurrentUICulture;
-            foreach (var name in LocalizedNames(culture))
-            {
-                var localized = MatchName(candidates, name);
-                if (localized is not null)
-                {
-                    return localized;
-                }
-            }
-
-            foreach (var name in PreferredNames)
-            {
-                var preferred = MatchName(candidates, name);
-                if (preferred is not null)
-                {
-                    return preferred;
-                }
-            }
-
-            return candidates
-                .OrderBy(static file => file, StringComparer.OrdinalIgnoreCase)
-                .FirstOrDefault();
+            return SelectName(candidates, culture);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -345,6 +319,37 @@ public static class PluginReadme
             error = string.Format(Strings.readme_unreadable.CurrentValue, ex.Message);
             return false;
         }
+    }
+
+    internal static string? SelectName(List<string> candidates, CultureInfo? culture = null)
+    {
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+
+        culture ??= CultureInfo.CurrentUICulture;
+        foreach (var name in LocalizedNames(culture))
+        {
+            var localized = MatchName(candidates, name);
+            if (localized is not null)
+            {
+                return localized;
+            }
+        }
+
+        foreach (var name in PreferredNames)
+        {
+            var preferred = MatchName(candidates, name);
+            if (preferred is not null)
+            {
+                return preferred;
+            }
+        }
+
+        return candidates
+            .OrderBy(static file => file, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault();
     }
 
     private static bool IsMarkdownPath(string path)

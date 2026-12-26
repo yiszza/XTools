@@ -32,12 +32,32 @@ public sealed class StoreItemViewModel : IconCarrierViewModel
     /// 图标服务。
     /// Icon service.
     /// </param>
-    public StoreItemViewModel(StorePluginInfo info, IconService icons)
+    public StoreItemViewModel(StorePluginInfo info, IconService icons, StoreService? store = null)
     {
         Info = info;
         Glyph = "\uE719";
-        _ = LoadIconAsync(icons, null, info.IconPath, 40);
-        HasReadme = PluginReadme.Find(info.FolderPath) is not null;
+        _ = LoadStoreIconAsync(icons, store);
+        HasReadme = info.Index is { } index ? index.Release.Readmes.Length > 0 : PluginReadme.Find(info.FolderPath) is not null;
+    }
+
+    public bool HasVersions => Info.Index is not null;
+    public string? InstalledVersion => _installedVersion;
+
+    private async Task LoadStoreIconAsync(IconService icons, StoreService? store)
+    {
+        var path = store is null ? Info.IconPath : await store.GetIconAsync(Info);
+        await LoadIconAsync(icons, null, path, 40);
+    }
+
+    public string VersionAction(StoreVersion release)
+    {
+        if (!release.Compatible)
+            return Strings.store_incompatible.CurrentValue;
+        if (!SemVer.TryParse(_installedVersion, out var current) || !SemVer.TryParse(release.Version, out var target))
+            return Strings.common_install.CurrentValue;
+        if (target < current)
+            return Strings.store_downgrade.CurrentValue;
+        return target == current ? Strings.common_installed.CurrentValue : Strings.common_update.CurrentValue;
     }
 
     /// <summary>
@@ -373,18 +393,21 @@ public sealed partial class StorePageViewModel : PluginListViewModel<StoreItemVi
     /// A task that represents the installation.
     /// </returns>
     [RelayCommand]
-    private async Task InstallAsync(StoreItemViewModel? item)
+    private Task InstallAsync(StoreItemViewModel? item) => InstallVersionAsync(item, null, null);
+
+    public async Task InstallVersionAsync(StoreItemViewModel? item, StoreVersion? release, string? downgradeFrom)
     {
-        if (item is null || IsBusy || !item.CanInstall)
+        if (item is null || IsBusy || (release is null ? !item.CanInstall : !release.Compatible))
         {
             return;
         }
 
         IsBusy = true;
-        StatusMessage = string.Format(Strings.store_busy.CurrentValue, item.ButtonText, item.Name);
+        var action = release is null ? item.ButtonText : item.VersionAction(release);
+        StatusMessage = string.Format(Strings.store_busy.CurrentValue, action, item.Name);
         try
         {
-            var result = await Task.Run(() => _plugins.InstallFromStoreAsync(item.Info.FolderPath)).ConfigureAwait(true);
+            var result = await Task.Run(() => _store.InstallAsync(_plugins, item.Info, release?.Version, downgradeFrom)).ConfigureAwait(true);
             await ReloadInstalledVersionsAsync().ConfigureAwait(true);
             StatusMessage = result.Message;
         }
@@ -399,6 +422,31 @@ public sealed partial class StorePageViewModel : PluginListViewModel<StoreItemVi
         }
     }
 
+    public async Task<IReadOnlyList<StoreVersion>> LoadVersionsAsync(StoreItemViewModel item)
+    {
+        if (IsBusy || item.Info.Index is null)
+            return [];
+        IsBusy = true;
+        StatusMessage = Strings.store_loading_versions.CurrentValue;
+        try
+        {
+            var versions = await _store.GetVersionsAsync(item.Info.Index);
+            StatusMessage = string.Empty;
+            return versions;
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = string.Format(Strings.store_sync_failed.CurrentValue, ex.Message);
+            return [];
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public Task PrepareReadmeAsync(StoreItemViewModel item) => _store.PrepareReadmeAsync(item.Info);
+
     private async Task ApplyCatalogAsync(StoreCatalog catalog)
     {
         var installed = await Task.Run(_plugins.GetPluginInfos).ConfigureAwait(true);
@@ -407,7 +455,7 @@ public sealed partial class StorePageViewModel : PluginListViewModel<StoreItemVi
         Items.Clear();
         foreach (var plugin in catalog.Plugins)
         {
-            var item = new StoreItemViewModel(plugin, _icons);
+            var item = new StoreItemViewModel(plugin, _icons, _store);
             item.SetInstalledVersion(versions.TryGetValue(plugin.Id, out var version) ? version : null);
             Items.Add(item);
         }

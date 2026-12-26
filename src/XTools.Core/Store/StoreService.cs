@@ -96,6 +96,8 @@ public sealed class StorePluginInfo
     /// </summary>
     public required string FolderPath { get; init; }
 
+    public IndexedPlugin? Index { get; init; }
+
     /// <summary>
     /// 包含的命令返回类型。
     /// The return types of the contained commands.
@@ -126,6 +128,8 @@ public sealed class StoreCatalog
     /// The git commit that was synced (null for a local non-git directory).
     /// </summary>
     public string? Commit { get; init; }
+
+    public bool IsIndexed { get; init; }
 
     /// <summary>
     /// 扩展列表。
@@ -166,12 +170,12 @@ public sealed class StoreSyncResult
 }
 
 /// <summary>
-/// 扩展商店：把 Git 仓库或本地目录同步到 <c>store\repo</c>，并扫描 <c>plugins/*/plugin.json</c>。
+/// 同步静态索引或扫描旧版插件仓库。
 /// 所有方法都在后台线程调用。
-/// Store: syncs a Git repository or local directory into <c>store\repo</c> and scans <c>plugins/*/plugin.json</c>.
+/// Reads a static index or scans a legacy repository.
 /// All methods are called on background threads.
 /// </summary>
-public sealed class StoreService
+public sealed partial class StoreService
 {
     private readonly SemaphoreSlim _syncGate = new(1, 1);
     private readonly AppPaths _paths;
@@ -206,7 +210,7 @@ public sealed class StoreService
     public StoreCatalog? LoadCached()
     {
         var catalog = JsonFiles.Read<StoreCatalog>(_paths.StoreCatalogFile, _logger);
-        if (catalog is null || !Uri.TryCreate(catalog.Location, UriKind.Absolute, out var uri) ||
+        if (catalog is null || catalog.IsIndexed || !Uri.TryCreate(catalog.Location, UriKind.Absolute, out var uri) ||
             uri.Scheme != Uri.UriSchemeHttps)
             return catalog;
 
@@ -256,70 +260,8 @@ public sealed class StoreService
         {
             await _syncGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             entered = true;
-            var repoPath = await Task.Run(() => PrepareRepository(location, cancellationToken), cancellationToken)
-                .ConfigureAwait(false);
-
-            var pluginsPath = Path.Combine(repoPath, "plugins");
-            if (!Directory.Exists(pluginsPath))
-            {
-                return new StoreSyncResult { Success = false, Message = Strings.store_missing_plugins.CurrentValue };
-            }
-
-            var catalog = new StoreCatalog
-            {
-                SyncedAt = DateTimeOffset.Now,
-                Location = location,
-                Commit = TryGetCommit(repoPath),
-            };
-
-            var seen = new Dictionary<string, int>(StringComparer.Ordinal);
-            foreach (var directory in Directory.EnumerateDirectories(pluginsPath))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var folderName = Path.GetFileName(directory);
-                var loaded = ManifestLoader.Load(directory, AppInfo.HostSemVer);
-                if (!loaded.IsValid || loaded.Descriptor is null)
-                {
-                    catalog.Warnings.Add(string.Format(
-                        Strings.store_skip_entry.CurrentValue,
-                        folderName,
-                        string.Join(LocalizationText.SentenceSeparator, loaded.Errors)));
-                    continue;
-                }
-
-                if (!string.Equals(loaded.Descriptor.Id, folderName, StringComparison.Ordinal))
-                {
-                    catalog.Warnings.Add(string.Format(Strings.store_skip_mismatch.CurrentValue, folderName, loaded.Descriptor.Id));
-                    continue;
-                }
-
-                seen[loaded.Descriptor.Id] = seen.TryGetValue(loaded.Descriptor.Id, out var count) ? count + 1 : 1;
-                catalog.Plugins.Add(new StorePluginInfo
-                {
-                    Id = loaded.Descriptor.Id,
-                    Name = loaded.Descriptor.Manifest.Name!,
-                    Version = loaded.Descriptor.Version,
-                    Description = loaded.Descriptor.Manifest.Description,
-                    Author = loaded.Descriptor.Manifest.Author,
-                    Tags = loaded.Descriptor.Tags,
-                    Locales = loaded.Descriptor.Manifest.Locales,
-                    IconPath = loaded.Descriptor.IconPath,
-                    FolderPath = directory,
-                    ReturnTypes = loaded.Descriptor.Commands.Select(command => command.ReturnType).Distinct().ToList(),
-                });
-            }
-
-            var duplicates = seen.Where(pair => pair.Value > 1).Select(pair => pair.Key).ToHashSet(StringComparer.Ordinal);
-            if (duplicates.Count > 0)
-            {
-                foreach (var duplicate in duplicates)
-                {
-                    catalog.Warnings.Add(string.Format(Strings.store_duplicate.CurrentValue, duplicate));
-                }
-
-                catalog.Plugins.RemoveAll(plugin => duplicates.Contains(plugin.Id));
-            }
-
+            var catalog = await ReadIndexedCatalogAsync(location, cancellationToken).ConfigureAwait(false)
+                ?? await ReadLegacyCatalogAsync(location, cancellationToken).ConfigureAwait(false);
             catalog.Plugins.Sort(static (left, right) => string.Compare(left.Name, right.Name, StringComparison.CurrentCulture));
 
             await JsonFiles.WriteAsync(_paths.StoreCatalogFile, catalog, cancellationToken, _logger).ConfigureAwait(false);
@@ -348,7 +290,12 @@ public sealed class StoreService
         {
             return new StoreSyncResult { Success = false, Message = Strings.store_sync_cancelled.CurrentValue };
         }
-        catch (Exception ex) when (ex is LibGit2SharpException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (DirectoryNotFoundException ex)
+        {
+            return new StoreSyncResult { Success = false, Message = ex.Message };
+        }
+        catch (Exception ex) when (ex is LibGit2SharpException or IOException or UnauthorizedAccessException
+            or InvalidOperationException or InvalidDataException or System.Text.Json.JsonException or HttpRequestException or ArgumentException)
         {
             _logger.LogWarning(ex, "同步扩展仓库失败：{Location}", location);
             return new StoreSyncResult { Success = false, Message = string.Format(Strings.store_unreachable.CurrentValue, ex.Message) };
@@ -358,6 +305,75 @@ public sealed class StoreService
             if (entered)
                 _syncGate.Release();
         }
+    }
+
+    private async Task<StoreCatalog> ReadLegacyCatalogAsync(string location, CancellationToken cancellationToken)
+    {
+        var repoPath = await Task.Run(() => PrepareRepository(location, cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
+
+        var pluginsPath = Path.Combine(repoPath, "plugins");
+        if (!Directory.Exists(pluginsPath))
+        {
+            throw new DirectoryNotFoundException(Strings.store_missing_plugins.CurrentValue);
+        }
+
+        var catalog = new StoreCatalog
+        {
+            SyncedAt = DateTimeOffset.Now,
+            Location = location,
+            Commit = TryGetCommit(repoPath),
+        };
+
+        var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var directory in Directory.EnumerateDirectories(pluginsPath))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var folderName = Path.GetFileName(directory);
+            var loaded = ManifestLoader.Load(directory, AppInfo.HostSemVer);
+            if (!loaded.IsValid || loaded.Descriptor is null)
+            {
+                catalog.Warnings.Add(string.Format(
+                    Strings.store_skip_entry.CurrentValue,
+                    folderName,
+                    string.Join(LocalizationText.SentenceSeparator, loaded.Errors)));
+                continue;
+            }
+
+            if (!string.Equals(loaded.Descriptor.Id, folderName, StringComparison.Ordinal))
+            {
+                catalog.Warnings.Add(string.Format(Strings.store_skip_mismatch.CurrentValue, folderName, loaded.Descriptor.Id));
+                continue;
+            }
+
+            seen[loaded.Descriptor.Id] = seen.TryGetValue(loaded.Descriptor.Id, out var count) ? count + 1 : 1;
+            catalog.Plugins.Add(new StorePluginInfo
+            {
+                Id = loaded.Descriptor.Id,
+                Name = loaded.Descriptor.Manifest.Name!,
+                Version = loaded.Descriptor.Version,
+                Description = loaded.Descriptor.Manifest.Description,
+                Author = loaded.Descriptor.Manifest.Author,
+                Tags = loaded.Descriptor.Tags,
+                Locales = loaded.Descriptor.Manifest.Locales,
+                IconPath = loaded.Descriptor.IconPath,
+                FolderPath = directory,
+                ReturnTypes = loaded.Descriptor.Commands.Select(command => command.ReturnType).Distinct().ToList(),
+            });
+        }
+
+        var duplicates = seen.Where(pair => pair.Value > 1).Select(pair => pair.Key).ToHashSet(StringComparer.Ordinal);
+        if (duplicates.Count > 0)
+        {
+            foreach (var duplicate in duplicates)
+            {
+                catalog.Warnings.Add(string.Format(Strings.store_duplicate.CurrentValue, duplicate));
+            }
+
+            catalog.Plugins.RemoveAll(plugin => duplicates.Contains(plugin.Id));
+        }
+
+        return catalog;
     }
 
     private string PrepareRepository(string location, CancellationToken cancellationToken)

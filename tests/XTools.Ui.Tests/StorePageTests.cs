@@ -1,4 +1,7 @@
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.Logging.Abstractions;
 using XTools.Core;
 using XTools.Core.Settings;
@@ -6,12 +9,51 @@ using XTools.Core.Store;
 using XTools.Localization;
 using XTools.Platform;
 using XTools.ViewModels;
+using XTools.Views.Settings;
 using Xunit;
 
 namespace XTools.Ui.Tests;
 
 public sealed class StorePageTests
 {
+    [AvaloniaFact]
+    public async Task HistoryShowsCompatibilityAndReturnsOnlyTheSelectedDowngrade()
+    {
+        await using var env = new UiTestEnvironment();
+        var current = new StoreVersion { Id = "sample", Name = "Sample", Version = "2.0.0", FilesSha256 = new string('a', 64) };
+        var older = current with { Version = "1.0.0", Changelog = "First version" };
+        var future = current with { Version = "3.0.0", MinHostVersion = "99.0.0" };
+        var item = new StoreItemViewModel(new StorePluginInfo
+        {
+            Id = current.Id, Name = current.Name, Version = current.Version, FolderPath = env.Root,
+            Index = new IndexedPlugin(env.Root, new string('b', 64), current),
+        }, new IconService(NullLogger<IconService>.Instance));
+        item.SetInstalledVersion(current.Version);
+        Assert.True(item.HasVersions);
+        Assert.False(item.CanInstall);
+
+        var owner = new Window();
+        var dialog = StorePage.CreateVersionsDialog(item, [future, current, older]);
+        try
+        {
+            owner.Show();
+            var selection = dialog.ShowDialog<StoreVersion?>(owner);
+            dialog.UpdateLayout();
+            var buttons = dialog.GetVisualDescendants().OfType<Button>().ToArray();
+            Assert.Contains(buttons, b => !b.IsEnabled && Equals(b.Content, Strings.store_incompatible.CurrentValue));
+            Assert.Contains(buttons, b => !b.IsEnabled && Equals(b.Content, Strings.common_installed.CurrentValue));
+            var downgrade = Assert.Single(buttons, b => Equals(b.Content, Strings.store_downgrade.CurrentValue));
+            Assert.True(downgrade.IsEnabled);
+            downgrade.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Same(older, await selection);
+        }
+        finally
+        {
+            if (dialog.IsVisible) dialog.Close();
+            owner.Close();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(null, "1.0.0", false, true)]
     [InlineData("1.0.0", "1.0.0", false, false)]

@@ -238,8 +238,11 @@ public sealed partial class PluginManager
     public Task<InstallResult> InstallFromStoreAsync(string sourceFolder, CancellationToken cancellationToken = default) =>
         InstallAsync(sourceFolder, reinstallSameVersion: false, cancellationToken);
 
+    internal Task<InstallResult> InstallSelectedVersionAsync(string sourceFolder, string? downgradeFrom, CancellationToken token) =>
+        InstallAsync(sourceFolder, false, token, downgradeFrom);
+
     private async Task<InstallResult> InstallAsync(
-        string sourceFolder, bool reinstallSameVersion, CancellationToken cancellationToken)
+        string sourceFolder, bool reinstallSameVersion, CancellationToken cancellationToken, string? downgradeFrom = null)
     {
         string source;
         try
@@ -270,7 +273,7 @@ public sealed partial class PluginManager
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            result = await InstallLockedAsync(source, loaded.Descriptor, reinstallSameVersion, cancellationToken).ConfigureAwait(false);
+            result = await InstallLockedAsync(source, loaded.Descriptor, reinstallSameVersion, downgradeFrom, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -285,6 +288,7 @@ public sealed partial class PluginManager
         string source,
         PluginDescriptor descriptor,
         bool reinstallSameVersion,
+        string? downgradeFrom,
         CancellationToken cancellationToken)
     {
         var targetDirectory = Path.Combine(_paths.PluginsDirectory, descriptor.Id, descriptor.Version);
@@ -321,7 +325,7 @@ public sealed partial class PluginManager
                 };
             }
 
-            if (incomingVersion < installedVersion)
+            if (incomingVersion < installedVersion && downgradeFrom != existing.Version)
             {
                 return new InstallResult
                 {

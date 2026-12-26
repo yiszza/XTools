@@ -55,7 +55,11 @@ XTools 是一款使用 .NET 和 Avalonia 开发的 Windows x64 启动器。按 *
 
 ### 使用插件市场
 
-进入「设置 → 插件市场」，展开「插件源」，填入 Git 仓库地址或本地目录，点击「刷新」。来源根目录下应有 `plugins` 子目录。例如，Quick Note 的清单位于 `plugins/quick-note/plugin.json`。配置市场时选择包含 `plugins` 的根目录，从本地安装单个插件时则选择 `quick-note` 目录。
+进入「设置 → 插件市场」，展开「插件源」，填写公开 GitHub 仓库地址（如 `https://github.com/owner/XTools.Store`）、以 `/index.json` 结尾的 HTTPS 地址或本地仓库根目录，点击「刷新」。XTools 从 GitHub 仓库的默认分支读取索引。浏览市场时只读取索引和图标，打开说明时再获取 README。
+
+默认安装与当前 XTools 兼容的最高版本。「历史版本」列出发布日期和更新说明，可手动选择旧版并确认降级。更新会复用本地内容相同的文件，校验失败时请刷新后重试。切换插件源前请核对来源，SHA256 校验无法鉴别发布者身份。
+
+旧版仓库仍可使用 `plugins/<id>/plugin.json` 目录布局。对于没有索引的旧版 GitHub 仓库，填写带 `.git` 后缀的 HTTPS 克隆地址。单个插件也可以从直接包含 `plugin.json` 的版本目录本地安装。
 
 ### 为命令绑定全局快捷键
 
