@@ -512,14 +512,7 @@ public partial class MainWindow : Window, IWindowActions
 
             // 剪贴板没有变化（或内容不可用）时恢复本次运行的最后一次搜索。
             // When the clipboard did not change (or its content is unusable), restore the last search of this run.
-            if (
-                !_viewModel.IsLayoutOpen
-                && !_viewModel.HasQueryText
-                && !string.IsNullOrWhiteSpace(_lastSearchText)
-            )
-            {
-                _viewModel.QueryText = _lastSearchText;
-            }
+            _viewModel.RestoreSearchText(_lastSearchText);
 
             _lastClipboardSequence = Win32.GetClipboardSequenceNumber();
             _hasClipboardBaseline = true;

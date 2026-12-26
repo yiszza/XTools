@@ -95,8 +95,9 @@ public sealed class CommandActivationTests
             ],
         }, new TestPlugin("action"));
 
-        var text = string.Join('\n', Enumerable.Range(0, 200).Select(index => $"line {index} " + new string('x', 8)));
-        await vm.AddPastedInputAsync(LauncherInput.FromText(text));
+        var text = "  " + string.Join('\n', Enumerable.Range(0, 200).Select(index => $"line {index} " + new string('x', 8))) + "\r\n";
+        await vm.AddPastedInputAsync(LauncherInput.FromPastedText(text));
+        Assert.Equal(text, Assert.Single(vm.InputChips).Text);
 
         var selected = Assert.Single(vm.TopItems);
         Assert.Same(selected, vm.SelectedTopItem);

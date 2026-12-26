@@ -102,6 +102,12 @@ public sealed partial class MainViewModel
         _ = RefreshAsync();
     }
 
+    internal void RestoreSearchText(string previous)
+    {
+        if (!IsLayoutOpen && !HasQueryText && !HasAnyInputBlock && !string.IsNullOrWhiteSpace(previous))
+            QueryText = previous;
+    }
+
     private void ApplyInput(LauncherInput input)
     {
         _inputItems.Clear();
@@ -198,6 +204,8 @@ public sealed partial class MainViewModel
     private LauncherInput BuildInput()
     {
         var text = CombinedText();
+        if (MultilineText.IsMultiline(_chipText))
+            return LauncherInput.FromPastedText(text, _inputItems);
 
         if (_inputItems.Count == 0)
         {

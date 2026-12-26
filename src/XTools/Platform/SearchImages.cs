@@ -34,7 +34,7 @@ internal static class SearchImages
             }
         }
 
-        return changed ? LauncherInput.FromItems(input.Text, items) : null;
+        return changed ? LauncherInput.FromPastedText(input.Text, items) : null;
     }
 
     private static ImageItem? ReadImage(string path)

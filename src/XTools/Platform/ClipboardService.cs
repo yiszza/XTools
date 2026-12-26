@@ -85,7 +85,7 @@ public sealed class ClipboardService
             var text = Win32.GetClipboardText();
             if (text is not null && MultilineText.IsMultiline(text))
             {
-                return LauncherInput.FromText(text);
+                return LauncherInput.FromPastedText(text);
             }
         }
         catch (Exception ex)

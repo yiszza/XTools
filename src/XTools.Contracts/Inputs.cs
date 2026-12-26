@@ -301,8 +301,8 @@ public sealed class LauncherInput
     }
 
     /// <summary>
-    /// 已去除首尾空白的文本，可能为空字符串。
-    /// The trimmed text; may be an empty string.
+    /// 输入文本，粘贴的多行原文保留首尾空白。
+    /// Input text. Verbatim pasted text retains its surrounding whitespace.
     /// </summary>
     public string Text { get; }
 
@@ -437,13 +437,22 @@ public sealed class LauncherInput
     public static LauncherInput FromItems(string text, IReadOnlyList<InputItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
-        var copy = items.ToArray();
+        return FromPastedText(text?.Trim() ?? string.Empty, items);
+    }
+
+    /// <summary>
+    /// 保留粘贴原文的缩进和换行，并复制可选的图片及文件列表。
+    /// Keeps pasted indentation and line endings and snapshots any accompanying images and files.
+    /// </summary>
+    public static LauncherInput FromPastedText(string text, IReadOnlyList<InputItem>? items = null)
+    {
+        var copy = items?.ToArray() ?? EmptyItems;
         if (copy.Any(item => item is not (ImageItem or FileItem { IsDirectory: false })))
         {
             throw new ArgumentException("输入项只能是图片或文件。", nameof(items));
         }
 
-        return new LauncherInput(text?.Trim() ?? string.Empty, copy);
+        return new LauncherInput(text ?? string.Empty, copy);
     }
 
     /// <summary>

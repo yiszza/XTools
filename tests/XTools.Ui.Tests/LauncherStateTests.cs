@@ -40,6 +40,23 @@ public sealed class LauncherStateTests
     }
 
     [AvaloniaFact]
+    public async Task RestoringAnOldSearchDoesNotModifyPastedTextOrFiles()
+    {
+        await using var env = new UiTestEnvironment();
+        var vm = env.ViewModel;
+        await vm.AddPastedInputAsync(LauncherInput.FromPastedText("  first\nsecond\n"));
+        vm.RestoreSearchText("old");
+        Assert.Empty(vm.QueryText);
+        await vm.AddPastedInputAsync(LauncherInput.FromFiles("", [new("notes.txt", false)]));
+        vm.RestoreSearchText("old");
+        Assert.Empty(vm.QueryText);
+        vm.ClearAll();
+        vm.RestoreSearchText("old");
+        Assert.Equal("old", vm.QueryText);
+        vm.ClearAll();
+    }
+
+    [AvaloniaFact]
     public async Task FolderOnlyPasteLeavesPriorQueryIntactAndMixedPasteDropsFolders()
     {
         await using var env = new UiTestEnvironment();

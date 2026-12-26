@@ -428,7 +428,7 @@ Every command declares at least one `match.inputTypes` value. A text query witho
 }
 ```
 
-This match object accepts pasted images and the listed file types. A batch containing a PDF fails the file filter. Specify lowercase extensions without leading dots. `LauncherInput.Text` and `Items` can coexist. Use `ImageItem.OpenRead()` to support both in-memory PNG data and file-backed images. Dispose the returned stream. Use `FileItem.Path` for files.
+This match object accepts pasted images and the listed file types. A batch containing a PDF fails the file filter. Specify lowercase extensions without leading dots. `LauncherInput.Text` and `Items` can coexist. Pasted multiline text retains its leading whitespace and trailing line breaks. When constructing an input with the workspace contracts, use `LauncherInput.FromPastedText` to preserve the original text. `FromText` and `FromItems` trim surrounding whitespace. Use `ImageItem.OpenRead()` to support both in-memory PNG data and file-backed images. Dispose the returned stream. Use `FileItem.Path` for files.
 
 For text search, supply up to five [base keywords and five per locale](#search-by-localized-keywords), plus an optional `regex` of at most 500 characters. The regex contributes to discovery. Always validate input again before executing. Implement `IInputMatcher.CanMatch` for fast content checks and `IsFallback` for a lower-priority match. Keep network requests and side effects out of matching.
 

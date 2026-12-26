@@ -18,6 +18,7 @@ Press **Alt+Space** and try the examples below. Clear the search box and any pas
 | Type a phrase and choose **Web search** | Opens a Bing search for that text in your browser |
 | Enter `settings` | Open Settings to change the launcher shortcut, appearance, language or startup behavior |
 | Press **Ctrl+V** with an image or files on the clipboard | Find installed commands that accept the pasted items |
+| Paste several lines of text | XTools passes the text to the command with its indentation and trailing line breaks intact |
 
 ### Keyboard navigation
 
