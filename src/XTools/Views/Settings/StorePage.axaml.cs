@@ -1,7 +1,6 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
-using XTools.Core;
 using XTools.Core.Store;
 using XTools.Localization;
 using XTools.ViewModels;
@@ -81,29 +80,12 @@ public partial class StorePage : UserControl
 
     private async Task ConfirmInstallAsync(StoreItemViewModel item, StoreVersion? version)
     {
-        var action = version is null ? item.ButtonText : item.VersionAction(version);
-        var downgradeFrom = version is not null && SemVer.TryParse(item.InstalledVersion, out var current) &&
-            SemVer.TryParse(version.Version, out var target) && target < current ? item.InstalledVersion : null;
-        var displayTags = item.Info.GetTags();
-        var tags = displayTags.Count == 0
-            ? null
-            : string.Format(Strings.store_tags.CurrentValue, string.Join(UiText.ListSeparator, displayTags));
-        var newline = Environment.NewLine;
-        var message = string.Format(
-            Strings.store_confirm_body.CurrentValue,
-            action,
-            item.Name,
-            version is null ? item.VersionText : "v" + version.Version,
-            newline,
-            tags is null ? newline : newline + tags + newline);
-        if (await DialogHelper.ConfirmAsync(
-                this,
-                Strings.store_confirm_title.CurrentValue,
-                message,
-                action))
-        {
-            await ViewModel.InstallVersionAsync(item, version, downgradeFrom);
-        }
+        if (TopLevel.GetTopLevel(this) is not Window { IsVisible: true } owner)
+            return;
+
+        var dialog = new PluginInstallWindow(item, version, ViewModel.CatalogLocation);
+        if (await dialog.ShowDialog<bool>(owner))
+            await ViewModel.InstallVersionAsync(item, version, dialog.DowngradeFrom);
     }
 
     private async void OnReadmeClick(object? sender, RoutedEventArgs e)

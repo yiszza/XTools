@@ -155,6 +155,7 @@ public sealed class StorePageTests
         page.RepositoryUrl = env.Paths.DataDirectory;
         await page.CheckUpdatesCommand.ExecuteAsync(null);
         Assert.Equal(repo, settings.Snapshot().StoreRepositoryUrl);
+        Assert.Equal(repo, page.CatalogLocation);
         Assert.Equal(lastSync, page.LastSyncText);
         Assert.Equal(Strings.store_missing_plugins.CurrentValue, page.StatusMessage);
         Assert.False(page.IsBusy);

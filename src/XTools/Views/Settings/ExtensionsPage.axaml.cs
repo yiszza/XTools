@@ -109,30 +109,11 @@ public partial class ExtensionsPage : UserControl
 
         var path = folders[0].TryGetLocalPath() ?? folders[0].Path.LocalPath;
         var preview = ViewModel.InspectInstall(path);
-        if (!preview.IsValid)
-        {
-            await DialogHelper.ShowAsync(
-                this,
-                Strings.extensions_install_title.CurrentValue,
-                string.Join(Environment.NewLine, preview.Errors));
+        if (TopLevel.GetTopLevel(this) is not Window { IsVisible: true } owner)
             return;
-        }
 
-        var tags = preview.Tags.Count == 0
-            ? null
-            : string.Format(Strings.extensions_tags.CurrentValue, string.Join(UiText.ListSeparator, preview.Tags));
-        var newline = Environment.NewLine;
-        var message = string.Format(
-            Strings.extensions_confirm_body.CurrentValue,
-            preview.Name,
-            preview.Version,
-            tags is null ? newline : newline + tags + newline,
-            newline);
-        if (await DialogHelper.ConfirmAsync(
-                this,
-                Strings.extensions_confirm_title.CurrentValue,
-                message,
-                Strings.common_install.CurrentValue))
+        var dialog = new PluginInstallWindow(preview, path);
+        if (await dialog.ShowDialog<bool>(owner) && preview.IsValid)
         {
             await ViewModel.InstallFromFolderAsync(path);
         }

@@ -450,11 +450,15 @@ public sealed partial class StorePageViewModel : PluginListViewModel<StoreItemVi
 
     public Task PrepareReadmeAsync(StoreItemViewModel item) => _store.PrepareReadmeAsync(item.Info);
 
+    // Keep the source of the displayed packages even if the user edits the input or refresh fails.
+    internal string CatalogLocation { get; private set; } = string.Empty;
+
     private async Task ApplyCatalogAsync(StoreCatalog catalog)
     {
         var installed = await Task.Run(_plugins.GetPluginInfos).ConfigureAwait(true);
         var versions = installed.ToDictionary(info => info.Id, info => info.Version, StringComparer.Ordinal);
 
+        CatalogLocation = catalog.Location;
         Items.Clear();
         foreach (var plugin in catalog.Plugins)
         {
