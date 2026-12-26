@@ -1,0 +1,18 @@
+﻿<Project>
+
+  <!--
+    拼音原生库：由 native/XTools.PinyinNative 构建，提交 DLL 以避免普通 dotnet build 依赖 Rust。
+    宿主、Core 与测试的输出目录都带一份，P/Invoke 按文件名加载。
+    Native pinyin library: built from native/XTools.PinyinNative; the DLL is committed so a normal
+    dotnet build does not require Rust. Host, Core and test outputs each get a copy in their output
+    directory, and P/Invoke resolves it by file name.
+  -->
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)native\XTools.PinyinNative\xtools_pinyin_native.dll')">
+    <None Include="$(MSBuildThisFileDirectory)native\XTools.PinyinNative\xtools_pinyin_native.dll">
+      <Link>xtools_pinyin_native.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

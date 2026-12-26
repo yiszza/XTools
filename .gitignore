@@ -1,0 +1,12 @@
+# Local tool state and temporary files
+/.tmp/
+/.vs/
+/.stfolder/
+*.miora
+
+# Build outputs and generated artifacts
+/artifacts/
+**/bin/
+**/obj/
+**/TestResults/
+/native/XTools.PinyinNative/target/
