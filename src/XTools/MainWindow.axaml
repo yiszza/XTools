@@ -16,7 +16,8 @@
     TransparencyLevelHint="Transparent"
     WindowDecorations="None"
     WindowStartupLocation="Manual">
-    <Border x:Name="WindowFrame"
+    <Border
+        x:Name="WindowFrame"
         BorderBrush="{DynamicResource XFCardBorderBrush}"
         BorderThickness="1"
         BoxShadow="0 8 24 0 #26000000"
@@ -27,7 +28,10 @@
                 Background="Transparent"
                 ClipToBounds="True"
                 CornerRadius="8">
-                <Grid x:Name="LauncherRows" RowDefinitions="64,*" RowSpacing="4">
+                <Grid
+                    x:Name="LauncherRows"
+                    RowDefinitions="64,*"
+                    RowSpacing="4">
                     <Border
                         x:Name="GradientLayer"
                         Grid.RowSpan="2"
