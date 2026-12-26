@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": "1.0.0",
+  "id": "probe-purecode",
+  "name": "探针-纯代码",
+  "description": "M1 验证：纯代码布局与三种命令处理器",
+  "version": "1.0.0",
+  "author": "XTools",
+  "entryAssembly": "Probe.PureCode.dll",
+  "entryType": "Probe.PureCode.ProbePlugin",
+  "tags": ["探针"],
+  "commands": [
+    {
+      "id": "ui",
+      "name": "纯代码布局",
+      "returnType": "ui",
+      "match": { "inputTypes": ["text"], "keywords": ["probe"] }
+    },
+    {
+      "id": "action",
+      "name": "动作探针",
+      "returnType": "action",
+      "match": { "inputTypes": ["text"], "keywords": ["probeaction"] }
+    },
+    {
+      "id": "results",
+      "name": "结果探针",
+      "returnType": "results",
+      "match": { "inputTypes": ["text"], "keywords": ["proberesults"] }
+    }
+  ]
+}
