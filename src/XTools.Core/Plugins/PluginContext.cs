@@ -53,14 +53,12 @@ internal sealed class JsonPluginStorage : IPluginStorage
 {
     private readonly object _gate = new();
     private readonly string _path;
-    private readonly string _pluginId;
     private readonly ILogger _logger;
-    private readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
+    private Dictionary<string, string> _values = new(StringComparer.Ordinal);
 
     public JsonPluginStorage(string path, string pluginId, ILogger logger)
     {
         _path = path;
-        _pluginId = pluginId;
         _logger = logger;
 
         try
@@ -98,16 +96,14 @@ internal sealed class JsonPluginStorage : IPluginStorage
 
         lock (_gate)
         {
+            var next = new Dictionary<string, string>(_values, StringComparer.Ordinal);
             if (value is null)
-            {
-                _values.Remove(key);
-            }
+                next.Remove(key);
             else
-            {
-                _values[key] = value;
-            }
+                next[key] = value;
 
-            Save();
+            JsonFiles.Write(_path, next, _logger);
+            _values = next;
         }
     }
 
@@ -115,13 +111,11 @@ internal sealed class JsonPluginStorage : IPluginStorage
     {
         lock (_gate)
         {
-            var removed = _values.Remove(key);
-            if (removed)
-            {
-                Save();
-            }
+            if (!_values.ContainsKey(key))
+                return false;
 
-            return removed;
+            Set(key, null);
+            return true;
         }
     }
 
@@ -130,18 +124,6 @@ internal sealed class JsonPluginStorage : IPluginStorage
         lock (_gate)
         {
             return new Dictionary<string, string>(_values, StringComparer.Ordinal);
-        }
-    }
-
-    private void Save()
-    {
-        try
-        {
-            JsonFiles.Write(_path, _values, _logger);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _logger.LogWarning(ex, "[{PluginId}] 写入插件存储失败。", _pluginId);
         }
     }
 }

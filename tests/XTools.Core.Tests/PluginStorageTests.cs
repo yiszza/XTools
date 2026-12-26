@@ -32,6 +32,20 @@ public sealed class PluginStorageTests : IDisposable
     }
 
     [Fact]
+    public void FailedStorageChangesDoNotBecomeVisible()
+    {
+        var store = Open();
+        store.Set("value", "before");
+        var path = Path.Combine(_profile.Paths.GetPluginDataDirectory("sample"), "storage.json");
+        using var locked = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var update = Xunit.Record.Exception(() => store.Set("value", "after"));
+        var removal = Xunit.Record.Exception(() => { store.Remove("value"); });
+        Assert.True(update is IOException or UnauthorizedAccessException);
+        Assert.True(removal is IOException or UnauthorizedAccessException);
+        Assert.Equal("before", store.Get("value"));
+    }
+
+    [Fact]
     public void PluginsUsingTheSameKeyHaveSeparateStores()
     {
         Open("first").Set("shared", "one");

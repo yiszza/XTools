@@ -180,7 +180,14 @@ internal sealed class AppsHandler : IResultsCommandHandler, IInputMatcher
                 });
             }
 
-            RecordUsage(app);
+            try
+            {
+                RecordUsage(app);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _context.Log.Error($"无法保存应用“{app.Name}”的使用记录。", ex);
+            }
             return Task.FromResult<CommandAction>(new CommandAction.Hide());
         }
         catch (Exception ex)

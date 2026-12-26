@@ -348,7 +348,7 @@ Both paths return [ILayout](src/XTools.Contracts/Layout.cs). Create a fresh layo
 
 Quick Note reads the value when constructing the editor and again when executing the command. This keeps the next invocation in sync with the last save without storing a reference to the page. Closing the page discards unsaved edits. Choose explicit Save or immediate updates according to the cost and frequency of each change.
 
-- `IPluginStorage` exposes `Get`, `Set`, `Remove` and `GetAll`. Keys are case-sensitive. `Set(key, null)` removes the key. Store small strings or serialized preferences. Writes persist to `plugins-data/<plugin-id>/storage.json`. Keep secrets out of this file and the logs.
+- `IPluginStorage` exposes `Get`, `Set`, `Remove` and `GetAll`. Keys are case-sensitive. `Set(key, null)` removes the key. Store small strings or serialized preferences. Writes persist to `plugins-data/<plugin-id>/storage.json`. If a write fails, the host retains the previous values and propagates the I/O or access error. Handle the error before reporting success. Keep secrets out of this file and the logs.
 - Use `IPluginContext.DataDirectory` for larger plugin-owned files. Use `PluginDirectory` to read packaged resources. An update can replace that directory.
 - The settings factory receives no `ILayoutContext`. For background work, keep the plugin's `Dispatcher`, own a cancellation source for the page, and marshal control changes through `Post` or `InvokeAsync`. Ignore late completions after disposal.
 - The host detaches the root before awaiting `DisposeAsync` with a three-second timeout. Release subscriptions and timers there. During unload the host requests closure through `ClosingSettings`. Keep page disposal independent of plugin disposal.
