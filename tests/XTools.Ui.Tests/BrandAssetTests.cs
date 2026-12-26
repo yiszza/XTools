@@ -15,6 +15,8 @@ public sealed class BrandAssetTests
         var icon = SvgIconRenderer.LoadHostIcon(96);
 
         Assert.NotNull(icon);
+        var icons = new IconService(Microsoft.Extensions.Logging.Abstractions.NullLogger<IconService>.Instance);
+        Assert.Same(icon, icons.GetDefaultIcon());
         Assert.Equal(96, icon!.PixelSize.Width);
         Assert.Equal(96, icon.PixelSize.Height);
     }

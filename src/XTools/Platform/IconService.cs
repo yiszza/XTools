@@ -32,13 +32,12 @@ public sealed class IconService
     private readonly object _cacheGate = new();
     private readonly object _iconGate = new();
     private readonly ILogger<IconService> _logger;
-    private readonly string _defaultIconPath;
     private long _clock;
     private bool _idle;
 
     /// <summary>
-    /// 创建图标服务，并定位 <c>Assets/XTools.png</c> 作为默认图标。
-    /// Creates the icon service and locates <c>Assets/XTools.png</c> as the default icon.
+    /// 创建图标服务。
+    /// Creates the icon service.
     /// </summary>
     /// <param name="logger">
     /// 日志记录器。
@@ -47,7 +46,6 @@ public sealed class IconService
     public IconService(ILogger<IconService> logger)
     {
         _logger = logger;
-        _defaultIconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "XTools.png");
     }
 
     /// <summary>
@@ -81,28 +79,7 @@ public sealed class IconService
     /// 位图。
     /// The bitmap.
     /// </returns>
-    public Bitmap? GetDefaultIcon()
-    {
-        var key = CacheKey(_defaultIconPath, 0);
-        lock (_cacheGate)
-        {
-            if (TryTakeLocked(key, out var cached))
-            {
-                return cached;
-            }
-        }
-
-        var image = LoadBitmap(_defaultIconPath);
-        lock (_cacheGate)
-        {
-            if (!_idle)
-            {
-                StoreLocked(key, image);
-            }
-        }
-
-        return image;
-    }
+    public Bitmap? GetDefaultIcon() => SvgIconRenderer.LoadHostIcon(96);
 
     /// <summary>
     /// 同步读取已缓存的图标；未命中时返回 <see langword="false"/>，调用方可以跳过异步队列。

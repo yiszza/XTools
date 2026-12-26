@@ -30,12 +30,11 @@ public static class SvgIconRenderer
     private static readonly ConcurrentDictionary<int, Bitmap?> HostIconCache = new();
 
     /// <summary>
-    /// 加载宿主品牌图标：优先 SVG，缺失或损坏时退回 PNG。结果按尺寸缓存。
-    /// Loads the host brand icon, preferring SVG and falling back to PNG when it is missing or broken. Cached per size.
+    /// 按尺寸缓存宿主 SVG 品牌图标。
+    /// Caches the SVG brand icon per size.
     /// </summary>
-    /// <param name="size">目标像素尺寸。The target pixel size.</param>
-    /// <returns>品牌位图；两种资源都不可用时为 <see langword="null"/>。The brand bitmap, or null when neither asset is available.</returns>
-    public static Bitmap? LoadHostIcon(int size) => HostIconCache.GetOrAdd(size, static value => LoadHostIconCore(value));
+    public static Bitmap? LoadHostIcon(int size) => HostIconCache.GetOrAdd(size,
+        static pixels => Render(Path.Combine(AppContext.BaseDirectory, "Assets", "XTools.svg"), pixels));
 
     /// <summary>
     /// 把宿主品牌图标设置到指定控件。
@@ -55,25 +54,6 @@ public static class SvgIconRenderer
         {
             target.Source = icon;
         }
-    }
-
-    private static Bitmap? LoadHostIconCore(int size)
-    {
-        var assets = Path.Combine(AppContext.BaseDirectory, "Assets");
-        var svg = Render(Path.Combine(assets, "XTools.svg"), size);
-        if (svg is not null)
-        {
-            return svg;
-        }
-
-        var png = Path.Combine(assets, "XTools.png");
-        if (!File.Exists(png))
-        {
-            return null;
-        }
-
-        using var stream = File.OpenRead(png);
-        return new Bitmap(stream);
     }
 
     /// <summary>
