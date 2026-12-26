@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>XTools.Localization</RootNamespace>
+    <AssemblyName>XTools.Localization</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <!-- Echoes 生成的 Strings 类只做静态查表，不需要平台相关配置。 -->
+    <!-- The generated Strings class only performs static lookups, so no platform-specific setup is needed. -->
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Translations\*.toml" />
+    <AdditionalFiles Include="Translations\xtools_i18n.toml" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Echoes" />
+    <PackageReference Include="Echoes.Generator" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
