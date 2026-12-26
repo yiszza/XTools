@@ -91,18 +91,35 @@ public sealed partial class MainViewModel
         }
 
         PruneCache(_stripCache, stripKeys);
-        Replace(CommandItems, commandItems);
+        SyncItems(CommandItems, commandItems);
         HasCommandItems = commandItems.Count > 0;
         RebuildTopItems();
+    }
+
+    private static bool IsAppGroup(CommandGroup group) =>
+        group.Entry.PluginId == "builtin" && group.Entry.CommandId == "apps";
+
+    internal void PublishResults(LauncherInput input, SearchOutcome outcome, IReadOnlyList<CommandGroup> groups)
+    {
+        // 应用先返回时，避免在其他结果到达之前短暂清空列表并收缩窗口。
+        // An apps-only batch must not collapse the window while result providers are pending.
+        if (ResultRows.Count > 0 && groups.Count < outcome.Groups.Count
+            && !groups.Any(group => group.Items.Count > 0 && !IsAppGroup(group))
+            && outcome.Groups.Any(candidate => ResultRows.Any(row => row.GroupEntry == candidate.Entry)
+                && !groups.Any(group => group.Entry == candidate.Entry)))
+        {
+            return;
+        }
+
+        _lastInput = input;
+        BuildRows(groups);
+        UpdateEmptyState(outcome.HasQuery);
     }
 
     internal void BuildRows(IReadOnlyList<CommandGroup> groups)
     {
         _lastGroups = groups;
-        var appGroup = groups.FirstOrDefault(static group =>
-            string.Equals(group.Entry.PluginId, "builtin", StringComparison.Ordinal)
-            && string.Equals(group.Entry.CommandId, "apps", StringComparison.Ordinal)
-        );
+        var appGroup = groups.FirstOrDefault(IsAppGroup);
 
         if (appGroup is not null)
         {
@@ -110,7 +127,7 @@ public sealed partial class MainViewModel
         }
         else
         {
-            Replace(QuickApps, []);
+            SyncItems(QuickApps, []);
             HasQuickApps = false;
             RebuildTopItems();
         }
@@ -158,7 +175,7 @@ public sealed partial class MainViewModel
         }
 
         PruneCache(_rowCache, rowKeys);
-        Replace(ResultRows, rows);
+        SyncItems(ResultRows, rows);
 
         // 有动作命令/应用匹配项时，逻辑焦点优先落在它们的第一个；
         // 没有顶部项时才落到结果命令第一行。
@@ -166,7 +183,10 @@ public sealed partial class MainViewModel
         // only when there are no top items does it fall to the first result command row.
         if (TopItems.Count > 0)
         {
-            SelectTopItem(0);
+            if (_topIndex != 0 || SelectedRow is not null)
+            {
+                SelectTopItem(0);
+            }
         }
         else
         {
@@ -257,20 +277,39 @@ public sealed partial class MainViewModel
             )
             .ToList();
 
-        Replace(QuickApps, items);
+        SyncItems(QuickApps, items);
         HasQuickApps = items.Count > 0;
         RebuildTopItems();
     }
 
     private void RebuildTopItems()
     {
-        ClearTopSelection();
-        TopItems.Clear();
-        foreach (
-            var item in CommandItems.Cast<TopItemViewModel>().Concat(QuickApps).Take(MaxTopItems)
-        )
+        var items = CommandItems.Cast<TopItemViewModel>().Concat(QuickApps).Take(MaxTopItems).ToArray();
+        if (HasTopSelection && (_topIndex >= items.Length || items[_topIndex] != SelectedTopItem))
         {
-            TopItems.Add(item);
+            ClearTopSelection();
+        }
+
+        SyncItems(TopItems, items);
+    }
+
+    private static void SyncItems<T>(ObservableCollection<T> target, IReadOnlyList<T> items) where T : class
+    {
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (i >= target.Count)
+            {
+                target.Add(items[i]);
+            }
+            else if (!ReferenceEquals(target[i], items[i]))
+            {
+                target[i] = items[i];
+            }
+        }
+
+        while (target.Count > items.Count)
+        {
+            target.RemoveAt(target.Count - 1);
         }
     }
 

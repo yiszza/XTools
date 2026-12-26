@@ -23,21 +23,13 @@ public partial class ResultListView : UserControl
     /// </summary>
     public void ScrollToSelected()
     {
-        if (DataContext is MainViewModel { SelectedRow: { } row })
-        {
-            BringIntoView(row);
-        }
-    }
-
-    private void BringIntoView(ResultRowViewModel row)
-    {
         Dispatcher.UIThread.Post(() =>
         {
-            if (List.ContainerFromItem(row) is Control container)
+            if (DataContext is MainViewModel { SelectedRow: { } row })
             {
-                container.BringIntoView();
+                List.ScrollIntoView(row);
             }
-        });
+        }, DispatcherPriority.Loaded);
     }
 
     private async void OnRowTapped(object? sender, TappedEventArgs e)

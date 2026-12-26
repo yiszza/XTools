@@ -1,7 +1,11 @@
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using XTools.Contracts;
 using XTools.Core.Manifest;
 using XTools.Core.Search;
+using XTools.Views.Main;
 using Xunit;
 
 namespace XTools.Ui.Tests;
@@ -117,6 +121,81 @@ public sealed class ResultNavigationTests
         Assert.Equal(560, vm.EstimatedListHeight);
         vm.BuildRows([]);
         Assert.Equal(120, vm.EstimatedListHeight);
+    }
+
+    [AvaloniaFact]
+    public async Task ExpandedResultsKeepOffscreenSelectionVisibleInBothDirections()
+    {
+        await using var env = new UiTestEnvironment();
+        var vm = env.ViewModel;
+        vm.BuildRows([Group("large", 80)]);
+        var view = new ResultListView { DataContext = vm };
+        var window = new Window { Width = 480, Height = 240, Content = view };
+        try
+        {
+            window.Show();
+            await vm.ActivateRowAsync(Assert.Single(vm.ResultRows, row => row.IsMoreRow));
+            window.UpdateLayout();
+            var list = view.FindControl<ItemsControl>("List")!;
+            foreach (var delta in new[] { 35, 1, -36 })
+            {
+                vm.MoveSelection(delta);
+                view.ScrollToSelected();
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                var container = list.ContainerFromItem(vm.SelectedRow!);
+                Assert.NotNull(container);
+                var top = container.TranslatePoint(default, view)!.Value.Y;
+                Assert.InRange(top, 0, view.Bounds.Height - container.Bounds.Height);
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task PartialAppResultsDoNotCollapseRowsWhileFilesArePending()
+    {
+        await using var env = new UiTestEnvironment();
+        var vm = env.ViewModel;
+        var files = Group("files", 8);
+        var apps = Group("apps", 1);
+        var outcome = new SearchOutcome { HasQuery = true, Groups = [apps, files] };
+        var input = LauncherInput.FromText("file");
+        vm.BuildRows([apps, files]);
+        var height = vm.EstimatedListHeight;
+        var changes = 0;
+        vm.ResultRows.CollectionChanged += (_, _) => changes++;
+        var top = vm.SelectedTopItem!;
+        top.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(top.IsSelected))
+                changes++;
+        };
+
+        vm.PublishResults(input, outcome, [apps]);
+        Assert.Equal(height, vm.EstimatedListHeight);
+        vm.PublishResults(input, outcome, [apps, files]);
+        Assert.Equal(0, changes);
+
+        vm.PublishResults(input, outcome, [apps, new CommandGroup { Entry = files.Entry, Score = 1 }]);
+        Assert.Empty(vm.ResultRows);
+        Assert.Equal(120, vm.EstimatedListHeight);
+    }
+
+    [AvaloniaFact]
+    public async Task NarrowingResultsDoesNotClearMatchingRows()
+    {
+        await using var env = new UiTestEnvironment();
+        var vm = env.ViewModel;
+        var group = Group("files", 4);
+        vm.BuildRows([group]);
+        var counts = new List<int>();
+        vm.ResultRows.CollectionChanged += (_, _) => counts.Add(vm.ResultRows.Count);
+        vm.BuildRows([new CommandGroup { Entry = group.Entry, Score = 1, Items = group.Items.Take(3).ToArray() }]);
+        Assert.Equal([3], counts);
     }
 
     private static CommandGroup Group(string id, int count) => new()

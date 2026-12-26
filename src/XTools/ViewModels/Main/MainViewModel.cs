@@ -329,13 +329,9 @@ public sealed partial class MainViewModel : ObservableObject
         if (token.IsCancellationRequested || IsLayoutOpen || _idleReleased)
             return;
 
-        _lastInput = input;
         BuildCommandStrip(outcome.Commands);
-        await _queries.QueryGroupsAsync(outcome.Groups, input, token, groups =>
-        {
-            BuildRows(groups);
-            UpdateEmptyState(outcome.HasQuery);
-        }).ConfigureAwait(true);
+        await _queries.QueryGroupsAsync(outcome.Groups, input, token,
+            groups => PublishResults(input, outcome, groups)).ConfigureAwait(true);
 
         if (!token.IsCancellationRequested && IsHomeVisible)
         {
