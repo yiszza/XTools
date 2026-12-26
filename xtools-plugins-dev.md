@@ -1,6 +1,6 @@
 # Developing XTools plugins
 
-[User guide](README.md) · [Contributor guide](AGENT.md) · [Public contracts](src/XTools.Contracts)
+[User guide](README.md) · [Contributor guide](AGENT.md) · [XTools.Contracts on NuGet](https://www.nuget.org/packages/XTools.Contracts/)
 
 This guide builds **Quick Note**, a plugin that copies a saved line of text. The same command works from search and from a global hotkey. Its settings page lets the user edit the line without rebuilding the plugin.
 
@@ -18,7 +18,19 @@ This guide builds **Quick Note**, a plugin that copies a saved line of text. The
 
 ## Build and install Quick Note
 
-Use the Windows x64 environment in the [build instructions](README.md#build-from-source). Create the five files below in `.tmp/QuickNote/` under the repository root. This location inherits the repository's SDK configuration, implicit usings and central package versions. The relative project reference assumes this exact depth.
+Use the .NET 11 SDK and PowerShell on Windows x64. Install XTools to test the finished plugin. NuGet supplies the development libraries, so you can build Quick Note without checking out the XTools repository.
+
+### Create a standalone project
+
+Open PowerShell in a folder outside the XTools source tree. Create the project directory and keep this session open for the build steps.
+
+```powershell
+New-Item -ItemType Directory -Path .\QuickNote | Out-Null
+Set-Location .\QuickNote
+New-Item -ItemType Directory -Path .\Translations | Out-Null
+```
+
+Save the next five files as UTF-8. The project file declares all NuGet dependencies. If you already have a .NET 11 class library, you can add the contracts with `dotnet add package XTools.Contracts --version 1.0.1` and use the package settings below.
 
 ### QuickNote.csproj
 
@@ -26,14 +38,16 @@ Use the Windows x64 environment in the [build instructions](README.md#build-from
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\XTools.Contracts\XTools.Contracts.csproj" Private="false" />
-    <PackageReference Include="Avalonia" ExcludeAssets="runtime" PrivateAssets="all" />
-    <PackageReference Include="Echoes" ExcludeAssets="runtime" PrivateAssets="all" />
-    <PackageReference Include="Echoes.Generator" PrivateAssets="all" />
+    <PackageReference Include="XTools.Contracts" Version="1.0.1" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Avalonia" Version="12.2.1" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Echoes" Version="0.5.0" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Echoes.Generator" Version="0.5.0" ExcludeAssets="runtime" PrivateAssets="all" />
     <EmbeddedResource Include="Translations\*.toml" />
     <AdditionalFiles Include="Translations\quick-note.toml" />
     <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />
@@ -41,14 +55,18 @@ Use the Windows x64 environment in the [build instructions](README.md#build-from
 </Project>
 ```
 
-The filename determines the default assembly name. The host supplies the contracts, Avalonia and Echoes at runtime. For a project outside this tree, adjust the reference, enable nullable and implicit usings, and match the Avalonia and Echoes versions in [Directory.Packages.props](Directory.Packages.props). A plugin without controls can follow [Probe.Basic](tests/Probe.Basic/Probe.Basic.csproj) and omit the direct Avalonia reference.
+The project name sets the entry assembly name to `QuickNote.dll`. XTools supplies `XTools.Contracts`, Avalonia and Echoes at runtime. `ExcludeAssets="runtime"` keeps their runtime assets out of the plugin output. `PrivateAssets="all"` keeps the references private to this project. `Echoes.Generator` runs during the build.
+
+For a simple action that uses neither controls nor translations, keep only the `XTools.Contracts` package reference and omit the translation resources and files. See the [minimal greeting plugin](https://www.nuget.org/packages/XTools.Contracts/).
 
 ### plugin.json
+
+Set `contractVersion` to the `XTools.Contracts` version used to build the plugin. Quick Note uses `1.0.1`. The separate `version` field tracks your own plugin releases and starts at `1.0.0` here.
 
 ```json
 {
   "schemaVersion": 1,
-  "contractVersion": "1.0.0",
+  "contractVersion": "1.0.1",
   "id": "quick-note",
   "name": "Quick Note",
   "description": "Copy a line of text configured in Settings.",
@@ -208,19 +226,24 @@ public sealed class NotePlugin : IPlugin, IActionCommandHandler
 
 ### Package the example
 
-Run from the repository root. Use a fresh directory for the package so it contains only the files the example needs.
+Run these commands from `QuickNote`. NuGet restores the packages listed in `QuickNote.csproj`. The script copies the three files XTools needs into a new folder and prints its full path.
 
 ```powershell
-dotnet build .\.tmp\QuickNote\QuickNote.csproj -c Release
+$ErrorActionPreference = 'Stop'
+dotnet restore .\QuickNote.csproj
+if ($LASTEXITCODE -ne 0) { throw 'NuGet restore failed' }
+dotnet build .\QuickNote.csproj -c Release --no-restore
 if ($LASTEXITCODE -ne 0) { throw 'Quick Note build failed' }
-$build = '.\.tmp\QuickNote\bin\Release\net11.0'
-$package = Join-Path $PWD ('.tmp\quick-note-' + [guid]::NewGuid().ToString('N'))
+$build = '.\bin\Release\net11.0'
+$package = Join-Path $PWD ('artifacts\quick-note-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $package | Out-Null
 'plugin.json', 'QuickNote.dll', 'QuickNote.deps.json' | ForEach-Object {
     Copy-Item -LiteralPath (Join-Path $build $_) -Destination $package
 }
 $package
 ```
+
+Quick Note embeds its translations in `QuickNote.dll`. Leave `XTools.Contracts.dll`, Avalonia, Echoes and the generator out of the installation folder. If your plugin uses private runtime dependencies, include those files as described under [Lifecycle and distribution](#lifecycle-and-distribution).
 
 ### Verify the installed plugin
 
@@ -264,7 +287,7 @@ The [host localization project](src/XTools.Localization/XTools.Localization.cspr
 - Package the assembly that embeds the TOML files. Use the host's Echoes runtime so [LocalizationHost](src/XTools/Platform/LocalizationHost.cs) controls the shared culture. Keep `TranslationProvider.SetCulture` in the host.
 - Read `Strings.saved.CurrentValue` when an event needs a string. It is a snapshot. For controls that stay on screen, bind to `Strings.save.Value` as in [NotePlugin.cs](#noteplugincs) and dispose the bindings with the layout. A language change should leave user-entered data intact.
 
-For Avalonia XAML, follow the host's project split. Generate `Strings` in a separate localization class library, reference that library from the UI project and include its DLL in the plugin package. Reference `Echoes.Avalonia` in the UI project with `ExcludeAssets="runtime"` and `PrivateAssets="all"`. The following fragment assumes the localization assembly is named `QuickNote.Localization`.
+For Avalonia XAML, follow the host's project split. Generate `Strings` in a separate localization class library, reference that library from the UI project and include its DLL in the plugin package. Reference `Echoes.Avalonia` version `0.5.0` in the UI project with `ExcludeAssets="runtime"` and `PrivateAssets="all"`. The following fragment assumes the localization assembly is named `QuickNote.Localization`.
 
 ```xml
 <TextBlock xmlns="https://github.com/avaloniaui"
@@ -499,19 +522,6 @@ Use [LayoutBuilder](src/XTools.Contracts/LayoutBuilder.cs) for panels, cards, he
 5. **Distribute.** For local testing select the folder containing `plugin.json`. To share your plugin, [submit it to the official store](#submit-a-plugin-to-the-official-store). Keep each README within 512 KiB. Include a package `README.md` and optional localized variants such as `README.zh.md`. [PluginReadme](src/XTools.Core/Plugins/PluginReadme.cs) prefers the current language.
 6. **Update.** Keep the plugin ID stable and increase `version` for a store update. Local installation supports reinstalling the same version. Test with a saved setting, a customized hotkey and an open layout. Check that the new code loads and the user's preferences survive.
 
-## Troubleshooting
-
-| Symptom | First checks |
-| --- | --- |
-| Installation rejects the folder | Check the package root, entry filename, manifest diagnostics, version requirements and hotkey syntax |
-| A command fails to register or appear | Compare the manifest ID with the handler key, check its interface and try input that meets all filters |
-| No Settings button | Confirm the plugin is loaded and the entry class implements `GetSettingsPage` |
-| Settings opens as unavailable | Look for a null layout, a reused or parented root, a window, or a factory exception |
-| The shortcut does nothing | Check the effective binding, explicit removal, duplicate gestures and Windows registration. Test the command from search separately |
-| Search works but the shortcut fails | Test empty input for actions and UI. For results, try the first keyword as a query |
-| Edits appear to be lost | Verify that Save ran, the same plugin ID and data root are in use, and storage writes succeeded |
-
-Inspect the active profile's `logs/` directory for load and invocation failures. For an isolated profile see the [desktop test procedure](AGENT.md#isolated-desktop-tests).
 ## Submit a plugin to the official store
 
 To submit a compiled plugin to [yiszza/XTools.Store](https://github.com/yiszza/XTools.Store), you need **PowerShell 7.5 or later** (`pwsh`), Git, a GitHub account and XTools for local testing. This guide includes the [complete publisher](#publisher-script). You can prepare a submission without checking out the XTools source code. The store keeps the original files in version directories, so you can skip ZIP packaging and GitHub Releases.
@@ -618,6 +628,20 @@ A maintainer reviews and merges the PR. After the merge, refresh the official st
 
 **If another PR changes the shared index**, keep your original branch and package. Fetch `upstream HEAD` again and start a fresh branch at `FETCH_HEAD` with a new name. Run the publisher against that clean checkout so it incorporates the other submission. If the same ID and version have already landed, inspect the merged entry before choosing a new version. Verify the changes again and open a replacement PR linked to the original if needed. Avoid replacing the shared index with an older copy.
 
+## Troubleshooting
+
+| Symptom | First checks |
+| --- | --- |
+| NuGet cannot find `XTools.Contracts` | Run `dotnet nuget list source`. Check that an enabled source contains the requested version and that any package source mapping allows `XTools.Contracts` |
+| Installation rejects the folder | Check the package root, entry filename, manifest diagnostics, version requirements and hotkey syntax |
+| A command fails to register or appear | Compare the manifest ID with the handler key, check its interface and try input that meets all filters |
+| No Settings button | Confirm the plugin is loaded and the entry class implements `GetSettingsPage` |
+| Settings opens as unavailable | Look for a null layout, a reused or parented root, a window, or a factory exception |
+| The shortcut does nothing | Check the effective binding, explicit removal, duplicate gestures and Windows registration. Test the command from search separately |
+| Search works but the shortcut fails | Test empty input for actions and UI. For results, try the first keyword as a query |
+| Edits appear to be lost | Verify that Save ran, the same plugin ID and data root are in use, and storage writes succeeded |
+
+Inspect the active profile's `logs/` directory for load and invocation failures. For an isolated profile see the [desktop test procedure](AGENT.md#isolated-desktop-tests).
 
 ## Publisher script
 

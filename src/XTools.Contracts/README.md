@@ -4,12 +4,12 @@ Build plugins for [XTools](https://github.com/yiszza/XTools), a Windows x64 desk
 
 ## Create a plugin
 
-With the .NET 11 SDK installed, create a class library and add the package.
+Install the .NET 11 SDK and open PowerShell in a working directory of your choice. Create a standalone class library and add the contracts from NuGet.
 
 ```powershell
 dotnet new classlib -n HelloPlugin -f net11.0
 Set-Location HelloPlugin
-dotnet add package XTools.Contracts
+dotnet add package XTools.Contracts --version 1.0.1
 ```
 
 Replace `Class1.cs` with the following code. When the user runs the command, XTools copies a greeting to the clipboard.
@@ -34,12 +34,12 @@ public sealed class GreetingPlugin : IPlugin, IActionCommandHandler
 }
 ```
 
-Save this manifest as `plugin.json` beside the project file. The command ID must match the key in `GetHandlers()`. The host and plugin must share the same major contract version.
+Save this manifest as `plugin.json` beside the project file. The command ID must match the key in `GetHandlers()`. Set `contractVersion` to the package version used to build the plugin. XTools checks the major version. Set `version` independently for your plugin release.
 
 ```json
 {
   "schemaVersion": 1,
-  "contractVersion": "1.0.0",
+  "contractVersion": "1.0.1",
   "id": "hello-plugin",
   "name": "Hello Plugin",
   "description": "Copy a greeting to the clipboard.",
@@ -63,12 +63,16 @@ Save this manifest as `plugin.json` beside the project file. The command ID must
 XTools supplies `XTools.Contracts.dll` and Avalonia at runtime. Leave those assemblies out of the plugin folder. For this example, you only need three files.
 
 ```powershell
-dotnet build -c Release
-New-Item -ItemType Directory -Path plugin -Force
-Copy-Item plugin.json, bin/Release/net11.0/HelloPlugin.dll, bin/Release/net11.0/HelloPlugin.deps.json -Destination plugin
+$ErrorActionPreference = 'Stop'
+dotnet build .\HelloPlugin.csproj -c Release
+if ($LASTEXITCODE -ne 0) { throw 'HelloPlugin build failed' }
+$package = Join-Path $PWD ('artifacts\hello-plugin-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $package | Out-Null
+Copy-Item plugin.json, bin/Release/net11.0/HelloPlugin.dll, bin/Release/net11.0/HelloPlugin.deps.json -Destination $package
+$package
 ```
 
-In XTools, open **Settings → Installed extensions → Install from folder** and select the `plugin` folder. Search for `greet`, run **Copy greeting**, and paste into a text editor. You should see `Hello from XTools!`.
+In XTools, open **Settings → Installed extensions → Install from folder** and select the folder printed above. Search for `greet`, run **Copy greeting**, and paste into a text editor. You should see `Hello from XTools!`.
 
 ## Choose a command handler
 
