@@ -12,7 +12,9 @@ This guide builds **Quick Note**, a plugin that copies a saved line of text. The
 - [Matching and command handlers](#matching-and-command-handlers)
 - [Launcher layouts](#launcher-layouts)
 - [Lifecycle and distribution](#lifecycle-and-distribution)
+- [Submit a plugin to the official store](#submit-a-plugin-to-the-official-store)
 - [Troubleshooting](#troubleshooting)
+- [Publisher script](#publisher-script)
 
 ## Build and install Quick Note
 
@@ -494,7 +496,7 @@ Use [LayoutBuilder](src/XTools.Contracts/LayoutBuilder.cs) for panels, cards, he
 2. **Invoke.** [PluginInvocationService](src/XTools.Core/Plugins/PluginInvocationService.cs) dispatches asynchronous handlers on worker threads. At most eight queries per plugin run concurrently. Additional queries are skipped while all slots are occupied. Queries have a two-second timeout and result activation has ten seconds. Direct actions have no fixed invocation timeout. Honor `CommandContext.CancellationToken` and set timeouts on external I/O. Three consecutive reported failures can disable a loaded plugin.
 3. **Unload.** Stop background work, detach static handlers and dispose resources. Plugin disposal has a three-second budget. A collectible [load context](src/XTools.Core/Plugins/PluginLoadContext.cs) can remain alive if something outside the plugin retains its types or instances. Plugins execute inside the host process.
 4. **Package.** Include the manifest, entry DLL, dependency metadata, private assemblies, icons and other resources. Preserve native dependency paths such as `runtimes/win-x64/native/`. Avoid copying host-owned assemblies from a shared build output.
-5. **Distribute.** For local testing select the folder containing `plugin.json`. For a store, place each package under `plugins/<folder>/` in a local directory or Git repository. [StoreService](src/XTools.Core/Store/StoreService.cs) scans that level. Keep each README within 512 KiB. Include a package `README.md` and optional localized variants such as `README.zh.md`. [PluginReadme](src/XTools.Core/Plugins/PluginReadme.cs) prefers the current language.
+5. **Distribute.** For local testing select the folder containing `plugin.json`. To share your plugin, [submit it to the official store](#submit-a-plugin-to-the-official-store). Keep each README within 512 KiB. Include a package `README.md` and optional localized variants such as `README.zh.md`. [PluginReadme](src/XTools.Core/Plugins/PluginReadme.cs) prefers the current language.
 6. **Update.** Keep the plugin ID stable and increase `version` for a store update. Local installation supports reinstalling the same version. Test with a saved setting, a customized hotkey and an open layout. Check that the new code loads and the user's preferences survive.
 
 ## Troubleshooting
@@ -510,3 +512,277 @@ Use [LayoutBuilder](src/XTools.Contracts/LayoutBuilder.cs) for panels, cards, he
 | Edits appear to be lost | Verify that Save ran, the same plugin ID and data root are in use, and storage writes succeeded |
 
 Inspect the active profile's `logs/` directory for load and invocation failures. For an isolated profile see the [desktop test procedure](AGENT.md#isolated-desktop-tests).
+## Submit a plugin to the official store
+
+To submit a compiled plugin to [yiszza/XTools.Store](https://github.com/yiszza/XTools.Store), you need **PowerShell 7.5 or later** (`pwsh`), Git, a GitHub account and XTools for local testing. This guide includes the [complete publisher](#publisher-script). You can prepare a submission without checking out the XTools source code. The store keeps the original files in version directories, so you can skip ZIP packaging and GitHub Releases.
+
+### Prepare the files
+
+Create a working folder called `submission`. Save the entire PowerShell block from the appendix as `publish-plugin.ps1` in that folder, without the Markdown fences. Keep the script outside both the plugin package and the Git checkout. Run the commands below from `submission` in the same PowerShell session.
+
+```text
+submission/
+  publish-plugin.ps1
+  package/
+    quick-note/
+      plugin.json
+      QuickNote.dll
+      QuickNote.deps.json
+  XTools.Store/             # Created by git clone in the next step
+```
+
+For Quick Note, copy the contents of the [example package](#package-the-example) into `package\quick-note`. For your own plugin, substitute your package directory, ID and version throughout. Check the following before publishing.
+
+- The [manifest](#manifest-reference) declares the correct `id`, semantic `version`, entry type and entry DLL. Match filename casing exactly. For a first submission, pick an ID that is unused in the official store.
+- Include private dependencies, native libraries in their original subdirectories, icons and user documentation. Leave host assemblies out. Test the package using **Install from folder**.
+- Inspect every file, including hidden files. The publisher copies the directory recursively. Keep credentials, personal settings, build caches and unrelated binaries out. The script generates `files.json` itself.
+
+### Fork and start a branch
+
+Fork [yiszza/XTools.Store](https://github.com/yiszza/XTools.Store) into your GitHub account. Replace `YOUR-USERNAME` with your account name. Run the clone and remote setup once.
+
+```powershell
+git clone https://github.com/YOUR-USERNAME/XTools.Store.git
+git -C .\XTools.Store remote add upstream https://github.com/yiszza/XTools.Store.git
+git -C .\XTools.Store remote -v
+```
+
+Check that `origin` points to your fork and `upstream` points to `yiszza/XTools.Store`. Start each submission from the latest official default branch. If `git status` lists changes, save them separately before switching branches.
+
+```powershell
+git -C .\XTools.Store status --short
+git -C .\XTools.Store fetch upstream HEAD
+if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the official store' }
+git -C .\XTools.Store switch -c submit/quick-note-1.0.0 FETCH_HEAD
+```
+
+### Publish a store version
+
+Use `-PackagePath` for a compiled plugin. Set `-StoreRoot` to the root of your fork, where `index.json` lives. The `-Plugin` build option in the script is for maintainers with a separate source checkout.
+
+```powershell
+$store = (Resolve-Path -LiteralPath .\XTools.Store).Path
+$package = (Resolve-Path -LiteralPath .\package\quick-note).Path
+.\publish-plugin.ps1 -PackagePath $package -StoreRoot $store -Changelog 'Copy a saved note from search or a hotkey'
+```
+
+**Published** means the files are ready locally. The script makes no commits or network requests in this mode. For `quick-note` version `1.0.0`, review these changes in your fork.
+
+| Path | What to check |
+| --- | --- |
+| `plugins/quick-note/1.0.0/` | Contains the original manifest, DLLs, dependencies and resources. Previous versions stay untouched. |
+| `plugins/quick-note/1.0.0/files.json` | Lists each package file by relative path, byte length and SHA256 hash. It excludes itself. |
+| `plugins/quick-note/versions.json` | Contains the version history, changelog, compatibility requirements and a hash of each file list. |
+| `index.json` | Records the highest version and the hash of the version history. Other plugins should remain intact. |
+| `.gitattributes` | Preserves the exact bytes under `plugins/` across Git line-ending settings. Include this file if the script added or changed it. |
+
+### Verify the submission locally
+
+1. Run `$store` in PowerShell to display the full checkout path. In XTools, open **Settings → Extension store → Plugin source**. Save your current source, enter the checkout path and choose **Refresh**.
+2. Check the plugin name, version, icon and README where supplied. Open **Versions** to verify the changelog. XTools offers the highest compatible version by default.
+3. On a fresh test profile, install the plugin through the store and run a command. For Quick Note, save a line in Settings and run `qnote`. For an update, install the previous version first, save a preference, update and check that the preference survives.
+4. Restore your previous plugin source. If verification fails, check the package contents and regenerate the submission from a clean branch. Editing a generated file or its line endings can invalidate the hashes checked by XTools.
+
+### Send a pull request
+
+Stage only the files for this submission. Check the staged list against `files.json`, especially DLLs and native libraries that Git might ignore. Use `git check-ignore -v -- <path>` from the checkout to identify the rule for a missing file. Resolve any omissions before committing.
+
+```powershell
+git -C $store add -- index.json .gitattributes plugins/quick-note/versions.json plugins/quick-note/1.0.0
+git -C $store diff --cached --name-status
+git -C $store diff --cached -- index.json plugins/quick-note/versions.json
+```
+
+If Git flags every line of a generated file as trailing whitespace, check for preserved Windows line endings with `git -C $store -c core.whitespace=cr-at-eol diff --cached --check`. This changes only the check. Reformatting the files after publishing would change their hashes.
+
+After reviewing the changes, commit and push to **your fork**.
+
+```powershell
+git -C $store commit -m "Add quick-note 1.0.0"
+git -C $store push -u origin HEAD
+```
+
+On GitHub, open a pull request from your fork's `submit/quick-note-1.0.0` branch into the **default branch of `yiszza/XTools.Store`**. Review the file list once more. Include what changed, any new dependencies and what you actually tested. For example, a first submission could read as follows.
+
+> **Add quick-note 1.0.0**
+>
+> Copies a saved line from search or a global hotkey. Uses the Windows clipboard.
+>
+> Tested a fresh install from the local store, saved a note, restarted XTools and copied the saved text with `qnote`.
+
+A maintainer reviews and merges the PR. After the merge, refresh the official store in XTools. If the new index and files reach GitHub Raw caches at different times, wait briefly and refresh again.
+
+### Submit an update or resolve a conflict
+
+**For a new version**, keep the plugin ID and increase `version` in the source manifest, for example from `1.0.0` to `1.1.0`. Rebuild into a clean package folder. Repeat the fetch and branch steps with `submit/quick-note-1.1.0`, update the changelog, and stage the new `1.1.0` directory with both indexes. The publisher refuses to overwrite an existing version. Changing only build metadata such as `+build2` does not increase semantic version precedence.
+
+**If another PR changes the shared index**, keep your original branch and package. Fetch `upstream HEAD` again and start a fresh branch at `FETCH_HEAD` with a new name. Run the publisher against that clean checkout so it incorporates the other submission. If the same ID and version have already landed, inspect the merged entry before choosing a new version. Verify the changes again and open a replacement PR linked to the original if needed. Avoid replacing the shared index with an older copy.
+
+
+## Publisher script
+
+Copy the full block into a UTF-8 file named `publish-plugin.ps1`. Save it before running the [publish command](#publish-a-store-version) so PowerShell can resolve the script directory. Use the `-PackagePath` and `-StoreRoot` example for third-party submissions.
+
+```powershell
+#Requires -Version 7.5
+<#
+.SYNOPSIS
+    Add one immutable version to a local XTools store. This never commits or pushes.
+.EXAMPLE
+    ./tools/publish-plugin.ps1 -Plugin Timestamp -Changelog 'Support UTC'
+.EXAMPLE
+    ./tools/publish-plugin.ps1 -PackagePath ./output/quick-note -StoreRoot ../XTools.Store
+#>
+[CmdletBinding(DefaultParameterSetName = 'Build')]
+param(
+    [Parameter(Mandatory, ParameterSetName = 'Build')][string]$Plugin,
+    [Parameter(ParameterSetName = 'Build')][string]$PluginRoot = (Join-Path $PSScriptRoot '../../XTools.Plugins'),
+    [Parameter(ParameterSetName = 'Build')][string]$Configuration = 'Release',
+    [Parameter(Mandatory, ParameterSetName = 'Package')][string]$PackagePath,
+    [string]$StoreRoot = (Join-Path $PSScriptRoot '../../XTools.Store'),
+    [string]$Changelog = ''
+)
+
+$ErrorActionPreference = 'Stop'
+function Read-StoreJson([string]$Path) {
+    Get-Content -LiteralPath $Path -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable -DateKind String
+}
+function Write-StoreJson([string]$Path, $Value) {
+    [IO.File]::WriteAllText($Path, (ConvertTo-Json -InputObject $Value -Depth 50) + [Environment]::NewLine)
+}
+function Get-StoreDigest([string]$Path) {
+    (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+
+$root = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($StoreRoot)
+$work = Join-Path $root ('.publish-' + [guid]::NewGuid().ToString('N'))
+if ($PSCmdlet.ParameterSetName -eq "Package") {
+    $source = (Get-Item -LiteralPath $PackagePath).FullName
+    if ($root -eq $source -or $root.StartsWith($source + '\', [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'The target store must be outside the input package.'
+    }
+}
+[IO.Directory]::CreateDirectory($work) | Out-Null
+$lock = $null
+try {
+    if ($PSCmdlet.ParameterSetName -eq 'Build') {
+        $builder = Join-Path $PluginRoot 'tools/publish-plugin.ps1'
+        & $builder -Configuration $Configuration -Plugin $Plugin -RepositoryRoot $work
+        $built = @(Get-ChildItem -LiteralPath (Join-Path $work 'plugins') -Directory)
+        if ($built.Count -ne 1) { throw 'Expected one built plugin. Alternatively, use -PackagePath.' }
+        $source = $built[0].FullName
+    }
+
+    # Take an exclusive lock while reading and replacing the two shared indexes.
+    $lock = [IO.FileStream]::new((Join-Path $root '.publish.lock'), [IO.FileMode]::OpenOrCreate,
+        [IO.FileAccess]::ReadWrite, [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose)
+    $m = Read-StoreJson (Join-Path $source 'plugin.json')
+    $id = $m.id
+    $version = $m.version
+    if ($m.schemaVersion -ne 1 -or $id -cnotmatch '\A[a-z0-9][a-z0-9-]{1,62}\z' -or
+        $id -match '^(con|prn|aux|nul|com\d|lpt\d)$' -or !$m.name -or !$m.entryType -or !$m.commands -or
+        $version -cnotmatch '\A\d+\.\d+\.\d+([-+][a-zA-Z0-9.+-]+)?\z' -or !($version -as [semver])) {
+        throw 'Invalid plugin.json'
+    }
+    $dir = Join-Path $root "plugins/$id"
+    $destination = Join-Path $dir $version
+    $catalogPath = Join-Path $root 'index.json'
+    $versionsPath = Join-Path $dir 'versions.json'
+    $catalog = [ordered]@{ schemaVersion = 1; plugins = @() }
+    if (Test-Path -LiteralPath $catalogPath) {
+        $catalog = Read-StoreJson $catalogPath
+        if ($catalog.schemaVersion -ne 1 -or $catalog.plugins -isnot [array]) { throw 'Invalid index.json' }
+    } elseif (Test-Path -LiteralPath (Join-Path $root 'plugins')) {
+        if (Get-ChildItem -LiteralPath (Join-Path $root 'plugins') -Force) { throw 'Use an empty store or an indexed store.' }
+    }
+    $existing = @($catalog.plugins | Where-Object { $_.id -eq $id })
+    $history = [ordered]@{ schemaVersion = 1; id = $id; versions = @() }
+    if (Test-Path -LiteralPath $versionsPath) {
+        $history = Read-StoreJson $versionsPath
+        if ($history.schemaVersion -ne 1 -or $history.id -cne $id -or $history.versions -isnot [array] -or
+            $existing.Count -ne 1 -or $existing[0].versionsSha256 -ne (Get-StoreDigest $versionsPath)) {
+            throw "Inconsistent history for $id"
+        }
+    } elseif ($existing.Count -gt 0) { throw "Missing versions.json for $id" }
+    if ((Test-Path -LiteralPath $destination) -or
+        ($history.versions | Where-Object { [semver]$_.version -eq [semver]$version })) {
+        throw "Version $id $version already exists. Increase version in plugin.json."
+    }
+
+    $stage = Join-Path $work 'package'
+    $files = @(foreach ($file in Get-ChildItem -LiteralPath $source -Recurse -Force | Sort-Object FullName) {
+        $relative = [IO.Path]::GetRelativePath($source, $file.FullName).Replace('\', '/')
+        if (($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+            $file.Name -in '.git', '.gitignore', '.gitattributes' -or $relative -eq 'files.json') {
+            throw "Unsupported package entry: $relative"
+        }
+        if ($file.PSIsContainer) { continue }
+        $target = Join-Path $stage $relative
+        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
+        [IO.File]::Copy($file.FullName, $target)
+        [ordered]@{ path = $relative; size = $file.Length; sha256 = Get-StoreDigest $target }
+    })
+    if ('plugin.json' -cnotin $files.path -or $m.entryAssembly -cnotin $files.path) {
+        throw 'Missing plugin.json or entry assembly. Check filename casing.'
+    }
+    $fileIndex = Join-Path $stage 'files.json'
+    Write-StoreJson $fileIndex ([ordered]@{ schemaVersion = 1; id = $id; version = $version; files = $files })
+    $release = [ordered]@{
+        id = $id
+        version = $version
+        name = $m.name
+        description = $m.description
+        author = $m.author
+        tags = @($m.tags | Where-Object { $_ } | Select-Object -First 5)
+        locales = $m.locales
+        minHostVersion = $m.minHostVersion
+        contractVersion = $m.contractVersion
+        returnTypes = @($m.commands.returnType | Sort-Object -Unique)
+        icon = $files | Where-Object { $_.path -ieq ([string]$m.icon).Replace('\', '/') }
+        readmes = @($files | Where-Object { $_.path -match '^readme[^/]*\.md$' })
+        filesSha256 = Get-StoreDigest $fileIndex
+        publishedAt = [DateTime]::UtcNow.ToString('yyyy-MM-dd')
+        changelog = $Changelog
+    }
+    $history.versions = @((@($history.versions) + $release) | Sort-Object { [semver]$_.version } -Descending)
+    $nextHistory = Join-Path $work 'versions.json'
+    Write-StoreJson $nextHistory $history
+    $latest = $history.versions[0]
+    $latest.versionsSha256 = Get-StoreDigest $nextHistory
+    $others = @($catalog.plugins | Where-Object { $_.id -ne $id })
+    $catalog.plugins = @(($others + $latest) | Sort-Object { $_.id })
+    $nextCatalog = Join-Path $work 'index.json'
+    Write-StoreJson $nextCatalog $catalog
+
+    # Git must preserve the exact bytes hashed above, including line endings in JSON and Markdown.
+    $attributes = Join-Path $root '.gitattributes'
+    if (!(Test-Path -LiteralPath $attributes) -or
+        !(Select-String -LiteralPath $attributes -SimpleMatch '/plugins/** -text' -Quiet)) {
+        [IO.File]::AppendAllText($attributes, [Environment]::NewLine + '/plugins/** -text' + [Environment]::NewLine)
+    }
+    [IO.Directory]::CreateDirectory($dir) | Out-Null
+    [IO.Directory]::Move($stage, $destination)
+    try {
+        $backup = Join-Path $work 'previous.json'
+        if ($existing.Count) { [IO.File]::Copy($versionsPath, $backup) }
+        [IO.File]::Move($nextHistory, $versionsPath, $true)
+        try {
+            [IO.File]::Move($nextCatalog, $catalogPath, $true)
+        } catch {
+            if ($existing.Count) { [IO.File]::Move($backup, $versionsPath, $true) }
+            else { [IO.File]::Delete($versionsPath) }
+            throw
+        }
+    } catch {
+        [IO.Directory]::Move($destination, $stage)
+        throw
+    }
+    Write-Host "Published $id $version to $root ($($files.Count) files)."
+} finally {
+    if ($lock) { $lock.Dispose() }
+    if ([IO.Path]::GetDirectoryName($work) -eq [IO.Path]::TrimEndingDirectorySeparator($root) -and
+        [IO.Path]::GetFileName($work) -match '^\.publish-[0-9a-f]{32}$') {
+        Remove-Item -LiteralPath $work -Recurse -Force
+    }
+}
+```
