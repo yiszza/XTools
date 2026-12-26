@@ -127,8 +127,17 @@ internal static class Win32
     /// 含位图时为 <see langword="true"/>。
     /// <see langword="true"/> when a bitmap is present.
     /// </returns>
-    public static bool HasClipboardImage() =>
-        IsClipboardFormatAvailable(CfDibV5) || IsClipboardFormatAvailable(CfDib);
+    public static bool HasClipboardImage() => HasClipboardImage(IsClipboardFormatAvailable);
+
+    internal static bool HasClipboardImage(Func<uint, bool> isAvailable)
+    {
+        if (isAvailable(CfDibV5) || isAvailable(CfDib))
+            return true;
+        foreach (var format in RegisteredImages.Formats)
+            if (format.Id != 0 && isAvailable(format.Id))
+                return true;
+        return false;
+    }
 
     /// <summary>
     /// 读取剪贴板中的文件与文件夹路径。
@@ -506,10 +515,18 @@ internal static class Win32
         Gif,
     }
 
-    private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
-    private static readonly byte[] JpegSignature = [0xFF, 0xD8, 0xFF];
-    private static readonly byte[] GifSignature = [0x47, 0x49, 0x46, 0x38];
-    private static readonly byte[] BmpSignature = [0x42, 0x4D];
+    // Detection and decoding must agree even if the producer does not supply a DIB.
+    private static class RegisteredImages
+    {
+        internal static readonly (uint Id, byte[] Signature, ClipboardImageFormat Format)[] Formats =
+        [
+            (RegisterClipboardFormat("PNG"), [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A], ClipboardImageFormat.Png),
+            (RegisterClipboardFormat("BMP"), [0x42, 0x4D], ClipboardImageFormat.Bmp),
+            (RegisterClipboardFormat("JFIF"), [0xFF, 0xD8, 0xFF], ClipboardImageFormat.Jpeg),
+            (RegisterClipboardFormat("JPEG"), [0xFF, 0xD8, 0xFF], ClipboardImageFormat.Jpeg),
+            (RegisterClipboardFormat("GIF"), [0x47, 0x49, 0x46, 0x38], ClipboardImageFormat.Gif),
+        ];
+    }
 
     /// <summary>
     /// 读取剪贴板图片原始数据：优先 CF_DIBV5/CF_DIB，再尝试 PNG、BMP、JFIF/JPEG、GIF 注册格式。
@@ -552,29 +569,13 @@ internal static class Win32
                 return true;
             }
 
-            if (TryReadRegisteredImage("PNG", PngSignature, out imageBytes))
+            foreach (var registered in RegisteredImages.Formats)
             {
-                format = ClipboardImageFormat.Png;
-                return true;
-            }
-
-            if (TryReadRegisteredImage("BMP", BmpSignature, out imageBytes))
-            {
-                format = ClipboardImageFormat.Bmp;
-                return true;
-            }
-
-            if (TryReadRegisteredImage("JFIF", JpegSignature, out imageBytes) ||
-                TryReadRegisteredImage("JPEG", JpegSignature, out imageBytes))
-            {
-                format = ClipboardImageFormat.Jpeg;
-                return true;
-            }
-
-            if (TryReadRegisteredImage("GIF", GifSignature, out imageBytes))
-            {
-                format = ClipboardImageFormat.Gif;
-                return true;
+                if (TryReadRegisteredImage(registered.Id, registered.Signature, out imageBytes))
+                {
+                    format = registered.Format;
+                    return true;
+                }
             }
 
             return false;
@@ -594,10 +595,9 @@ internal static class Win32
     /// 读取注册剪贴板格式的 HGLOBAL 字节并校验文件签名。
     /// Reads HGLOBAL bytes for a registered clipboard format and validates the file signature.
     /// </summary>
-    private static bool TryReadRegisteredImage(string formatName, ReadOnlySpan<byte> signature, out byte[] bytes)
+    private static bool TryReadRegisteredImage(uint format, ReadOnlySpan<byte> signature, out byte[] bytes)
     {
         bytes = [];
-        var format = RegisterClipboardFormat(formatName);
         if (format == 0)
         {
             return false;

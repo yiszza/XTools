@@ -49,6 +49,17 @@ public sealed class WindowServiceTests
         }
     }
 
+    [Fact]
+    public void RegisteredClipboardImagesAreDetectedEvenWithoutDib()
+    {
+        var formats = new HashSet<uint>();
+        Assert.False(Win32.HasClipboardImage(id => { formats.Add(id); return false; }));
+        var registered = formats.Where(id => id >= 0xc000).ToArray();
+        Assert.Equal(5, registered.Length);
+        foreach (var id in registered)
+            Assert.True(Win32.HasClipboardImage(available => available == id));
+    }
+
     [AvaloniaFact]
     public void 直接显示的窗口仍可通过服务隐藏()
     {
