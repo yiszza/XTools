@@ -292,6 +292,7 @@ public static class JsonFiles
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             logger?.LogWarning(ex, "写入 JSON 文件失败：{Path}", path);
+            throw;
         }
         finally
         {
@@ -332,6 +333,7 @@ public static class JsonFiles
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             logger?.LogWarning(ex, "写入 JSON 文件失败：{Path}", path);
+            throw;
         }
         finally
         {
@@ -417,6 +419,39 @@ public static class JsonFiles
     private static T? QuarantineThenReadBackup<T>(string path, ILogger? logger, string reason)
         where T : class
     {
+        // A writer (including an explicit clear) may have replaced the primary since the failed read.
+        var gate = WriteGates.GetOrAdd(path, static _ => new SemaphoreSlim(1, 1));
+        gate.Wait();
+        try
+        {
+            if (File.Exists(path))
+            {
+                try
+                {
+                    return JsonSerializer.Deserialize<T>(File.ReadAllText(path), Options);
+                }
+                catch (JsonException)
+                {
+                    // Still invalid. Recover while the writer lock is held.
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    logger?.LogWarning(ex, "无法重新读取 JSON 文件：{Path}", path);
+                    return null;
+                }
+            }
+
+            return RecoverBackupLocked<T>(path, logger, reason);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private static T? RecoverBackupLocked<T>(string path, ILogger? logger, string reason)
+        where T : class
+    {
         Quarantine(path, logger, reason);
 
         var backup = GetBackupPath(path);
@@ -459,15 +494,14 @@ public static class JsonFiles
         // 把备份内容写回主文件，后续读取与下一次写入都基于恢复后的数据，而不是重新从默认值开始。
         // Write the backup back to the main path so later reads and writes start from the recovered data instead
         // of resetting to defaults.
-        var gate = WriteGates.GetOrAdd(path, static _ => new SemaphoreSlim(1, 1));
-        gate.Wait();
         try
         {
             WriteCore(path, text, logger);
         }
-        finally
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            gate.Release();
+            // The backup remains readable even if the primary could not be restored.
+            return value;
         }
 
         logger?.LogWarning("JSON 文件已从备份恢复：{Path}", path);

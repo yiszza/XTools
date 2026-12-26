@@ -28,6 +28,8 @@ public sealed class UsageTracker : IAsyncDisposable
     private readonly ILogger<UsageTracker>? _logger;
     private Timer? _timer;
     private bool _disposed;
+    private readonly SemaphoreSlim _saveGate = new(1, 1);
+    private long _revision;
     private bool _dirty;
 
     /// <summary>
@@ -161,6 +163,7 @@ public sealed class UsageTracker : IAsyncDisposable
 
             entry.Count++;
             entry.LastUsed = DateTimeOffset.Now;
+            _revision++;
             _dirty = true;
         }
 
@@ -178,27 +181,41 @@ public sealed class UsageTracker : IAsyncDisposable
     /// </returns>
     public async Task FlushAsync()
     {
-        UsageFile snapshot;
-        lock (_gate)
+        await _saveGate.WaitAsync().ConfigureAwait(false);
+        try
         {
-            _timer?.Dispose();
-            _timer = null;
-            if (!_dirty && File.Exists(_path))
+            UsageFile snapshot;
+            long revision;
+            lock (_gate)
             {
-                return;
+                _timer?.Dispose();
+                _timer = null;
+                if (!_dirty && File.Exists(_path))
+                {
+                    return;
+                }
+
+                snapshot = new UsageFile
+                {
+                    Commands = _entries.ToDictionary(
+                        static pair => pair.Key,
+                        static pair => new UsageEntryDto { Count = pair.Value.Count, LastUsed = pair.Value.LastUsed },
+                        StringComparer.Ordinal),
+                };
+                revision = _revision;
             }
 
-            snapshot = new UsageFile
+            await JsonFiles.WriteAsync(_path, snapshot, logger: _logger).ConfigureAwait(false);
+            lock (_gate)
             {
-                Commands = _entries.ToDictionary(
-                    static pair => pair.Key,
-                    static pair => new UsageEntryDto { Count = pair.Value.Count, LastUsed = pair.Value.LastUsed },
-                    StringComparer.Ordinal),
-            };
-            _dirty = false;
+                if (revision == _revision)
+                    _dirty = false;
+            }
         }
-
-        await JsonFiles.WriteAsync(_path, snapshot, logger: _logger).ConfigureAwait(false);
+        finally
+        {
+            _saveGate.Release();
+        }
     }
 
     private void ScheduleSave()

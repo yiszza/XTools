@@ -190,6 +190,8 @@ public sealed class SettingsService : IAsyncDisposable
     private readonly ILogger<SettingsService>? _logger;
     private AppSettings _current = new();
     private Timer? _timer;
+    private readonly SemaphoreSlim _saveGate = new(1, 1);
+    private long _revision;
     private bool _dirty;
     private bool _disposed;
 
@@ -280,6 +282,7 @@ public sealed class SettingsService : IAsyncDisposable
             mutate(next);
             Normalize(next);
             _current = next;
+            _revision++;
             _dirty = true;
         }
 
@@ -297,21 +300,35 @@ public sealed class SettingsService : IAsyncDisposable
     /// </returns>
     public async Task FlushAsync()
     {
-        AppSettings snapshot;
-        lock (_gate)
+        await _saveGate.WaitAsync().ConfigureAwait(false);
+        try
         {
-            _timer?.Dispose();
-            _timer = null;
-            if (!_dirty)
+            AppSettings snapshot;
+            long revision;
+            lock (_gate)
             {
-                return;
+                _timer?.Dispose();
+                _timer = null;
+                if (!_dirty)
+                {
+                    return;
+                }
+
+                snapshot = _current.Clone();
+                revision = _revision;
             }
 
-            snapshot = _current.Clone();
-            _dirty = false;
+            await JsonFiles.WriteAsync(_path, snapshot, logger: _logger).ConfigureAwait(false);
+            lock (_gate)
+            {
+                if (revision == _revision)
+                    _dirty = false;
+            }
         }
-
-        await JsonFiles.WriteAsync(_path, snapshot, logger: _logger).ConfigureAwait(false);
+        finally
+        {
+            _saveGate.Release();
+        }
     }
 
     private void ScheduleSave()

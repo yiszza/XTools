@@ -22,6 +22,38 @@ public sealed class JsonRecoveryTests
         Assert.Equal(["next"], Assert.IsType<string[]>(JsonFiles.Read<string[]>(path)));
     }
 
+    [Fact]
+    public async Task FailedWritesAreReportedAndDirtySnapshotsCanBeRetried()
+    {
+        using var profile = new TestProfile();
+        var path = profile.Paths.SettingsFile;
+        var usagePath = profile.Paths.UsageFile;
+        await using var settings = new Settings.SettingsService(path);
+        await using var usage = new Usage.UsageTracker(usagePath);
+        JsonFiles.Write(path, new Settings.AppSettings());
+        await usage.FlushAsync();
+
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (File.Open(usagePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var sync = Record.Exception(() => JsonFiles.Write(path, new Settings.AppSettings()));
+            Assert.True(sync is IOException or UnauthorizedAccessException);
+            settings.Update(s => s.Theme = "dark");
+            usage.Record("test:run");
+            var settingsError = await Record.ExceptionAsync(settings.FlushAsync);
+            var usageError = await Record.ExceptionAsync(usage.FlushAsync);
+            Assert.True(settingsError is IOException or UnauthorizedAccessException);
+            Assert.True(usageError is IOException or UnauthorizedAccessException);
+        }
+
+        await settings.FlushAsync();
+        await usage.FlushAsync();
+        Assert.Equal("dark", JsonFiles.Read<Settings.AppSettings>(path)!.Theme);
+        await using var reader = new Usage.UsageTracker(usagePath);
+        reader.Load();
+        Assert.Equal(1, reader.GetCount("test:run"));
+    }
+
     [Theory]
     [InlineData(" ")]
     [InlineData("{")]

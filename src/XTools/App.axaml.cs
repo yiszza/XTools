@@ -315,27 +315,40 @@ public partial class App : Application
 
         _shuttingDown = true;
 
+        async Task DisposeServiceAsync(IAsyncDisposable service)
+        {
+            try
+            {
+                await service.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                // A failed flush must not prevent other services from saving their data.
+                TryLog(ex, $"退出时释放 {service.GetType().Name} 失败");
+            }
+        }
+
         try
         {
             _window?.PrepareForExit();
             if (_host?.Services.GetService<ClipboardHistoryService>() is { } clipboardHistory)
             {
-                await clipboardHistory.DisposeAsync().ConfigureAwait(false);
+                await DisposeServiceAsync(clipboardHistory).ConfigureAwait(false);
             }
 
             if (_plugins is not null)
             {
-                await _plugins.DisposeAsync().ConfigureAwait(false);
+                await DisposeServiceAsync(_plugins).ConfigureAwait(false);
             }
 
             if (_usage is not null)
             {
-                await _usage.DisposeAsync().ConfigureAwait(false);
+                await DisposeServiceAsync(_usage).ConfigureAwait(false);
             }
 
             if (_settings is not null)
             {
-                await _settings.DisposeAsync().ConfigureAwait(false);
+                await DisposeServiceAsync(_settings).ConfigureAwait(false);
             }
 
             if (_host is not null)
