@@ -45,31 +45,23 @@
               </Border.Transitions>
               <Panel>
                 <Grid Height="56" ColumnDefinitions="32,*" ColumnSpacing="12" Margin="12,0" IsVisible="{Binding !IsMoreRow}">
-                  <Border Width="32"
-                          Height="32"
-                          CornerRadius="6"
-                          Background="{DynamicResource XFWellBrush}"
-                          BorderBrush="{DynamicResource XFWellBorderBrush}"
-                          BorderThickness="1"
-                          VerticalAlignment="Center">
-                    <Panel>
-                      <Image Source="{Binding Image}"
-                             Stretch="Uniform"
-                             IsVisible="{Binding HasImage}" />
-                      <TextBlock Text="{Binding Emoji}"
-                                 FontSize="18"
-                                 HorizontalAlignment="Center"
-                                 VerticalAlignment="Center"
-                                 IsVisible="{Binding HasEmoji}" />
-                      <TextBlock Text="{Binding Glyph}"
-                                 FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                 FontSize="15"
-                                 Foreground="{DynamicResource XFTextSecondaryBrush}"
-                                 HorizontalAlignment="Center"
-                                 VerticalAlignment="Center"
-                                 IsVisible="{Binding ShowGlyph}" />
-                    </Panel>
-                  </Border>
+                  <Panel Width="32" Height="32" VerticalAlignment="Center">
+                    <Image Source="{Binding Image}"
+                           Stretch="Uniform"
+                           IsVisible="{Binding HasImage}" />
+                    <TextBlock Text="{Binding Emoji}"
+                               FontSize="18"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               IsVisible="{Binding HasEmoji}" />
+                    <TextBlock Text="{Binding Glyph}"
+                               FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                               FontSize="15"
+                               Foreground="{DynamicResource XFTextSecondaryBrush}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               IsVisible="{Binding ShowGlyph}" />
+                  </Panel>
                   <StackPanel Grid.Column="1"
                               VerticalAlignment="Center"
                               Spacing="3"
