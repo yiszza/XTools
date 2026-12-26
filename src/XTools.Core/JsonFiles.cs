@@ -249,18 +249,47 @@ public static class JsonFiles
     /// 表示写入完成的任务。
     /// A task that completes when the write finishes.
     /// </returns>
-    public static async Task WriteAsync<T>(
+    public static Task WriteAsync<T>(
         string path,
         T value,
         CancellationToken cancellationToken = default,
-        ILogger? logger = null)
+        ILogger? logger = null) =>
+        WriteAsync(path, value, cancellationToken, logger, discardHistory: false);
+
+    // An explicit clear must not rotate the old contents into a recoverable backup.
+    public static Task ReplaceWithoutHistoryAsync<T>(string path, T value, ILogger? logger = null) =>
+        WriteAsync(path, value, CancellationToken.None, logger, discardHistory: true);
+
+    private static async Task WriteAsync<T>(string path, T value, CancellationToken cancellationToken,
+        ILogger? logger, bool discardHistory)
     {
         var gate = WriteGates.GetOrAdd(path, static _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var json = JsonSerializer.Serialize(value, Options);
-            await WriteCoreAsync(path, json, cancellationToken, logger).ConfigureAwait(false);
+            await WriteCoreAsync(path, json, cancellationToken, logger, discardHistory).ConfigureAwait(false);
+            if (discardHistory)
+            {
+                File.Delete(GetBackupPath(path));
+                var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+                var name = Path.GetFileName(path);
+                var prefix = name + ".corrupt-";
+                foreach (var copy in Directory.EnumerateFiles(directory, prefix + "*"))
+                {
+                    var fileName = Path.GetFileName(copy);
+                    if (fileName.Length == prefix.Length + 15 &&
+                        DateTime.TryParseExact(fileName[prefix.Length..], "yyyyMMdd-HHmmss",
+                            System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _))
+                        File.Delete(copy);
+                }
+                foreach (var temp in Directory.EnumerateFiles(directory, name + ".*.tmp"))
+                {
+                    var stem = Path.GetFileNameWithoutExtension(temp);
+                    if (stem.Length == name.Length + 33 && Guid.TryParseExact(stem[(name.Length + 1)..], "N", out _))
+                        File.Delete(temp);
+                }
+            }
         }
         finally
         {
@@ -304,7 +333,8 @@ public static class JsonFiles
         string path,
         string json,
         CancellationToken cancellationToken,
-        ILogger? logger)
+        ILogger? logger,
+        bool discardHistory)
     {
         string? temp = null;
         try
@@ -315,10 +345,11 @@ public static class JsonFiles
                 Directory.CreateDirectory(directory);
             }
 
-            RotateBackup(path, logger);
-            if (CleanedPaths.TryAdd(path, 0))
+            if (!discardHistory)
             {
-                CleanupStaleTemps(path);
+                RotateBackup(path, logger);
+                if (CleanedPaths.TryAdd(path, 0))
+                    CleanupStaleTemps(path);
             }
             temp = CreateTempPath(path);
             await File.WriteAllTextAsync(temp, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), cancellationToken)

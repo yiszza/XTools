@@ -100,7 +100,16 @@ internal sealed class ClipboardHistoryHandler : IResultsCommandHandler, IInputMa
 
         if (string.Equals(itemId, ClearItemId, StringComparison.Ordinal))
         {
-            await context.Dispatcher.InvokeAsync(history.Clear).ConfigureAwait(false);
+            try
+            {
+                Task clearing = Task.CompletedTask;
+                await context.Dispatcher.InvokeAsync(() => clearing = history.ClearAsync()).ConfigureAwait(false);
+                await clearing.ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return new CommandAction.KeepOpen(Strings.clipboard_clear_failed.CurrentValue);
+            }
             return new CommandAction.KeepOpen(Strings.clipboard_cleared.CurrentValue);
         }
 

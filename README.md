@@ -36,7 +36,7 @@ Inside a plugin layout, its controls handle normal keyboard input. Esc remains a
 **Settings → General** has two independent controls.
 
 - **Auto-paste into the search box** decides what appears when the launcher opens. Choose **Off**, **Images and files only** or **Everything**. The default is Everything.
-- **Record clipboard history** saves recent text, images and file entries locally. It is on by default. The history holds up to 60 entries. Large items have additional limits. File entries refer to paths, so moving or deleting a file can make an entry unusable.
+- **Record clipboard history** saves recent text, images and file entries locally. It is on by default. The history holds up to 60 entries. Large items have additional limits. File entries refer to paths, so moving or deleting a file can make an entry unusable. Clearing history removes saved entries, recovery copies and history images. The current Windows clipboard stays available.
 
 For a blank search box with history still available through `cb`, turn off auto-paste only. If you frequently copy sensitive material, disable recording and use **Clear** to remove saved history. Clearing XTools history and changing the Windows clipboard are separate operations.
 

@@ -561,6 +561,7 @@ clipboard_empty_desc = "Copied text, images, and files are recorded automaticall
 clipboard_clear_title = "Clear clipboard history"
 clipboard_clear_desc = "Delete all entries and saved images"
 clipboard_cleared = "Clipboard history cleared"
+clipboard_clear_failed = "Could not fully clear clipboard history. Check for files in use and try again."
 clipboard_entry_missing = "This entry no longer exists."
 clipboard_copied = "Copied to clipboard"
 clipboard_copy_failed = "Copy failed; the content may have been deleted or the clipboard is busy."

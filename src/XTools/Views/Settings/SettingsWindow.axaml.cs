@@ -106,7 +106,7 @@ public sealed partial class SettingsWindow : Window
         Action<AppThemeMode> applyTheme,
         Action<string> applyAccent,
         Action<double> applyOpacity,
-        Action clearClipboardHistory,
+        Func<Task> clearClipboardHistory,
         ILoggerFactory loggerFactory,
         string executablePath,
         HotkeyService? hotkeys = null,

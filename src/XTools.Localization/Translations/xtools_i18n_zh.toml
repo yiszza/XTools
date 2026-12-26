@@ -525,6 +525,7 @@ clipboard_empty_desc = "复制文本、图片或文件后会自动记录；可�
 clipboard_clear_title = "清空剪贴板历史"
 clipboard_clear_desc = "删除全部记录与已保存的图片"
 clipboard_cleared = "剪贴板历史已清空"
+clipboard_clear_failed = "未能完全清空剪贴板历史，请检查文件是否被占用后重试。"
 clipboard_entry_missing = "该记录已不存在。"
 clipboard_copied = "已复制到剪贴板"
 clipboard_copy_failed = "复制失败，内容可能已被删除或剪贴板暂时被占用。"

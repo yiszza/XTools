@@ -17,7 +17,7 @@ public sealed partial class GeneralPageViewModel : ObservableObject
     private readonly Action<AppThemeMode> _applyTheme;
     private readonly Action<string> _applyAccent;
     private readonly Action<double> _applyOpacity;
-    private readonly Action? _clearClipboardHistory;
+    private readonly Func<Task>? _clearClipboardHistory;
     private readonly string _executablePath;
     private bool _syncing;
 
@@ -104,7 +104,7 @@ public sealed partial class GeneralPageViewModel : ObservableObject
         Action<string> applyAccent,
         Action<double> applyOpacity,
         string executablePath,
-        Action? clearClipboardHistory = null)
+        Func<Task>? clearClipboardHistory = null)
     {
         _settings = settings;
         _applyTheme = applyTheme;
@@ -169,10 +169,19 @@ public sealed partial class GeneralPageViewModel : ObservableObject
     /// 清空剪贴板历史。
     /// Clears clipboard history.
     /// </summary>
-    public void ClearClipboardHistory()
+    public async Task ClearClipboardHistoryAsync()
     {
-        _clearClipboardHistory?.Invoke();
-        StatusMessage = Strings.general_clipboard_cleared.CurrentValue;
+        if (_clearClipboardHistory is null)
+            return;
+        try
+        {
+            await _clearClipboardHistory();
+            StatusMessage = Strings.general_clipboard_cleared.CurrentValue;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = Strings.clipboard_clear_failed.CurrentValue;
+        }
     }
 
     /// <summary>

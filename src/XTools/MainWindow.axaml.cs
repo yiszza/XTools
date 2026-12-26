@@ -814,7 +814,7 @@ public partial class MainWindow : Window, IWindowActions
             ThemeService.Apply,
             ThemeService.ApplyAccent,
             ApplyLauncherOpacity,
-            _clipboardHistory.Clear,
+            _clipboardHistory.ClearAsync,
             _loggerFactory,
             Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "XTools.exe"),
             _hotkeys,

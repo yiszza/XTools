@@ -57,7 +57,7 @@ internal sealed class UiTestEnvironment : IAsyncDisposable
         _settings, _plugins,
         new XTools.Core.Store.StoreService(Paths, NullLogger<XTools.Core.Store.StoreService>.Instance),
         new IconService(NullLogger<IconService>.Instance), Paths,
-        _ => null, _ => { }, _ => { }, _ => { }, () => { },
+        _ => null, _ => { }, _ => { }, _ => { }, () => Task.CompletedTask,
         NullLoggerFactory.Instance, Environment.ProcessPath!);
 
     public static string ScreenshotDirectory

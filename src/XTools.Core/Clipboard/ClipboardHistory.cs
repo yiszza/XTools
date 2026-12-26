@@ -101,4 +101,10 @@ public interface IClipboardHistoryAccessor
     /// Clears the history and saved images; must be called on the UI thread.
     /// </summary>
     void Clear();
+
+    Task ClearAsync()
+    {
+        Clear();
+        return Task.CompletedTask;
+    }
 }

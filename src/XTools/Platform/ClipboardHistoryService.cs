@@ -58,6 +58,10 @@ public sealed class ClipboardHistoryService : IClipboardHistoryAccessor, IDispos
     private bool _started;
     private bool _disposed;
     private bool _dirty;
+    private long _revision;
+    private long _clearGeneration;
+    private bool _purgePending;
+    private readonly HashSet<string> _pendingImages = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// 创建剪贴板历史服务。
@@ -173,26 +177,33 @@ public sealed class ClipboardHistoryService : IClipboardHistoryAccessor, IDispos
     }
 
     /// <inheritdoc />
-    public void Clear()
+    public void Clear() => ClearAsync().GetAwaiter().GetResult();
+
+    public Task ClearAsync()
     {
-        string[] images;
+        if (_started)
+            _lastSequence = Win32.GetClipboardSequenceNumber();
+
         lock (_gate)
         {
-            images = _items
-                .Select(static entry => entry.ImagePath)
-                .Where(static path => path is not null)
-                .Cast<string>()
-                .ToArray();
+            // A backup or interrupted capture can leave images outside the current index.
+            // Snapshot only our generated names so later captures survive a retry.
+            var directory = Directory.CreateDirectory(_paths.ClipboardImagesDirectory);
+            foreach (var image in Directory.EnumerateFiles(directory.FullName, "*.png"))
+                if (Guid.TryParseExact(Path.GetFileNameWithoutExtension(image), "N", out _))
+                    _pendingImages.Add(image);
+
+            _clearGeneration++;
+            foreach (var item in _items)
+                if (item.ImagePath is { } path)
+                    _pendingImages.Add(path);
             _items.Clear();
             _snapshot = null;
+            _revision++;
+            _dirty = _purgePending = true;
         }
 
-        foreach (var image in images)
-        {
-            TryDelete(image);
-        }
-
-        ScheduleSave();
+        return FlushAsync();
     }
 
     /// <inheritdoc />
@@ -223,16 +234,41 @@ public sealed class ClipboardHistoryService : IClipboardHistoryAccessor, IDispos
         try
         {
             ClipboardHistoryState state;
+            long revision;
+            long generation;
+            string[]? images;
             lock (_gate)
             {
                 if (!_dirty && File.Exists(_paths.ClipboardHistoryFile))
                     return;
 
                 state = BuildStateLocked();
-                _dirty = false;
+                revision = _revision;
+                generation = _clearGeneration;
+                images = _purgePending ? _pendingImages.ToArray() : null;
             }
 
-            await JsonFiles.WriteAsync(_paths.ClipboardHistoryFile, state, logger: _logger).ConfigureAwait(false);
+            if (images is not null)
+            {
+                await JsonFiles.ReplaceWithoutHistoryAsync(_paths.ClipboardHistoryFile, state, _logger).ConfigureAwait(false);
+                foreach (var path in images)
+                    File.Delete(path);
+            }
+            else
+            {
+                await JsonFiles.WriteAsync(_paths.ClipboardHistoryFile, state, logger: _logger).ConfigureAwait(false);
+            }
+
+            lock (_gate)
+            {
+                if (_revision == revision)
+                    _dirty = false;
+                if (images is not null && _clearGeneration == generation)
+                {
+                    _purgePending = false;
+                    _pendingImages.Clear();
+                }
+            }
         }
         finally
         {
@@ -308,17 +344,18 @@ public sealed class ClipboardHistoryService : IClipboardHistoryAccessor, IDispos
         }
 
         _lastSequence = sequence;
+        var generation = _clearGeneration;
         _capturing = true;
         try
         {
             var input = await _clipboard.TryCreateInputAsync(string.Empty).ConfigureAwait(true);
-            if (_disposed || !_started)
+            if (_disposed || !_started || generation != _clearGeneration)
                 return;
 
             if (input is null || input.IsTextOnly)
             {
                 var text = input?.Text ?? await _clipboard.GetTextAsync().ConfigureAwait(true);
-                if (!_disposed && _started && !string.IsNullOrWhiteSpace(text))
+                if (!_disposed && _started && generation == _clearGeneration && !string.IsNullOrWhiteSpace(text))
                 {
                     AddText(text);
                 }
@@ -340,7 +377,7 @@ public sealed class ClipboardHistoryService : IClipboardHistoryAccessor, IDispos
             var image = input.Items.OfType<ImageItem>().FirstOrDefault();
             if (image is { HasInMemoryData: true })
             {
-                await AddImageAsync(image.PngData).ConfigureAwait(true);
+                await AddImageAsync(image.PngData, generation).ConfigureAwait(true);
             }
         }
         catch (Exception ex)
@@ -392,7 +429,7 @@ public sealed class ClipboardHistoryService : IClipboardHistoryAccessor, IDispos
         });
     }
 
-    private async Task AddImageAsync(ReadOnlyMemory<byte> png)
+    private async Task AddImageAsync(ReadOnlyMemory<byte> png, long generation)
     {
         if (png.Length == 0 || png.Length > MaxImageBytes)
         {
@@ -422,7 +459,7 @@ public sealed class ClipboardHistoryService : IClipboardHistoryAccessor, IDispos
             return;
         }
 
-        if (_disposed || !_started)
+        if (_disposed || !_started || generation != _clearGeneration)
         {
             TryDelete(path);
             return;
@@ -525,7 +562,7 @@ public sealed class ClipboardHistoryService : IClipboardHistoryAccessor, IDispos
         }
 
         var items = new List<Entry>();
-        foreach (var record in state.Items.Take(MaxItems))
+        foreach (var record in state.Items.OfType<ClipboardHistoryRecord>().Take(MaxItems))
         {
             var kind = record.Kind switch
             {
@@ -559,7 +596,7 @@ public sealed class ClipboardHistoryService : IClipboardHistoryAccessor, IDispos
                 CapturedAt = record.CapturedAt,
                 Text = kind == ClipboardHistoryKind.Text ? record.Text : null,
                 ImagePath = imagePath,
-                Files = record.Files ?? [],
+                Files = record.Files?.Where(path => !string.IsNullOrWhiteSpace(path)).ToList() ?? [],
             });
         }
 
@@ -580,6 +617,7 @@ public sealed class ClipboardHistoryService : IClipboardHistoryAccessor, IDispos
     {
         lock (_gate)
         {
+            _revision++;
             _dirty = true;
         }
 

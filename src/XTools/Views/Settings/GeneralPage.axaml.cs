@@ -79,8 +79,8 @@ public partial class GeneralPage : UserControl
         };
     }
 
-    private void OnClearClipboardHistoryClick(object? sender, RoutedEventArgs e) =>
-        ViewModel.ClearClipboardHistory();
+    private async void OnClearClipboardHistoryClick(object? sender, RoutedEventArgs e) =>
+        await ViewModel.ClearClipboardHistoryAsync();
 
     private void OnPlaceholderLostFocus(object? sender, RoutedEventArgs e) =>
         ViewModel.ApplyPlaceholder();
