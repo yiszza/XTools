@@ -56,63 +56,28 @@ public sealed partial class PluginManager
             if (loaded.Descriptor.Id != record.Id || loaded.Descriptor.Version != record.PreviousVersion)
                 return Strings.rollback_mismatch.CurrentValue;
 
-            var current = CloneRecord(record);
             var previous = new InstalledPluginRecord
             {
                 Id = record.Id,
                 Version = loaded.Descriptor.Version,
-                Enabled = true,
+                Enabled = record.Enabled,
                 Directory = record.PreviousDirectory,
                 InstalledAt = record.InstalledAt,
                 EntryHash = ComputeFileHash(loaded.Descriptor.EntryAssemblyPath),
-                PreviousVersion = current.Version,
-                PreviousDirectory = current.Directory,
+                PreviousVersion = record.Version,
+                PreviousDirectory = record.Directory,
             };
 
-            await UnloadRuntimeAsync(runtime).ConfigureAwait(false);
-            _store.AddOrUpdate(previous);
-            await _store.SaveAsync().ConfigureAwait(false);
-
-            var rolledBack = new PluginRuntime(previous, targetDirectory);
-            _runtimes[id] = rolledBack;
-            if (await LoadRuntimeAsync(rolledBack, CancellationToken.None).ConfigureAwait(false))
-            {
-                RebuildIndex();
-                RaiseCommandsChanged();
-                return null;
-            }
-
-            // 回滚后加载失败：恢复原来的版本与记录。
-            // If loading fails after rollback, restore the original version and record.
-            var error = rolledBack.Error;
-            _store.AddOrUpdate(current);
-            await _store.SaveAsync().ConfigureAwait(false);
-            var restored = new PluginRuntime(
-                current,
-                Path.GetFullPath(Path.Combine(_paths.PluginsDirectory, current.Directory)));
-            _runtimes[id] = restored;
-            await LoadRuntimeAsync(restored, CancellationToken.None).ConfigureAwait(false);
-            RebuildIndex();
+            var error = await ReplaceRuntimeAsync(runtime, new PluginRuntime(previous, targetDirectory),
+                CancellationToken.None).ConfigureAwait(false);
             RaiseCommandsChanged();
-            return string.Format(Strings.rollback_load_failed.CurrentValue, error);
+            return error is null ? null : string.Format(Strings.rollback_load_failed.CurrentValue, error);
         }
         finally
         {
             _gate.Release();
         }
     }
-
-    private static InstalledPluginRecord CloneRecord(InstalledPluginRecord record) => new()
-    {
-        Id = record.Id,
-        Version = record.Version,
-        Enabled = record.Enabled,
-        Directory = record.Directory,
-        InstalledAt = record.InstalledAt,
-        EntryHash = record.EntryHash,
-        PreviousVersion = record.PreviousVersion,
-        PreviousDirectory = record.PreviousDirectory,
-    };
 
     /// <summary>
     /// 卸载扩展：卸载程序集后删除安装目录。
@@ -136,12 +101,11 @@ public sealed partial class PluginManager
                 return;
             }
 
+            await _store.CommitAsync(id, null).ConfigureAwait(false);
             await UnloadRuntimeAsync(runtime).ConfigureAwait(false);
             var directory = runtime.FullDirectory;
             var previousDirectory = runtime.Record.PreviousDirectory;
 
-            _store.Remove(id);
-            await _store.SaveAsync().ConfigureAwait(false);
             _runtimes.TryRemove(id, out _);
 
             TryDeleteDirectory(directory);
@@ -354,24 +318,21 @@ public sealed partial class PluginManager
                 PluginId = descriptor.Id,
             };
         }
-        if (runtime is not null)
-        {
-            await UnloadRuntimeAsync(runtime).ConfigureAwait(false);
-        }
 
         try
         {
             if (Directory.Exists(targetDirectory))
             {
                 TryDeleteDirectory(targetDirectory);
+                if (Directory.Exists(targetDirectory))
+                    throw new IOException("安装目录仍在使用中。");
             }
 
             CopyDirectory(source, targetDirectory);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // 旧版本目录可能仍被加载过的程序集占用，删除失败后会继续复制到同名目录，
-            // 从而报 Access denied。改用同版本下的唯一目录安装，旧目录留待下次启动清理。
+            // 目录被占用时使用全新目录，避免与旧文件混合。
             _logger.LogWarning(
                 ex,
                 "复制扩展 {PluginId} 到 {Target} 失败，尝试改用唯一目录。",
@@ -394,7 +355,7 @@ public sealed partial class PluginManager
                     descriptor.Id,
                     targetDirectory);
                 TryDeleteDirectory(targetDirectory);
-                await RestoreAsync(runtime, existing).ConfigureAwait(false);
+                TryDeleteDirectory(failedTarget);
                 return new InstallResult
                 {
                     Success = false,
@@ -405,13 +366,15 @@ public sealed partial class PluginManager
         }
 
         var verify = ManifestLoader.Load(targetDirectory, AppInfo.HostSemVer);
-        if (!verify.IsValid || verify.Descriptor is null || !File.Exists(verify.Descriptor.EntryAssemblyPath))
+        if (!verify.IsValid || verify.Descriptor is null || verify.Descriptor.Id != descriptor.Id ||
+            verify.Descriptor.Version != descriptor.Version || !File.Exists(verify.Descriptor.EntryAssemblyPath))
         {
             var reason = verify.Errors.Count > 0
                 ? string.Join(LocalizationText.SentenceSeparator, verify.Errors)
-                : Strings.install_entry_missing.CurrentValue;
+                : verify.Descriptor is null || !File.Exists(verify.Descriptor.EntryAssemblyPath)
+                    ? Strings.install_entry_missing.CurrentValue
+                    : Strings.install_manifest_changed.CurrentValue;
             TryDeleteDirectory(targetDirectory);
-            await RestoreAsync(runtime, existing).ConfigureAwait(false);
             return new InstallResult
             {
                 Success = false,
@@ -424,7 +387,7 @@ public sealed partial class PluginManager
         {
             Id = descriptor.Id,
             Version = descriptor.Version,
-            Enabled = true,
+            Enabled = existing?.Enabled ?? true,
             Directory = recordDirectory,
             InstalledAt = existing?.InstalledAt ?? DateTimeOffset.Now,
             EntryHash = ComputeFileHash(verify.Descriptor.EntryAssemblyPath),
@@ -432,26 +395,11 @@ public sealed partial class PluginManager
             PreviousDirectory = sameVersion ? existing?.PreviousDirectory : existing?.Directory,
         };
 
-        _store.AddOrUpdate(record);
-        await _store.SaveAsync().ConfigureAwait(false);
-
-        var newRuntime = new PluginRuntime(record, targetDirectory);
-        _runtimes[descriptor.Id] = newRuntime;
-        var loadedOk = await LoadRuntimeAsync(newRuntime, cancellationToken).ConfigureAwait(false);
-        if (!loadedOk)
+        var error = await ReplaceRuntimeAsync(runtime, new PluginRuntime(record, targetDirectory), cancellationToken)
+            .ConfigureAwait(false);
+        if (error is not null)
         {
-            var error = newRuntime.Error;
-            _runtimes.TryRemove(descriptor.Id, out _);
             TryDeleteDirectory(targetDirectory);
-            _store.Remove(descriptor.Id);
-            if (existing is not null)
-            {
-                _store.AddOrUpdate(existing);
-            }
-
-            await _store.SaveAsync().ConfigureAwait(false);
-            await RestoreAsync(null, existing).ConfigureAwait(false);
-            RebuildIndex();
             return new InstallResult
             {
                 Success = false,
@@ -474,7 +422,7 @@ public sealed partial class PluginManager
             }
         }
 
-        RebuildIndex();
+        ProcessPendingDeletes(deleteUnused: false);
         return new InstallResult
         {
             Success = true,
@@ -485,38 +433,49 @@ public sealed partial class PluginManager
         };
     }
 
-    private async Task RestoreAsync(PluginRuntime? runtime, InstalledPluginRecord? record)
+    // Copy and verify before taking the old instance offline. The installed index stays unchanged
+    // until the new instance is ready. Disabled plugins must never run during a version change.
+    private async Task<string?> ReplaceRuntimeAsync(PluginRuntime? current, PluginRuntime next, CancellationToken token)
     {
-        if (record is null)
-        {
-            return;
-        }
+        var id = next.Record.Id;
+        if (current is not null)
+            await UnloadRuntimeAsync(current).ConfigureAwait(false);
 
+        var committed = false;
         try
         {
-            if (runtime is null || !_runtimes.ContainsKey(record.Id))
+            if (next.Record.Enabled && !await LoadRuntimeAsync(next, token).ConfigureAwait(false))
+                return next.Error ?? Strings.plugin_unknown_error.CurrentValue;
+
+            await _store.CommitAsync(id, next.Record).ConfigureAwait(false);
+            _runtimes[id] = next;
+            committed = true;
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogError(ex, "无法切换扩展 {PluginId} 的版本。", id);
+            return ex.Message;
+        }
+        finally
+        {
+            if (!committed)
             {
-                runtime = new PluginRuntime(record, _store.GetFullDirectory(record));
-                _runtimes[record.Id] = runtime;
-            }
-            else if (!PathsEqual(runtime.FullDirectory, _store.GetFullDirectory(record)))
-            {
-                runtime = new PluginRuntime(record, _store.GetFullDirectory(record));
-                _runtimes[record.Id] = runtime;
+                if (next.Host is not null)
+                    await UnloadRuntimeAsync(next).ConfigureAwait(false);
+                if (current is not null && current.Record.Enabled)
+                    await LoadRuntimeAsync(current, CancellationToken.None).ConfigureAwait(false);
             }
 
-            if (record.Enabled)
-            {
-                await LoadRuntimeAsync(runtime, CancellationToken.None).ConfigureAwait(false);
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "恢复扩展 {PluginId} 的旧版本失败。", record.Id);
+            RebuildIndex();
         }
     }
 
-    private void ProcessPendingDeletes()
+    private bool IsInUse(string path) => _store.Records.Any(record =>
+        DirectoriesOverlap(path, _store.GetFullDirectory(record)) ||
+        (_store.TryResolveDirectory(record.PreviousDirectory, out var previous) && DirectoriesOverlap(path, previous)));
+
+    private void ProcessPendingDeletes(bool deleteUnused = true)
     {
         var pending = JsonFiles.Read<PendingDeleteFile>(_paths.PendingDeleteFile, _logger);
         if (pending?.Directories is not { Count: > 0 })
@@ -527,9 +486,18 @@ public sealed partial class PluginManager
         var remaining = new List<string>();
         foreach (var directory in pending.Directories)
         {
-            if (!IsInsidePluginsRoot(directory))
+            if (string.IsNullOrWhiteSpace(directory) || !IsInsidePluginsRoot(directory))
             {
                 _logger.LogWarning("待清理目录 {Directory} 不在扩展根目录内，已忽略。", directory);
+                continue;
+            }
+
+            if (IsInUse(directory))
+                continue;
+
+            if (!deleteUnused)
+            {
+                remaining.Add(directory);
                 continue;
             }
 
@@ -549,14 +517,27 @@ public sealed partial class PluginManager
             }
         }
 
-        JsonFiles.Write(_paths.PendingDeleteFile, new PendingDeleteFile { Directories = remaining }, _logger);
+        if (remaining.Count != pending.Directories.Count)
+            SavePendingDeletes(new PendingDeleteFile { Directories = remaining });
+    }
+
+    private void SavePendingDeletes(PendingDeleteFile pending)
+    {
+        try
+        {
+            JsonFiles.Write(_paths.PendingDeleteFile, pending, _logger);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "无法更新待清理目录列表。");
+        }
     }
 
     private void TryDeleteDirectory(string directory)
     {
-        if (!IsInsidePluginsRoot(directory))
+        if (!IsInsidePluginsRoot(directory) || IsInUse(directory))
         {
-            _logger.LogWarning("拒绝删除扩展根目录之外的路径 {Directory}。", directory);
+            _logger.LogWarning("拒绝删除无效或仍在使用的扩展目录 {Directory}。", directory);
             return;
         }
 
@@ -576,7 +557,7 @@ public sealed partial class PluginManager
             if (!pending.Directories.Contains(directory, StringComparer.OrdinalIgnoreCase))
             {
                 pending.Directories.Add(directory);
-                JsonFiles.Write(_paths.PendingDeleteFile, pending, _logger);
+                SavePendingDeletes(pending);
             }
         }
     }

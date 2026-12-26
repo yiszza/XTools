@@ -51,7 +51,7 @@ When you open a plugin panel, XTools chooses the window width based on its conte
 1. Locate the folder containing `plugin.json`, the entry DLL and any private dependencies. Extract an archive first.
 2. Open **Settings → Installed extensions → Install from folder**. Select that folder and check the preview before confirming.
 3. Open the extension's details. The overview displays its packaged README when available. An enabled, loaded extension can also provide a **Settings** tab for its own options. Relative links to other `.md`/`.markdown` files inside the extension folder open directly in the same README view; external links still open through the system browser.
-4. Use the extension actions to reload it after changing installed files, disable it temporarily or roll back when a previous version is available. To use a rebuilt local package, install the new folder again.
+4. Use the extension actions to reload it after changing installed files, disable it temporarily or roll back when a previous version is available. Disabled extensions stay disabled after updates and rollbacks. To use a rebuilt local package, install the new folder again.
 
 ### Use an extension store
 

@@ -108,7 +108,7 @@ public sealed class InstalledPluginsStore
         {
             foreach (var record in file.Plugins)
             {
-                if (string.IsNullOrWhiteSpace(record.Id) || string.IsNullOrWhiteSpace(record.Directory))
+                if (record is null || string.IsNullOrWhiteSpace(record.Id) || string.IsNullOrWhiteSpace(record.Directory))
                 {
                     _logger.LogWarning("已安装扩展记录缺少 id 或 directory，已忽略。");
                     continue;
@@ -150,8 +150,41 @@ public sealed class InstalledPluginsStore
     /// 表示保存完成的任务。
     /// A task that completes when saving finishes.
     /// </returns>
-    public Task SaveAsync() =>
-        JsonFiles.WriteAsync(_file, new InstalledPluginsFile { Plugins = Records }, logger: _logger);
+    public Task SaveAsync() => SaveAsync(Records);
+
+    private Task SaveAsync(List<InstalledPluginRecord> records) =>
+        JsonFiles.WriteAsync(_file, new InstalledPluginsFile { Plugins = records }, logger: _logger);
+
+    // Called under PluginManager's gate. Only publish a new record set once it is durable.
+    internal async Task CommitAsync(string id, InstalledPluginRecord? replacement)
+    {
+        var next = new List<InstalledPluginRecord>(Records);
+        var index = next.FindIndex(item => item.Id == id);
+        if (replacement is null)
+            next.RemoveAll(item => item.Id == id);
+        else if (index < 0)
+            next.Add(replacement);
+        else
+            next[index] = replacement;
+
+        await SaveAsync(next).ConfigureAwait(false);
+        Records = next;
+    }
+
+    internal async Task SetEnabledAsync(InstalledPluginRecord record, bool enabled)
+    {
+        var original = record.Enabled;
+        record.Enabled = enabled;
+        try
+        {
+            await SaveAsync().ConfigureAwait(false);
+        }
+        catch
+        {
+            record.Enabled = original;
+            throw;
+        }
+    }
 
     /// <summary>
     /// 按标识查找记录，区分大小写。

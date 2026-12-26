@@ -233,6 +233,7 @@ public sealed partial class PluginManager : IAsyncDisposable
                 return;
             }
 
+            await _store.SetEnabledAsync(runtime.Record, true).ConfigureAwait(false);
             // 已加载时再次 Enable 会创建第二个 ALC 与第二份插件实例，先卸载再加载。
             // Enabling an already loaded plugin would create a second ALC and instance; unload before loading again.
             if (runtime.Host is not null || runtime.BuiltinPlugin is not null)
@@ -240,8 +241,6 @@ public sealed partial class PluginManager : IAsyncDisposable
                 await UnloadRuntimeAsync(runtime).ConfigureAwait(false);
             }
 
-            runtime.Record.Enabled = true;
-            await _store.SaveAsync().ConfigureAwait(false);
             await LoadRuntimeAsync(runtime, CancellationToken.None).ConfigureAwait(false);
             RebuildIndex();
         }
@@ -275,9 +274,8 @@ public sealed partial class PluginManager : IAsyncDisposable
                 return;
             }
 
+            await _store.SetEnabledAsync(runtime.Record, false).ConfigureAwait(false);
             await UnloadRuntimeAsync(runtime).ConfigureAwait(false);
-            runtime.Record.Enabled = false;
-            await _store.SaveAsync().ConfigureAwait(false);
             RebuildIndex();
         }
         finally
@@ -482,8 +480,15 @@ public sealed partial class PluginManager : IAsyncDisposable
 
                 await UnloadRuntimeAsync(runtime).ConfigureAwait(false);
                 runtime.Record.Enabled = false;
-                await _store.SaveAsync().ConfigureAwait(false);
                 RebuildIndex();
+                try
+                {
+                    await _store.SaveAsync().ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    _logger.LogError(ex, "无法保存扩展 {PluginId} 的自动禁用状态，本次会话仍保持禁用。", runtime.Record.Id);
+                }
             }
             finally
             {

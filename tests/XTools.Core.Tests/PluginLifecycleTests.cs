@@ -273,6 +273,95 @@ public sealed class PluginLifecycleTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ReusedInstallAndRollbackDirectoriesAreNeverProcessedAsStale()
+    {
+        var first = await InstallAsync("1.0.0");
+        await _manager.UninstallAsync("sample");
+        JsonFiles.Write(Paths.PendingDeleteFile, new { directories = new[] { first.InstallDirectory } });
+        var again = await InstallAsync("1.0.0");
+        Assert.Equal(first.InstallDirectory, again.InstallDirectory);
+        Assert.DoesNotContain("sample", File.ReadAllText(Paths.PendingDeleteFile));
+
+        var second = await InstallAsync("2.0.0", "1.0.0");
+        JsonFiles.Write(Paths.PendingDeleteFile, new
+        {
+            directories = new[] { first.InstallDirectory, second.InstallDirectory, Path.Combine(Paths.PluginsDirectory, "sample") },
+        });
+        await using var reopened = CreateManager();
+        await reopened.InitializeAsync();
+        AssertActive(reopened, "2.0.0", "1.0.0");
+        Assert.True(File.Exists(Path.Combine(first.InstallDirectory, "sample.dll")));
+        Assert.DoesNotContain("sample", File.ReadAllText(Paths.PendingDeleteFile));
+    }
+
+    [Fact]
+    public async Task CopyFailureLeavesTheOriginalCommandUsable()
+    {
+        await InstallAsync("1.0.0");
+        var original = Assert.Single(_manager.Commands);
+        TestPackage.Write(Source, "2.0.0");
+        using var locked = File.Open(Path.Combine(Source, "locked.dat"), FileMode.Create, FileAccess.Write, FileShare.None);
+        Assert.False((await _manager.InstallLocalAsync(Source)).Success);
+        Assert.Same(original, Assert.Single(_manager.Commands));
+        AssertActive(_manager, "1.0.0");
+        Assert.Equal(new CommandAction.CopyText("test"),
+            await _manager.ExecuteActionAsync(original, LauncherInput.FromText("test"), _dispatcher, default));
+    }
+
+    [Fact]
+    public async Task IndexWriteFailureRestoresOldVersionAndPreventsUninstall()
+    {
+        var original = await InstallAsync("1.0.0");
+        using (File.Open(Paths.InstalledPluginsFile, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.False((await _manager.InstallLocalAsync(TestPackage.Write(Source, "2.0.0"))).Success);
+            AssertActive(_manager, "1.0.0");
+            var error = await Record.ExceptionAsync(() => _manager.UninstallAsync("sample"));
+            Assert.True(error is IOException or UnauthorizedAccessException);
+            Assert.True(Directory.Exists(original.InstallDirectory));
+            AssertActive(_manager, "1.0.0");
+        }
+
+        await InstallAsync("2.0.0", "1.0.0");
+    }
+
+    [Fact]
+    public async Task UpdatingADisabledPluginDefersLoadingUntilEnabled()
+    {
+        await InstallAsync("1.0.0");
+        await _manager.DisableAsync("sample");
+        var result = await _manager.InstallLocalAsync(TestPackage.Write(Source, "2.0.0"));
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(PluginState.Disabled, Assert.Single(_manager.GetPluginInfos()).State);
+        Assert.False(Assert.Single(_profile.ReadInstalled().Records).Enabled);
+        Assert.Empty(_manager.Commands);
+        await _manager.EnableAsync("sample");
+        AssertActive(_manager, "2.0.0", "1.0.0");
+    }
+
+    [Fact]
+    public async Task DisabledPluginRemainsInactiveAcrossFailedAndSuccessfulRollback()
+    {
+        await InstallAsync("1.0.0");
+        await InstallAsync("2.0.0", "1.0.0");
+        await _manager.DisableAsync("sample");
+        using (File.Open(Paths.InstalledPluginsFile, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.NotNull(await _manager.RollbackAsync("sample"));
+            Assert.Equal("2.0.0", Assert.Single(_manager.GetPluginInfos()).Version);
+            Assert.Empty(_manager.Commands);
+        }
+
+        Assert.Null(await _manager.RollbackAsync("sample"));
+        var info = Assert.Single(_manager.GetPluginInfos());
+        Assert.Equal("1.0.0", info.Version);
+        Assert.Equal(PluginState.Disabled, info.State);
+        Assert.False(info.Enabled);
+        Assert.False(Assert.Single(_profile.ReadInstalled().Records).Enabled);
+        Assert.Empty(_manager.Commands);
+    }
+
+    [Fact]
     public async Task StartupProcessesOnlyPendingDeletesInsidePluginRoot()
     {
         var stale = Directory.CreateDirectory(Path.Combine(Paths.PluginsDirectory, "stale")).FullName;
