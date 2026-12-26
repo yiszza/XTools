@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>XTools.Core</RootNamespace>
+    <AssemblyName>XTools.Core</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\XTools.Contracts\XTools.Contracts.csproj" />
+    <ProjectReference Include="..\XTools.Localization\XTools.Localization.csproj" />
+    <InternalsVisibleTo Include="XTools.Core.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LibGit2Sharp" />
+  </ItemGroup>
+
+</Project>
+
