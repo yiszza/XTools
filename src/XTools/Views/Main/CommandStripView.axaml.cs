@@ -46,10 +46,10 @@ public partial class CommandStripView : UserControl
         }
 
         var index = viewModel.TopItems.IndexOf(item);
-        if (index >= 0)
-        {
-            viewModel.SelectTopItem(index);
-        }
+        if (index < 0)
+            return;
+
+        viewModel.SelectTopItem(index);
 
         await viewModel.ActivateTopSelectionAsync();
     }

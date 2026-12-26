@@ -44,6 +44,7 @@ public sealed partial class MainViewModel
     /// </param>
     public void BeginLayout(CommandEntry entry, ILayout layout)
     {
+        InvalidateSearch();
         _savedText = QueryText;
         ActiveLayout = layout;
         ActiveEntry = entry;
@@ -63,7 +64,6 @@ public sealed partial class MainViewModel
         }
 
         _usage.Record(entry.Key);
-        SelectedRow = null;
     }
 
     /// <summary>

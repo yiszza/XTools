@@ -139,17 +139,14 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         _idleReleased = true;
-        _debounceTimer.Stop();
-        _queries.Cancel();
+        InvalidateSearch();
         Replace(RecentItems, []);
         Replace(ResultRows, []);
         Replace(QuickApps, []);
         Replace(CommandItems, []);
-        ClearTopSelection();
         Replace(TopItems, []);
         Replace(InputChips, []);
         Replace(SearchChips, []);
-        SelectedRow = null;
         HasCommandItems = false;
         HasQuickApps = false;
         HasInputItems = false;
@@ -245,6 +242,16 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    private void InvalidateSearch()
+    {
+        _commandsCurrent = _resultsCurrent = false;
+        _userSelection = false;
+        ClearTopSelection();
+        SelectedRow = null;
+        _queries.Cancel();
+        _debounceTimer.Stop();
+    }
+
     partial void OnQueryTextChanged(string value)
     {
         _expandedGroups.Clear();
@@ -260,8 +267,7 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        _queries.Cancel();
-        _debounceTimer.Stop();
+        InvalidateSearch();
         _debounceTimer.Start();
     }
 
@@ -288,6 +294,7 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
+        _debounceTimer.Stop();
         var token = _queries.BeginQuery();
 
         var query = QueryText;

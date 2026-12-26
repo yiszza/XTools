@@ -46,6 +46,7 @@ public sealed partial class MainViewModel
             return;
         }
 
+        InvalidateSearch();
         ApplyInput(input);
         await RefreshAsync().ConfigureAwait(true);
     }
@@ -79,6 +80,7 @@ public sealed partial class MainViewModel
             return false;
         }
 
+        InvalidateSearch();
         _inspectFiles = _inputItems.Any(item => item is FileItem);
         RebuildChips();
         _ = RefreshAsync();
@@ -91,6 +93,7 @@ public sealed partial class MainViewModel
     /// </summary>
     public void ClearAll()
     {
+        InvalidateSearch();
         _chipText = null;
         _inputItems.Clear();
         _inspectFiles = false;

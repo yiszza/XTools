@@ -5,6 +5,7 @@ namespace XTools.ViewModels;
 public sealed partial class MainViewModel
 {
     private int _topIndex = -1;
+    private bool _userSelection;
 
     [ObservableProperty]
     private ResultRowViewModel? _selectedRow;
@@ -49,6 +50,7 @@ public sealed partial class MainViewModel
         }
 
         SelectedRow = null;
+        _userSelection = true;
         _topIndex = index;
         TopItems[index].IsSelected = true;
     }
@@ -81,6 +83,8 @@ public sealed partial class MainViewModel
 
         if (newValue is not null)
         {
+            ClearTopSelection();
+            _userSelection = true;
             newValue.IsSelected = true;
         }
     }
@@ -102,6 +106,7 @@ public sealed partial class MainViewModel
 
         var index = SelectedRow is null ? -1 : ResultRows.IndexOf(SelectedRow);
         index = Math.Clamp(index + delta, 0, ResultRows.Count - 1);
+        _userSelection = true;
         SelectedRow = ResultRows[index];
     }
 
@@ -114,6 +119,7 @@ public sealed partial class MainViewModel
         if (ResultRows.Count > 0)
         {
             ClearTopSelection();
+            _userSelection = true;
             SelectedRow = ResultRows[0];
         }
     }

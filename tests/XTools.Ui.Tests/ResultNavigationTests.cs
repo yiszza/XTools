@@ -186,6 +186,34 @@ public sealed class ResultNavigationTests
     }
 
     [AvaloniaFact]
+    public async Task LateResultsKeepTheSelectedRowOrAppAcrossReordering()
+    {
+        await using var env = new UiTestEnvironment();
+        var vm = env.ViewModel;
+        var fast = Group("fast", 3);
+        var slow = Group("slow", 2);
+        var apps = Group("apps", 3);
+        var outcome = new SearchOutcome { HasQuery = true, Groups = [slow, fast, apps] };
+        var input = LauncherInput.FromText("query");
+        vm.PublishResults(input, outcome, [fast]);
+        vm.MoveSelection(1);
+        var selected = vm.SelectedRow;
+        Assert.Same(fast.Entry, selected!.GroupEntry);
+        Assert.Equal("item-1", selected.ItemId);
+        vm.PublishResults(input, outcome, [slow, fast, apps]);
+        Assert.Same(selected, vm.SelectedRow);
+        Assert.False(vm.HasTopSelection);
+
+        vm.SelectTopItem(2);
+        var app = vm.SelectedTopItem;
+        var reversed = new CommandGroup { Entry = apps.Entry, Score = 1, Items = apps.Items.Reverse().ToArray() };
+        vm.PublishResults(input, outcome, [slow, fast, reversed]);
+        Assert.Same(app, vm.SelectedTopItem);
+        Assert.Null(vm.SelectedRow);
+        Assert.Single(vm.TopItems, item => item.IsSelected);
+    }
+
+    [AvaloniaFact]
     public async Task NarrowingResultsDoesNotClearMatchingRows()
     {
         await using var env = new UiTestEnvironment();

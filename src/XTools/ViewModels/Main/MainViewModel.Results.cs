@@ -15,6 +15,8 @@ public sealed partial class MainViewModel
     private const int CollapsedGroupSize = 4;
     private const int MaxTopItems = 9;
 
+    private bool _commandsCurrent;
+    private bool _resultsCurrent;
     private IReadOnlyList<CommandGroup> _lastGroups = [];
     private readonly Dictionary<string, ResultRowViewModel> _rowCache = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CommandStripItemViewModel> _stripCache = new(
@@ -93,6 +95,7 @@ public sealed partial class MainViewModel
         PruneCache(_stripCache, stripKeys);
         SyncItems(CommandItems, commandItems);
         HasCommandItems = commandItems.Count > 0;
+        _commandsCurrent = true;
         RebuildTopItems();
     }
 
@@ -118,6 +121,9 @@ public sealed partial class MainViewModel
 
     internal void BuildRows(IReadOnlyList<CommandGroup> groups)
     {
+        // Partial batches may add earlier groups. Follow an explicit choice by identity, not position.
+        var previousRow = _resultsCurrent && _userSelection ? SelectedRow : null;
+        var previousTop = _userSelection ? SelectedTopItem : null;
         _lastGroups = groups;
         var appGroup = groups.FirstOrDefault(IsAppGroup);
 
@@ -177,20 +183,34 @@ public sealed partial class MainViewModel
         PruneCache(_rowCache, rowKeys);
         SyncItems(ResultRows, rows);
 
-        // 有动作命令/应用匹配项时，逻辑焦点优先落在它们的第一个；
-        // 没有顶部项时才落到结果命令第一行。
-        // When action commands or app matches exist, logical focus goes to the first of them;
-        // only when there are no top items does it fall to the first result command row.
-        if (TopItems.Count > 0)
+        _resultsCurrent = true;
+        var topIndex = previousTop is null ? -1 : TopItems.IndexOf(previousTop);
+        if (topIndex < 0 && previousTop is QuickAppItemViewModel previousApp)
+            topIndex = Array.FindIndex(TopItems.ToArray(), item => item is QuickAppItemViewModel app &&
+                app.Entry == previousApp.Entry && app.ItemId == previousApp.ItemId);
+
+        if (previousRow is not null && rows.Contains(previousRow))
         {
-            if (_topIndex != 0 || SelectedRow is not null)
-            {
-                SelectTopItem(0);
-            }
+            SelectedRow = previousRow;
+        }
+        else if (topIndex >= 0)
+        {
+            if (_topIndex != topIndex)
+                SelectTopItem(topIndex);
         }
         else
         {
-            SelectedRow = rows.FirstOrDefault(row => !row.IsMoreRow) ?? rows.FirstOrDefault();
+            if (TopItems.Count > 0)
+            {
+                if (_topIndex != 0 || SelectedRow is not null)
+                    SelectTopItem(0);
+            }
+            else
+            {
+                SelectedRow = rows.FirstOrDefault(row => !row.IsMoreRow) ?? rows.FirstOrDefault();
+            }
+
+            _userSelection = false;
         }
 
         const double borderAndRowSpacing = 2 + 4 + 4;

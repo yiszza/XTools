@@ -28,7 +28,7 @@ public sealed partial class MainViewModel
     /// </returns>
     public async Task ActivateCommandAsync(CommandStripItemViewModel item)
     {
-        if (!TryBeginActivation())
+        if (!_commandsCurrent || !TopItems.Contains(item) || !TryBeginActivation())
         {
             return;
         }
@@ -50,7 +50,7 @@ public sealed partial class MainViewModel
     /// </returns>
     public async Task ActivateRowAsync(ResultRowViewModel row)
     {
-        if (!TryBeginActivation())
+        if (!_resultsCurrent || !ResultRows.Contains(row) || !TryBeginActivation())
         {
             return;
         }
@@ -94,7 +94,7 @@ public sealed partial class MainViewModel
     /// </returns>
     public async Task ActivateQuickAppAsync(QuickAppItemViewModel item)
     {
-        if (!TryBeginActivation())
+        if (!_resultsCurrent || !TopItems.Contains(item) || !TryBeginActivation())
         {
             return;
         }
@@ -106,7 +106,7 @@ public sealed partial class MainViewModel
     {
         if (entry.ReturnType == CommandReturnType.Results)
         {
-            _debounceTimer.Stop();
+            InvalidateSearch();
             ApplyInput(LauncherInput.FromText(entry.Match.Keywords.FirstOrDefault() ?? entry.Name));
             return RefreshAsync(entry);
         }

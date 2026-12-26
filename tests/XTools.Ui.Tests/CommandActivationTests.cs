@@ -107,6 +107,36 @@ public sealed class CommandActivationTests
     }
 
     [AvaloniaFact]
+    public async Task AnEditInvalidatesThePreviousResultBeforeDebounceRuns()
+    {
+        await using var env = new UiTestEnvironment();
+        var actions = new WindowActions();
+        var vm = env.ViewModel;
+        vm.Actions = actions;
+        await env.Plugins.RegisterBuiltinAsync(new PluginDescriptor
+        {
+            Manifest = new PluginManifest { Id = "test", Name = "Test", Version = "1.0.0" },
+            Directory = env.Root, EntryAssemblyPath = string.Empty,
+            Commands = [new CommandDefinition
+            {
+                Id = "results", Name = "Results", ReturnType = CommandReturnType.Results,
+                Match = new MatchRule { InputTypes = [InputType.Text], Keywords = ["query"] },
+            }],
+        }, new TestPlugin("results"));
+
+        await vm.AddPastedInputAsync(LauncherInput.FromText("query"));
+        var old = Assert.Single(vm.ResultRows);
+        vm.QueryText = "que";
+        Assert.Null(vm.SelectedRow);
+        await vm.ActivateRowAsync(old);
+        Assert.Empty(actions.Applied);
+
+        await vm.RefreshAsync();
+        await vm.ActivateRowAsync(Assert.Single(vm.ResultRows));
+        Assert.Equal(new CommandAction.CopyText("que/item"), Assert.Single(actions.Applied));
+    }
+
+    [AvaloniaFact]
     public async Task RemovingAHotkeyPersistsUntilResetAndConflictsKeepThePreviousValue()
     {
         await using var env = new UiTestEnvironment();
