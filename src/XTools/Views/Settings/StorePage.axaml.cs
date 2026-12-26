@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -37,6 +38,16 @@ public partial class StorePage : UserControl
     /// The view model.
     /// </summary>
     public StorePageViewModel ViewModel { get; }
+
+    private void OnCatalogSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        const double minimumCardWidth = 320;
+        if (sender is UniformGrid grid && e.WidthChanged)
+        {
+            var spacing = grid.ColumnSpacing;
+            grid.Columns = Math.Max(1, (int)((e.NewSize.Width + spacing) / (minimumCardWidth + spacing)));
+        }
+    }
 
     private async void OnRefreshClick(object? sender, RoutedEventArgs e) =>
         await ViewModel.RefreshCommand.ExecuteAsync(null);

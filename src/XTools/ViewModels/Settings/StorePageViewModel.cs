@@ -123,6 +123,7 @@ public sealed class StoreItemViewModel : IconCarrierViewModel
     /// Whether the plugin has tags.
     /// </summary>
     public bool HasTags => Info.GetTags().Count > 0;
+    public string TagSummary => string.Join("  ·  ", Info.GetTags());
 
     /// <summary>
     /// 按钮文字。
@@ -192,6 +193,8 @@ public sealed class StoreItemViewModel : IconCarrierViewModel
         OnPropertyChanged(nameof(AuthorText));
         OnPropertyChanged(nameof(DescriptionText));
         OnPropertyChanged(nameof(TagsText));
+        OnPropertyChanged(nameof(TagSummary));
+        OnPropertyChanged(nameof(HasTags));
         OnPropertyChanged(nameof(ButtonText));
         OnPropertyChanged(nameof(InstallStateText));
     }

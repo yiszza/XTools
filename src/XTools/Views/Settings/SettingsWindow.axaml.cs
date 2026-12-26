@@ -145,6 +145,7 @@ public sealed partial class SettingsWindow : Window
             var page = new ExtensionsPage(
                 new ExtensionsPageViewModel(plugins, icons, loggerFactory.CreateLogger<ExtensionsPageViewModel>()));
             page.PluginRequested += id => SelectPage(PluginPrefix + id);
+            page.StoreRequested += () => SelectPage("store");
             return page;
         };
         _pageFactories["store"] = () => new StorePage(

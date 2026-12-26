@@ -9,39 +9,56 @@
   <Panel>
   <Grid x:Name="Overview" RowDefinitions="Auto,*,Auto" RowSpacing="12">
     <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" IsEnabled="{Binding !IsBusy}">
-      <TextBox x:Name="PluginSearch" Text="{Binding Query, Mode=TwoWay}"
-               PlaceholderText="{echoes:Translate {x:Static l:Strings.plugins_search}}" AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.plugins_search}}" />
-      <ComboBox Grid.Column="1" Width="148" SelectedIndex="{Binding FilterIndex, Mode=TwoWay}"
+      <TextBox x:Name="PluginSearch" Text="{Binding Query, Mode=TwoWay}" PlaceholderText="{echoes:Translate {x:Static l:Strings.store_search_short}}"
+               ToolTip.Tip="{echoes:Translate {x:Static l:Strings.plugins_search}}" AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.plugins_search}}">
+        <TextBox.InnerLeftContent>
+          <TextBlock FontFamily="{DynamicResource SymbolThemeFontFamily}" VerticalAlignment="Center" Foreground="{DynamicResource XFTextSecondaryBrush}" Text="&#xE721;" Margin="10,0,0,0" />
+        </TextBox.InnerLeftContent>
+      </TextBox>
+      <ComboBox Grid.Column="1" Width="136" SelectedIndex="{Binding FilterIndex, Mode=TwoWay}"
                 AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.plugins_filter}}">
         <ComboBoxItem Content="{echoes:Translate {x:Static l:Strings.plugins_all}}" />
         <ComboBoxItem Content="{echoes:Translate {x:Static l:Strings.plugin_enabled}}" />
         <ComboBoxItem Content="{echoes:Translate {x:Static l:Strings.plugin_disabled}}" />
       </ComboBox>
-      <Button Grid.Column="2" Content="{echoes:Translate {x:Static l:Strings.extensions_refresh}}" Click="OnRefreshClick" />
-      <Button Grid.Column="3" Classes="accent" Content="{echoes:Translate {x:Static l:Strings.extensions_install_local}}" Click="OnInstallLocalClick" />
+      <Button Grid.Column="2" Width="36" Height="32" Padding="0" HorizontalContentAlignment="Center"
+              FontFamily="{DynamicResource SymbolThemeFontFamily}" Content="&#xE72C;" Click="OnRefreshClick"
+              ToolTip.Tip="{echoes:Translate {x:Static l:Strings.extensions_refresh}}"
+              AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.extensions_refresh}}" />
+      <Button Grid.Column="3" Classes="accent" Click="OnInstallLocalClick"
+              AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.extensions_install_local}}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Text="&#xE8B7;" FontFamily="{DynamicResource SymbolThemeFontFamily}" VerticalAlignment="Center" />
+          <TextBlock Text="{echoes:Translate {x:Static l:Strings.extensions_install_local}}" />
+        </StackPanel>
+      </Button>
     </Grid>
     <Grid Grid.Row="1">
       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <ItemsControl ItemsSource="{Binding VisibleItems}" VerticalAlignment="Top" IsEnabled="{Binding !IsBusy}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PluginRowViewModel">
-              <Border Classes="pluginCard" Margin="0,0,6,8" Padding="16,13">
+              <Border Classes="pluginCard" Margin="0,0,0,10" Padding="16,14">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
                   <StackPanel VerticalAlignment="Top">
-                    <Border Width="44" Height="44" CornerRadius="10" Background="{DynamicResource XFWellBrush}" ClipToBounds="True">
+                    <Border Width="44" Height="44" CornerRadius="10" Background="{DynamicResource XToolsAccentSoftBrush}" ClipToBounds="True">
                       <Panel>
                         <Image Source="{Binding Image}" Stretch="Uniform" IsVisible="{Binding HasImage}" />
-                        <TextBlock Text="{Binding Glyph}" FontFamily="Segoe MDL2 Assets" FontSize="21"
+                        <TextBlock Text="{Binding Glyph}" FontFamily="{DynamicResource SymbolThemeFontFamily}" FontSize="21" Foreground="{DynamicResource XToolsAccentTextBrush}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding ShowGlyph}" />
                       </Panel>
                     </Border>
                   </StackPanel>
                   <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
                     <DockPanel>
-                      <TextBlock DockPanel.Dock="Right" Text="{Binding VersionText}" Classes="rowDesc" Margin="10,0,0,0" VerticalAlignment="Center" />
-                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="16" TextTrimming="CharacterEllipsis" />
+                      <Border DockPanel.Dock="Right" Background="{DynamicResource XFSubtleFillBrush}" CornerRadius="4" Padding="8,3"
+                              MaxWidth="100" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding VersionText}" FontSize="12" Foreground="{DynamicResource XFTextSecondaryBrush}"
+                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding VersionText}" />
+                      </Border>
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="16" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                     </DockPanel>
-                    <TextBlock Grid.Row="1" Classes="rowDesc" Text="{Binding DescriptionText}" MaxLines="2"
+                    <TextBlock Grid.Row="1" Classes="rowDesc" FontSize="13" Text="{Binding DescriptionText}" MaxLines="2"
                                TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DescriptionText}" />
                     <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
                       <TextBlock Text="{Binding AuthorText}" MaxWidth="140" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{DynamicResource XFTextSecondaryBrush}" />
@@ -61,7 +78,7 @@
                       <Button Content="{echoes:Translate {x:Static l:Strings.plugins_settings}}" Click="OnSettingsClick"
                               IsVisible="{Binding Info.HasSettings}" />
                       <Button Content="{echoes:Translate {x:Static l:Strings.plugins_details}}" Click="OnDetailsClick" />
-                      <Button Content="⋮" FontSize="18" VerticalContentAlignment="Center" Width="34" HorizontalContentAlignment="Center" Padding="0" Click="OnMoreClick"
+                      <Button Content="&#xE712;" FontFamily="{DynamicResource SymbolThemeFontFamily}" FontSize="16" VerticalContentAlignment="Center" Width="34" Height="32" HorizontalContentAlignment="Center" Padding="0" Click="OnMoreClick"
                               AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.extensions_menu}}" />
                     </StackPanel>
                   </StackPanel>
@@ -73,8 +90,14 @@
       </ScrollViewer>
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8"
                     IsVisible="{Binding !HasPlugins}">
+          <Border Background="{DynamicResource XToolsAccentSoftBrush}" CornerRadius="14" Width="60" Height="60" Margin="0,0,0,8">
+            <TextBlock Text="&#xE74C;" FontSize="28" FontFamily="{DynamicResource SymbolThemeFontFamily}"
+                       Foreground="{DynamicResource XToolsAccentTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
           <TextBlock Classes="cardHeading" HorizontalAlignment="Center" Text="{echoes:Translate {x:Static l:Strings.extensions_empty}}" />
           <TextBlock Classes="rowDesc" HorizontalAlignment="Center" Text="{echoes:Translate {x:Static l:Strings.extensions_empty_hint}}" />
+          <Button HorizontalAlignment="Center" Margin="0,6,0,0" Click="OnBrowseStoreClick"
+                  Content="{echoes:Translate {x:Static l:Strings.extensions_browse_store}}" />
         </StackPanel>
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" IsVisible="{Binding NoMatches}">
           <TextBlock Classes="cardHeading" Text="{echoes:Translate {x:Static l:Strings.plugins_none}}" />

@@ -5,26 +5,58 @@
              xmlns:echoes="using:Echoes"
              x:Class="XTools.Views.Settings.StorePage"
              x:DataType="vm:StorePageViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.symbol">
+      <Setter Property="FontFamily" Value="{DynamicResource SymbolThemeFontFamily}" />
+      <Setter Property="Foreground" Value="{DynamicResource XFTextSecondaryBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.catalogItem">
+      <Setter Property="Padding" Value="16,16,16,12" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="{DynamicResource XFCardBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource XFCardBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.catalogItem:pointerover">
+      <Setter Property="BorderBrush" Value="{DynamicResource XToolsAccentSoftBrush}" />
+    </Style>
+    <Style Selector="Button.text">
+      <Setter Property="Padding" Value="6,4" />
+    </Style>
+  </UserControl.Styles>
   <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
-    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" IsEnabled="{Binding !IsBusy}">
-      <TextBox x:Name="PluginSearch" Text="{Binding Query, Mode=TwoWay}"
-               PlaceholderText="{echoes:Translate {x:Static l:Strings.plugins_search}}" AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.plugins_search}}" />
-      <ComboBox Grid.Column="1" Width="148" SelectedIndex="{Binding FilterIndex, Mode=TwoWay}"
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsEnabled="{Binding !IsBusy}">
+      <TextBox x:Name="PluginSearch" Text="{Binding Query, Mode=TwoWay}" PlaceholderText="{echoes:Translate {x:Static l:Strings.store_search_short}}"
+               ToolTip.Tip="{echoes:Translate {x:Static l:Strings.plugins_search}}" AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.plugins_search}}">
+        <TextBox.InnerLeftContent>
+          <TextBlock Classes="symbol" Text="&#xE721;" Margin="10,0,0,0" />
+        </TextBox.InnerLeftContent>
+      </TextBox>
+      <ComboBox Grid.Column="1" Width="156" SelectedIndex="{Binding FilterIndex, Mode=TwoWay}"
                 AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.plugins_filter}}">
         <ComboBoxItem Content="{echoes:Translate {x:Static l:Strings.plugins_all}}" />
         <ComboBoxItem Content="{echoes:Translate {x:Static l:Strings.store_not_installed}}" />
         <ComboBoxItem Content="{echoes:Translate {x:Static l:Strings.common_installed}}" />
         <ComboBoxItem Content="{echoes:Translate {x:Static l:Strings.plugins_updates}}" />
       </ComboBox>
-      <Button Grid.Column="2" Content="{echoes:Translate {x:Static l:Strings.store_check_updates}}" Click="OnCheckUpdatesClick" />
+      <Button Grid.Column="2" Click="OnCheckUpdatesClick" AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.store_check_updates}}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Classes="symbol" Text="&#xE72C;" />
+          <TextBlock Text="{echoes:Translate {x:Static l:Strings.store_check_updates}}" />
+        </StackPanel>
+      </Button>
     </Grid>
     <Expander Grid.Row="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
               IsExpanded="{Binding SourceExpanded, Mode=TwoWay}">
       <Expander.Header>
-        <StackPanel Orientation="Horizontal" Spacing="16">
-          <TextBlock Text="{echoes:Translate {x:Static l:Strings.plugins_source}}" FontWeight="SemiBold" />
-          <TextBlock Text="{Binding LastSyncText}" Classes="rowDesc" />
-        </StackPanel>
+        <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="12">
+          <TextBlock Classes="symbol" Text="&#xE774;" FontSize="16" />
+          <TextBlock Grid.Column="1" Text="{echoes:Translate {x:Static l:Strings.plugins_source}}" FontWeight="SemiBold" />
+          <TextBlock Grid.Column="2" Text="{Binding LastSyncText}" Classes="rowDesc" TextTrimming="CharacterEllipsis"
+                     MaxLines="1" ToolTip.Tip="{Binding LastSyncText}" />
+        </Grid>
       </Expander.Header>
       <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="6" IsEnabled="{Binding !IsBusy}">
         <TextBox Text="{Binding RepositoryUrl, Mode=TwoWay}" AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.store_repo_name}}"
@@ -34,44 +66,59 @@
       </Grid>
     </Expander>
     <Grid Grid.Row="2">
-      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <ItemsControl ItemsSource="{Binding VisibleItems}" VerticalAlignment="Top" IsEnabled="{Binding !IsBusy}">
           <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+            <ItemsPanelTemplate>
+              <UniformGrid Columns="1" ColumnSpacing="12" RowSpacing="12" SizeChanged="OnCatalogSizeChanged" />
+            </ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:StoreItemViewModel">
-              <Border Classes="pluginCard" Margin="0,0,10,10">
-                <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="10">
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                    <Border Width="44" Height="44" CornerRadius="10" Background="{DynamicResource XFWellBrush}" ClipToBounds="True">
+              <Border Classes="catalogItem">
+                <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Border Width="46" Height="46" CornerRadius="10" Background="{DynamicResource XToolsAccentSoftBrush}" ClipToBounds="True">
                       <Panel>
                         <Image Source="{Binding Image}" Stretch="Uniform" IsVisible="{Binding HasImage}" />
-                        <TextBlock Text="{Binding Glyph}" FontFamily="Segoe MDL2 Assets" FontSize="21"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding ShowGlyph}" />
+                        <TextBlock FontFamily="{DynamicResource SymbolThemeFontFamily}" HorizontalAlignment="Center" VerticalAlignment="Center" Text="{Binding Glyph}" FontSize="22"
+                                   Foreground="{DynamicResource XToolsAccentTextBrush}" IsVisible="{Binding ShowGlyph}" />
                       </Panel>
                     </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="16" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
-                      <TextBlock Text="{Binding AuthorText}" Foreground="{DynamicResource XFTextSecondaryBrush}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="16"
+                                 TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                      <TextBlock Text="{Binding AuthorText}" Foreground="{DynamicResource XFTextSecondaryBrush}" FontSize="12"
+                                 TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding AuthorText}" />
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Text="{Binding VersionText}" Foreground="{DynamicResource XFTextSecondaryBrush}" FontSize="12" VerticalAlignment="Center" />
+                    <Border Grid.Column="2" Background="{DynamicResource XFSubtleFillBrush}" CornerRadius="4" Padding="8,3"
+                            MaxWidth="106" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding VersionText}" Foreground="{DynamicResource XFTextSecondaryBrush}" FontSize="12"
+                                 TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding VersionText}" />
+                    </Border>
                   </Grid>
-                  <TextBlock Grid.Row="1" Text="{Binding DescriptionText}" TextWrapping="Wrap" FontSize="13" LineHeight="20"
+                  <TextBlock Grid.Row="1" Text="{Binding DescriptionText}" TextWrapping="Wrap" FontSize="14" LineHeight="20"
                              MinHeight="40" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DescriptionText}" />
-                  <TextBlock Grid.Row="2" Text="{Binding TagsText}" TextTrimming="CharacterEllipsis" FontSize="12"
-                             Foreground="{DynamicResource XFTextSecondaryBrush}" ToolTip.Tip="{Binding TagsText}" IsVisible="{Binding HasTags}" />
-                  <Border Grid.Row="3" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource XFCardBorderBrush}" Padding="0,10,0,0">
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
-                      <TextBlock Text="{Binding InstallStateText}" IsVisible="{Binding HasUpdate}" Foreground="{DynamicResource XFTextSecondaryBrush}"
-                                 VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis" />
-                      <Button Grid.Column="1" Classes="text" Content="{echoes:Translate {x:Static l:Strings.store_readme}}"
-                              IsVisible="{Binding HasReadme}" Click="OnReadmeClick" />
-                      <Button Grid.Column="2" Classes="text" Content="{echoes:Translate {x:Static l:Strings.store_versions}}"
+                  <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <TextBlock Text="{Binding TagSummary}" TextTrimming="CharacterEllipsis" FontSize="12"
+                               Foreground="{DynamicResource XFTextSecondaryBrush}" ToolTip.Tip="{Binding TagsText}" IsVisible="{Binding HasTags}" />
+                    <TextBlock Grid.Column="1" Text="{Binding InstallStateText}" IsVisible="{Binding HasUpdate}"
+                               Foreground="{DynamicResource XToolsAccentTextBrush}" FontSize="12" MaxWidth="140"
+                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding InstallStateText}" />
+                  </Grid>
+                  <Border Grid.Row="3" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource XFCardDividerBrush}" Padding="0,10,0,0">
+                    <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="4">
+                      <Button Classes="text" Content="{echoes:Translate {x:Static l:Strings.store_readme}}" IsVisible="{Binding HasReadme}" Click="OnReadmeClick" />
+                      <Button Grid.Column="1" Classes="text" Content="{echoes:Translate {x:Static l:Strings.store_versions}}"
                               IsVisible="{Binding HasVersions}" Click="OnVersionsClick" />
-                      <Button Grid.Column="3" Classes.accent="{Binding CanInstall}" Content="{Binding ButtonText}"
-                              IsEnabled="{Binding CanInstall}" Click="OnInstallClick" MinWidth="82" HorizontalContentAlignment="Center"
-                              AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.store_install_name}}" />
+                      <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6"
+                                  MinHeight="32" IsVisible="{Binding !CanInstall}">
+                        <TextBlock Classes="symbol" Text="&#xE73E;" Foreground="{DynamicResource XToolsSuccessBrush}" />
+                        <TextBlock Text="{Binding ButtonText}" VerticalAlignment="Center" Foreground="{DynamicResource XFTextSecondaryBrush}" />
+                      </StackPanel>
+                      <Button Grid.Column="3" Classes="accent" Content="{Binding ButtonText}"
+                              IsVisible="{Binding CanInstall}" IsEnabled="{Binding CanInstall}" Click="OnInstallClick" MinWidth="84" HorizontalContentAlignment="Center"
+                              AutomationProperties.Name="{Binding ButtonText}" />
                     </Grid>
                   </Border>
                 </Grid>
@@ -80,15 +127,18 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </ScrollViewer>
-        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8"
-                    IsVisible="{Binding !HasItems}">
+      <Panel IsVisible="{Binding !IsBusy}">
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" IsVisible="{Binding !HasItems}">
+          <TextBlock Classes="symbol" Text="&#xE719;" FontSize="32" Margin="0,0,0,4" />
           <TextBlock Classes="cardHeading" HorizontalAlignment="Center" Text="{echoes:Translate {x:Static l:Strings.store_empty}}" />
           <TextBlock Classes="rowDesc" HorizontalAlignment="Center" Text="{echoes:Translate {x:Static l:Strings.store_empty_hint}}" />
         </StackPanel>
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" IsVisible="{Binding NoMatches}">
+          <TextBlock Classes="symbol" Text="&#xE721;" FontSize="32" />
           <TextBlock Classes="cardHeading" Text="{echoes:Translate {x:Static l:Strings.plugins_none}}" />
           <Button HorizontalAlignment="Center" Content="{echoes:Translate {x:Static l:Strings.plugins_clear}}" Command="{Binding ClearFiltersCommand}" />
         </StackPanel>
+      </Panel>
     </Grid>
     <Grid Grid.Row="3" RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*" ColumnSpacing="16" RowSpacing="4">
       <ProgressBar Grid.ColumnSpan="2" Height="2" IsVisible="{Binding IsBusy}" IsIndeterminate="{Binding IsBusy}" />

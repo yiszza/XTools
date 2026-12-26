@@ -15,6 +15,7 @@ namespace XTools.Views.Settings;
 public partial class ExtensionsPage : UserControl
 {
     private bool _toggleBusy;
+    private PluginSettingsSession? _session;
 
     /// <summary>
     /// 创建扩展管理页。
@@ -37,7 +38,9 @@ public partial class ExtensionsPage : UserControl
     }
 
     internal event Action<string>? PluginRequested;
-    private PluginSettingsSession? _session;
+    internal event Action? StoreRequested;
+
+    private void OnBrowseStoreClick(object? sender, RoutedEventArgs e) => StoreRequested?.Invoke();
 
     private void ReleaseSettings()
     {
