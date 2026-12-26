@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:XTools.ViewModels"
+             x:Class="XTools.Views.Main.ResultListView"
+             x:DataType="vm:MainViewModel">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="True" Padding="8,0,8,8">
+    <ItemsControl x:Name="List" ItemsSource="{Binding ResultRows}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <VirtualizingStackPanel />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ResultRowViewModel">
+          <StackPanel>
+            <Grid Height="32"
+                  ColumnDefinitions="Auto,*"
+                  IsVisible="{Binding ShowGroupHeader}"
+                  Margin="12,0">
+              <Image Source="{Binding GroupImage}"
+                     Width="16"
+                     Height="16"
+                     IsVisible="{Binding HasGroupImage}"
+                     VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1"
+                         Text="{Binding GroupName}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
+                         FontSize="12"
+                         LetterSpacing="0.3"
+                         Margin="6,0,0,0"
+                         VerticalAlignment="Center"
+                         Foreground="{DynamicResource XFTextSecondaryBrush}" />
+            </Grid>
+
+            <Border Background="{Binding SelectionBrush}"
+                    CornerRadius="6"
+                    Tapped="OnRowTapped"
+                    PointerEntered="OnRowPointerEntered"
+                    PointerExited="OnRowPointerExited"
+                    ToolTip.Tip="{Binding Title}"
+                    AutomationProperties.Name="{Binding Title}">
+              <Border.Transitions>
+                <Transitions>
+                  <BrushTransition Property="Background" Duration="0:0:0.1" />
+                </Transitions>
+              </Border.Transitions>
+              <Panel>
+                <Grid Height="56" ColumnDefinitions="32,*" ColumnSpacing="12" Margin="12,0" IsVisible="{Binding !IsMoreRow}">
+                  <Border Width="32"
+                          Height="32"
+                          CornerRadius="6"
+                          Background="{DynamicResource XFWellBrush}"
+                          BorderBrush="{DynamicResource XFWellBorderBrush}"
+                          BorderThickness="1"
+                          VerticalAlignment="Center">
+                    <Panel>
+                      <Image Source="{Binding Image}"
+                             Stretch="Uniform"
+                             IsVisible="{Binding HasImage}" />
+                      <TextBlock Text="{Binding Emoji}"
+                                 FontSize="18"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
+                                 IsVisible="{Binding HasEmoji}" />
+                      <TextBlock Text="{Binding Glyph}"
+                                 FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                 FontSize="15"
+                                 Foreground="{DynamicResource XFTextSecondaryBrush}"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
+                                 IsVisible="{Binding ShowGlyph}" />
+                    </Panel>
+                  </Border>
+                  <StackPanel Grid.Column="1"
+                              VerticalAlignment="Center"
+                              Spacing="3"
+                              Margin="0,0,8,0">
+                    <TextBlock Text="{Binding Title}"
+                               FontSize="15"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Subtitle}"
+                               FontSize="12.5"
+                               IsVisible="{Binding HasSubtitle}"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource XFTextSecondaryBrush}" />
+                  </StackPanel>
+                </Grid>
+
+                <Grid Height="40" IsVisible="{Binding IsMoreRow}" Margin="56,0,12,0">
+                  <TextBlock Text="{Binding Title}"
+                             FontSize="13"
+                             VerticalAlignment="Center"
+                             Foreground="{DynamicResource XFTextSecondaryBrush}" />
+                </Grid>
+
+                <!-- Fluent 选中指示条：3px 强调色竖条贴在行左侧，比整块染底更稳。 -->
+                <!-- Fluent selection indicator: a 3px accent bar at the row's left edge, steadier than a full tint block. -->
+                <Border Width="3"
+                        Height="24"
+                        CornerRadius="1.5"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Center"
+                        Margin="4,0,0,0"
+                        Background="{DynamicResource XToolsAccentBrush}"
+                        IsVisible="{Binding IsSelected}"
+                        IsHitTestVisible="False" />
+              </Panel>
+            </Border>
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </ScrollViewer>
+</UserControl>

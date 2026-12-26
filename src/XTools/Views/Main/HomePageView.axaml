@@ -1,0 +1,104 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:XTools.ViewModels"
+             xmlns:l="using:XTools.Localization"
+             xmlns:echoes="using:Echoes"
+             x:Class="XTools.Views.Main.HomePageView"
+             x:DataType="vm:MainViewModel"
+             IsVisible="{Binding IsHomeVisible}">
+  <ScrollViewer VerticalScrollBarVisibility="Auto"
+                HorizontalScrollBarVisibility="Disabled"
+                Padding="18,6,18,12">
+    <StackPanel Spacing="8">
+      <TextBlock Margin="3,4,4,0" Text="{echoes:Translate {x:Static l:Strings.home_recent}}" FontWeight="SemiBold"
+                   FontSize="12.5"
+                   LetterSpacing="0.3"
+                   Foreground="{DynamicResource XFTextSecondaryBrush}"
+                   VerticalAlignment="Center" />
+
+      <ItemsControl ItemsSource="{Binding RecentItems}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <!--
+              固定 9 列：与 MainViewModel.HomeColumns 一致，键盘上下移动才与视觉行对齐。
+              用 WrapPanel 时滚动条会挤掉一列，行数随之变化，形成“滚动条 ↔ 列数”的循环并裁掉末行标签。
+              Fixed 9 columns, matching MainViewModel.HomeColumns so keyboard up/down follows the visual rows.
+              With a WrapPanel the scrollbar steals a column, which adds a row, which keeps the scrollbar alive.
+            -->
+            <UniformGrid Columns="9" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:HomeItemViewModel">
+            <Border Height="84"
+                    Margin="1"
+                    Padding="2,7,2,3"
+                    CornerRadius="8"
+                    Background="{Binding SelectionBrush}"
+                    BorderBrush="{Binding SelectionBorderBrush}"
+                    BorderThickness="1"
+                    Cursor="Hand"
+                    Tapped="OnItemTapped"
+                    PointerEntered="OnItemPointerEntered"
+                    PointerExited="OnItemPointerExited"
+                    ToolTip.Tip="{Binding Title}"
+                    AutomationProperties.Name="{Binding Title}">
+              <!-- 100ms 过渡：键盘或指针移动时底色渐变，不闪块。 -->
+              <!-- A 100ms transition fades the fill as keyboard or pointer selection moves. -->
+              <Border.Transitions>
+                <Transitions>
+                  <BrushTransition Property="Background" Duration="0:0:0.1" />
+                  <BrushTransition Property="BorderBrush" Duration="0:0:0.1" />
+                </Transitions>
+              </Border.Transitions>
+              <StackPanel Spacing="4" HorizontalAlignment="Center">
+                <Panel Width="40" Height="40" HorizontalAlignment="Center">
+                  <!-- 默认字形垫一块 Fluent 底衬，与真实应用图标的视觉重量对齐。 -->
+                  <!-- Default glyphs sit on a Fluent well so they match the weight of real app icons. -->
+                  <Border CornerRadius="8"
+                          Background="{DynamicResource XFWellBrush}"
+                          BorderBrush="{DynamicResource XFWellBorderBrush}"
+                          BorderThickness="1"
+                          IsVisible="{Binding ShowGlyph}" />
+                  <Border Width="40"
+                          Height="40"
+                          CornerRadius="8"
+                          ClipToBounds="True">
+                    <Panel>
+                      <Image Source="{Binding Image}"
+                             Width="40"
+                             Height="40"
+                             Stretch="UniformToFill"
+                             IsVisible="{Binding HasImage}" />
+                      <TextBlock Text="{Binding Emoji}"
+                                 FontSize="26"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
+                                 IsVisible="{Binding HasEmoji}" />
+                      <TextBlock Text="{Binding Glyph}"
+                                 FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                 FontSize="22"
+                                 Foreground="{DynamicResource XFTextSecondaryBrush}"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
+                                 IsVisible="{Binding ShowGlyph}" />
+                    </Panel>
+                  </Border>
+                </Panel>
+                <TextBlock Text="{Binding Title}"
+                           Width="72"
+                           Height="28"
+                           FontSize="11.5" LineHeight="14" MaxLines="2"
+                           Foreground="{DynamicResource XFTextSecondaryBrush}"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           TextTrimming="CharacterEllipsis"
+                           HorizontalAlignment="Center" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

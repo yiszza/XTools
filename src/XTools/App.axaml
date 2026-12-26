@@ -1,0 +1,72 @@
+﻿<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:fa="clr-namespace:FluentAvalonia.Styling;assembly=FluentAvalonia"
+             x:Class="XTools.App"
+             RequestedThemeVariant="Default">
+  <Application.Styles>
+    <!--
+      FluentAvalonia 主题：宿主与设置窗共用同一套 WinUI 风格控件与语义资源。
+      主题变体由 ThemeService 写入 Application.RequestedThemeVariant；主题色由 ThemeService 写 CustomAccentColor。
+      FluentAvalonia theme: host and settings share one WinUI-style control set and semantic resources.
+      ThemeService owns RequestedThemeVariant; accents are applied through CustomAccentColor.
+    -->
+    <fa:FluentAvaloniaTheme PreferSystemTheme="False"
+                            PreferUserAccentColor="False" />
+  </Application.Styles>
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <!--
+        符号图标字体沿用系统自带的 Segoe Fluent Icons（回退到 Segoe MDL2 Assets），避免不同机器上
+        FluentAvalonia 内置符号字体缺字导致导航图标变成方框。
+        Symbol glyphs use the system Segoe Fluent Icons (falling back to Segoe MDL2 Assets) so the navigation
+        icons never turn into tofu boxes when the bundled symbol font is missing glyphs.
+      -->
+      <FontFamily x:Key="SymbolThemeFontFamily">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+      <!--
+        主题令牌对齐 Windows 11「设置」的实测配色：浅色页底 #F3F3F3、卡片 #FBFBFB、1px #E5E5E5 描边；
+        深色页底 #202020、卡片 #2B2B2B、描边 #373737。所有表面保持不透明，避免文字出现亚像素彩边。
+        Theme tokens follow the measured Windows 11 Settings palette: light page #F3F3F3, cards #FBFBFB with a
+        1px #E5E5E5 border; dark page #202020, cards #2B2B2B with #373737 borders. Surfaces stay opaque.
+      -->
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="XFPageBrush" Color="#F3F3F3" />
+          <SolidColorBrush x:Key="XFCardBrush" Color="#FBFBFB" />
+          <SolidColorBrush x:Key="XFCardBorderBrush" Color="#E5E5E5" />
+          <SolidColorBrush x:Key="XFCardDividerBrush" Color="#EBEBEB" />
+          <SolidColorBrush x:Key="XFTextSecondaryBrush" Color="#5F5F5F" />
+          <SolidColorBrush x:Key="XFTextTertiaryBrush" Color="#8A8A8A" />
+          <SolidColorBrush x:Key="XFSubtleFillBrush" Color="#0D000000" />
+          <SolidColorBrush x:Key="XFWellBrush" Color="#F3F3F3" />
+          <SolidColorBrush x:Key="XFWellBorderBrush" Color="#E8E8E8" />
+          <SolidColorBrush x:Key="XToolsPrimaryTextBrush" Color="#1A1A1A" />
+          <SolidColorBrush x:Key="XToolsAccentBrush" Color="#0067C0" />
+          <SolidColorBrush x:Key="XToolsAccentSoftBrush" Color="#D6E8F7" />
+          <SolidColorBrush x:Key="XToolsAccentTextBrush" Color="#005A9C" />
+          <SolidColorBrush x:Key="XToolsWarningBrush" Color="#9D5D00" />
+          <SolidColorBrush x:Key="XToolsSuccessBrush" Color="#0F7B0F" />
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="XFPageBrush" Color="#202020" />
+          <SolidColorBrush x:Key="XFCardBrush" Color="#2B2B2B" />
+          <SolidColorBrush x:Key="XFCardBorderBrush" Color="#373737" />
+          <SolidColorBrush x:Key="XFCardDividerBrush" Color="#3A3A3A" />
+          <SolidColorBrush x:Key="XFTextSecondaryBrush" Color="#BDBDBD" />
+          <SolidColorBrush x:Key="XFTextTertiaryBrush" Color="#9A9A9A" />
+          <SolidColorBrush x:Key="XFSubtleFillBrush" Color="#14FFFFFF" />
+          <SolidColorBrush x:Key="XFWellBrush" Color="#333333" />
+          <SolidColorBrush x:Key="XFWellBorderBrush" Color="#3D3D3D" />
+          <SolidColorBrush x:Key="XToolsPrimaryTextBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="XToolsAccentBrush" Color="#4CC2FF" />
+          <SolidColorBrush x:Key="XToolsAccentSoftBrush" Color="#1B3444" />
+          <SolidColorBrush x:Key="XToolsAccentTextBrush" Color="#7FD5FF" />
+          <SolidColorBrush x:Key="XToolsWarningBrush" Color="#FCE100" />
+          <SolidColorBrush x:Key="XToolsSuccessBrush" Color="#6CCB5F" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>

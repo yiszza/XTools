@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">XTools</title>
+  <defs>
+    <linearGradient id="mark" x1="0" y1="0" x2=".85" y2="1">
+      <stop stop-color="#B8F4FF"/>
+      <stop offset=".5" stop-color="#86B9FF"/>
+      <stop offset="1" stop-color="#BD9BFF"/>
+    </linearGradient>
+    <linearGradient id="launch" x1="0" y1="1" x2=".85" y2="0">
+      <stop stop-color="#21E5C1"/>
+      <stop offset="1" stop-color="#94FFD3"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="496" height="496" rx="116" fill="#000000"/>
+  <g transform="translate(256 256) scale(0.94) translate(-256 -256)">
+    <path fill="url(#mark)" d="M114 111H181Q192 111 199 120L398 387Q408 401 391 401H322Q311 401 304 392L251 320 197 392Q190 401 179 401H112Q95 401 105 387L206 255 107 125Q97 111 114 111Z"/>
+    <path fill="url(#launch)" d="M289 111H399Q411 111 411 123V233Q411 248 400 237L367 204 331 240 286 179 311 154 281 120Q272 111 289 111Z"/>
+  </g>
+</svg>

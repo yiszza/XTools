@@ -1,0 +1,344 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:XTools.Localization"
+        xmlns:echoes="using:Echoes"
+        xmlns:vm="using:XTools.ViewModels"
+        xmlns:fa="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
+        x:Class="XTools.Views.Settings.SettingsWindow"
+        Title="XTools 设置"
+        Width="1000"
+        Height="780"
+        MinWidth="800"
+        MinHeight="500"
+        CanResize="True"
+        WindowDecorations="BorderOnly"
+        ExtendClientAreaToDecorationsHint="True"
+        WindowStartupLocation="CenterScreen"
+        Background="Transparent"
+        TransparencyLevelHint="Mica"
+        FontSize="14"
+        Foreground="{DynamicResource XToolsPrimaryTextBrush}">
+  <Window.Styles>
+    <!--
+      Fluent 设置窗（对齐 Windows 11 设置）：页底 #F3F3F3 / #202020、卡片 #FBFBFB / #2B2B2B、
+      1px 中性描边、8px 圆角。控件本身一律用 FluentAvalonia 原生 Button / TextBox / ComboBox /
+      ToggleSwitch / Slider 样式，不再手写 ControlTemplate。
+      Fluent settings window (aligned with Windows 11 Settings): page #F3F3F3 / #202020, cards #FBFBFB /
+      #2B2B2B, 1px neutral borders, 8px corners. Controls use the native FluentAvalonia Button / TextBox /
+      ComboBox / ToggleSwitch / Slider styles instead of hand-written ControlTemplates.
+    -->
+    <!-- Fluent 卡片：实底、1px 描边、8px 圆角；行间只留一条内缩分割线。 -->
+    <Style Selector="Border.settingsCard">
+      <Setter Property="Background" Value="{DynamicResource XFCardBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource XFCardBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Margin" Value="0,0,0,10" />
+    </Style>
+
+    <Style Selector="TextBlock.rowTitle">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource XToolsPrimaryTextBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.rowDesc">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Margin" Value="0,2,0,0" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource XFTextSecondaryBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.cardHeading">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource XToolsPrimaryTextBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.sectionLabel">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,4,0,8" />
+      <Setter Property="Foreground" Value="{DynamicResource XFTextTertiaryBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.hint">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource XFTextSecondaryBrush}" />
+    </Style>
+
+    <Style Selector="Border.settingRow">
+      <Setter Property="Padding" Value="0,9" />
+      <Setter Property="Margin" Value="16,0" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource XFCardDividerBrush}" />
+    </Style>
+
+    <Style Selector="Border.settingRowLast">
+      <Setter Property="Padding" Value="0,9" />
+      <Setter Property="Margin" Value="16,0" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+
+    <Style Selector="Border.pluginCard">
+      <Setter Property="Background" Value="{DynamicResource XFCardBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource XFCardBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="16" />
+      <Setter Property="Margin" Value="0,0,12,12" />
+    </Style>
+
+    <Style Selector="Border.pluginCard:pointerover">
+      <Setter Property="Background" Value="{DynamicResource XFSubtleFillBrush}" />
+    </Style>
+
+    <!-- 文字链接按钮：透明底、强调色文字；其余按钮直接用 FluentAvalonia 原生样式与 accent 类。 -->
+    <Style Selector="Button.text">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="{DynamicResource XToolsAccentTextBrush}" />
+    </Style>
+
+    <Style Selector="Button.text:pointerover">
+      <Setter Property="Background" Value="{DynamicResource XFSubtleFillBrush}" />
+    </Style>
+
+    <!-- 色轮旁的「自定义」按钮：与色轮同高居中，选中自定义色时文字换成强调色。 -->
+    <Style Selector="Button.customAccent">
+      <Setter Property="Padding" Value="12,6" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="Button.customAccent.active">
+      <Setter Property="Foreground" Value="{DynamicResource XToolsAccentTextBrush}" />
+    </Style>
+
+    <!-- 标题栏图标按钮：透明底，悬停用 Fluent subtle fill。 -->
+    <Style Selector="Button.titleBar">
+      <Setter Property="Width" Value="32" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource XFTextSecondaryBrush}" />
+    </Style>
+
+    <Style Selector="Button.titleBar:pointerover">
+      <Setter Property="Background" Value="{DynamicResource XFSubtleFillBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource XToolsPrimaryTextBrush}" />
+    </Style>
+
+    <!-- 键帽：Fluent well 底衬 + 1px 描边。 -->
+    <Style Selector="Border.key">
+      <Setter Property="Background" Value="{DynamicResource XFWellBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource XFWellBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="10,5" />
+    </Style>
+
+    <!-- 行内下拉框只约束宽度，外观交给 FluentAvalonia ComboBox。 -->
+    <Style Selector="ComboBox.rowCombo">
+      <Setter Property="MinWidth" Value="160" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- 行内开关：直接用 FluentAvalonia ToggleSwitch，压掉内容列宽以保持 40px 紧凑宽度。 -->
+    <Style Selector="ToggleSwitch.rowSwitch">
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Width" Value="40" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <!-- 保留 FluentAvalonia 的点击区域和展开动画，仅缩小箭头。
+         Keep the stock hit target and transition, scaling only the chevron glyph. -->
+    <Style Selector="Panel#ExpandCollapseChevron > TextBlock[IsVisible=True]">
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+  </Window.Styles>
+
+  <!-- 窗口圆角、1px 边框与阴影由 Windows 11 DWM 原生绘制，避免与自绘边框叠出双线。 -->
+  <Border Background="{DynamicResource XFPageBrush}">
+      <Grid RowDefinitions="56,*">
+          <Grid Grid.Row="0"
+                ColumnDefinitions="*,Auto,*"
+                Background="Transparent"
+                PointerPressed="OnTopBarPointerPressed">
+            <!-- 标题栏：左侧应用图标与标题，中间设置搜索（对齐 Windows 11 设置），右侧关闭。 -->
+            <!-- Title bar: app icon and title on the left, centered settings search (like Windows 11 Settings), close on the right. -->
+            <StackPanel Grid.Column="0" Margin="24,0,0,0"
+                        Orientation="Horizontal"
+                        Spacing="10"
+                        VerticalAlignment="Center">
+              <Border Width="20"
+                      Height="20"
+                      CornerRadius="4"
+                      ClipToBounds="True">
+                <Image x:Name="BrandIcon"
+                       Width="20"
+                       Height="20"
+                       Stretch="Uniform"
+                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+              </Border>
+              <TextBlock Text="{echoes:Translate {x:Static l:Strings.settings_title}}"
+                         FontSize="12"
+                         VerticalAlignment="Center"
+                         Foreground="{DynamicResource XFTextSecondaryBrush}" />
+            </StackPanel>
+
+            <TextBox x:Name="SearchInput"
+                     Grid.Column="1"
+                     Width="320"
+                     VerticalAlignment="Center"
+                     PlaceholderText="{echoes:Translate {x:Static l:Strings.settings_search_placeholder}}"
+                     TextChanged="OnSearchTextChanged"
+                     KeyDown="OnSearchKeyDown"
+                     AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.settings_search_name}}" />
+
+            <Button Grid.Column="2"
+                    HorizontalAlignment="Right"
+                    Margin="0,0,16,0"
+                    Classes="titleBar"
+                    Content="&#xE8BB;"
+                    FontFamily="{DynamicResource SymbolThemeFontFamily}"
+                    Click="OnCloseClick"
+                    ToolTip.Tip="{echoes:Translate {x:Static l:Strings.common_close}}"
+                    AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.settings_close}}" />
+          </Grid>
+
+          <Grid Grid.Row="1" ColumnDefinitions="208,*" ColumnSpacing="24" Margin="12,12,24,24">
+            <!--
+              FluentAvalonia NavigationView 默认样式：选中底色、强调色指示条、图标区与字重都沿用主题值；
+              这里只给图标、本地化文案与 Tag（页面标记）。
+              FluentAvalonia NavigationView default styling: selection fill, accent indicator, icon box and weight
+              all come from the theme; this markup only supplies icons, localized labels, and page tags.
+            -->
+            <fa:FANavigationView x:Name="Nav"
+                                 Width="208"
+                                 Background="Transparent"
+                                 PaneDisplayMode="Left"
+                                 IsPaneOpen="True"
+                                 OpenPaneLength="208"
+                                 IsPaneVisible="True"
+                                 IsPaneToggleButtonVisible="False"
+                                 IsBackButtonVisible="False"
+                                 IsSettingsVisible="False"
+                                 AlwaysShowHeader="False"
+                                 SelectionChanged="OnNavSelectionChanged"
+                                 AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.settings_nav}}">
+              <fa:FANavigationView.MenuItems>
+                <fa:FANavigationViewItem Content="{echoes:Translate {x:Static l:Strings.settings_nav_general}}" Tag="general">
+                  <fa:FANavigationViewItem.IconSource>
+                    <fa:FAFontIconSource Glyph="&#xE713;" FontSize="24" />
+                  </fa:FANavigationViewItem.IconSource>
+                </fa:FANavigationViewItem>
+                <fa:FANavigationViewItem Content="{echoes:Translate {x:Static l:Strings.settings_nav_hotkey}}" Tag="hotkey">
+                  <fa:FANavigationViewItem.IconSource>
+                    <fa:FAFontIconSource Glyph="&#xE765;" FontSize="24" />
+                  </fa:FANavigationViewItem.IconSource>
+                </fa:FANavigationViewItem>
+                <fa:FANavigationViewItem Content="{echoes:Translate {x:Static l:Strings.settings_nav_extensions}}" Tag="extensions">
+                  <fa:FANavigationViewItem.IconSource>
+                    <fa:FAFontIconSource Glyph="&#xE74C;" FontSize="24" />
+                  </fa:FANavigationViewItem.IconSource>
+                </fa:FANavigationViewItem>
+                <fa:FANavigationViewItem Content="{echoes:Translate {x:Static l:Strings.settings_nav_store}}" Tag="store">
+                  <fa:FANavigationViewItem.IconSource>
+                    <fa:FAFontIconSource Glyph="&#xE719;" FontSize="24" />
+                  </fa:FANavigationViewItem.IconSource>
+                </fa:FANavigationViewItem>
+                <fa:FANavigationViewItem Content="{echoes:Translate {x:Static l:Strings.settings_nav_data}}" Tag="data">
+                  <fa:FANavigationViewItem.IconSource>
+                    <fa:FAFontIconSource Glyph="&#xE838;" FontSize="24" />
+                  </fa:FANavigationViewItem.IconSource>
+                </fa:FANavigationViewItem>
+                <fa:FANavigationViewItem Content="{echoes:Translate {x:Static l:Strings.settings_nav_about}}" Tag="about">
+                  <fa:FANavigationViewItem.IconSource>
+                    <fa:FAFontIconSource Glyph="&#xE946;" FontSize="24" />
+                  </fa:FANavigationViewItem.IconSource>
+                </fa:FANavigationViewItem>
+              </fa:FANavigationView.MenuItems>
+            </fa:FANavigationView>
+
+            <!-- 内容区：不透明页底，卡片自带 1px 边框形成层次。 -->
+            <!-- Content: opaque page background; the cards carry the hierarchy with 1px borders. -->
+            <Grid Grid.Column="1" RowDefinitions="Auto,*">
+              <!-- 页面标题由导航选中项驱动，所有页面共用同一套 Fluent 标题节奏。 -->
+              <!-- The page title follows the selected nav item so every page shares one Fluent title rhythm. -->
+              <Border IsVisible="{Binding !IsVisible, ElementName=SearchResultsHost}" Background="Transparent" PointerPressed="OnTopBarPointerPressed">
+                <TextBlock x:Name="PageTitle"
+                         FontSize="28"
+                         FontWeight="SemiBold"
+                         Margin="0,0,0,16"
+                         Foreground="{DynamicResource XToolsPrimaryTextBrush}" />
+
+              </Border>
+              <ContentControl x:Name="PageHost" Grid.Row="1" />
+
+              <Grid x:Name="SearchResultsHost"
+                    Grid.Row="0"
+                    Grid.RowSpan="2"
+                    IsVisible="False"
+                    Margin="0">
+                <Grid RowDefinitions="Auto,*">
+                  <TextBlock x:Name="SearchSummary"
+                             Classes="hint"
+                             Margin="2,0,0,8" />
+                  <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                      <ListBox x:Name="SearchResultsList"
+                               Background="Transparent"
+                               BorderThickness="0"
+                               Padding="0"
+                               SelectionChanged="OnSearchResultSelected">
+                        <ListBox.ItemTemplate>
+                          <DataTemplate x:DataType="vm:SettingsSearchEntry">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                              <TextBlock Text="{Binding Glyph}"
+                                         FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                         FontSize="15"
+                                         Width="20"
+                                         VerticalAlignment="Center"
+                                         Foreground="{DynamicResource XFTextSecondaryBrush}" />
+                              <StackPanel Grid.Column="1" Margin="10,0" Spacing="1">
+                                <TextBlock Text="{Binding Title}"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           Foreground="{Binding $parent[ListBoxItem].Foreground}" />
+                                <TextBlock Text="{Binding Detail}"
+                                           FontSize="12"
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource XFTextSecondaryBrush}" />
+                              </StackPanel>
+                              <TextBlock Grid.Column="2"
+                                         Text="{Binding PageTitle}"
+                                         FontSize="12"
+                                         VerticalAlignment="Center"
+                                         Foreground="{DynamicResource XFTextTertiaryBrush}" />
+                            </Grid>
+                          </DataTemplate>
+                        </ListBox.ItemTemplate>
+                      </ListBox>
+                      <TextBlock x:Name="SearchEmpty"
+                                 Classes="hint"
+                                 Margin="2,10,0,0"
+                                 IsVisible="False"
+                                 Text="{echoes:Translate {x:Static l:Strings.settings_no_results}}" />
+                    </StackPanel>
+                  </ScrollViewer>
+                </Grid>
+              </Grid>
+            </Grid>
+          </Grid>
+        </Grid>
+  </Border>
+</Window>

@@ -1,0 +1,115 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:XTools.ViewModels"
+             xmlns:l="using:XTools.Localization"
+             xmlns:echoes="using:Echoes"
+             x:Class="XTools.Views.Settings.DataPage"
+             x:DataType="vm:DataPageViewModel">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="0,0,12,0">
+      <Border Classes="settingsCard" Padding="16">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="3">
+            <TextBlock Text="{echoes:Translate {x:Static l:Strings.data_heading}}"
+                       Classes="cardHeading" />
+            <TextBlock Text="{Binding Summary}"
+                       Classes="rowDesc" />
+            <TextBlock Text="{Binding DataDirectory}"
+                       FontSize="11.5"
+                       TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource XFTextTertiaryBrush}" />
+          </StackPanel>
+          <Button Grid.Column="1"
+                  Classes="accent"
+                  Content="{echoes:Translate {x:Static l:Strings.data_open_data}}"
+                  Tag="{Binding DataDirectory}"
+                  VerticalAlignment="Center"
+                  Click="OnOpenClick" />
+        </Grid>
+      </Border>
+
+      <TextBlock Classes="sectionLabel" Text="{echoes:Translate {x:Static l:Strings.data_folders}}" />
+      <Border Classes="settingsCard">
+        <StackPanel>
+      <Border Classes="settingRow">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="0">
+            <TextBlock Classes="rowTitle" Text="{echoes:Translate {x:Static l:Strings.data_config}}" />
+            <TextBlock Classes="rowDesc" Text="{echoes:Translate {x:Static l:Strings.data_config_desc}}" />
+            <TextBlock Text="{Binding ConfigDirectory}"
+                       FontSize="10.5"
+                       TextTrimming="CharacterEllipsis"
+                       Margin="0,3,0,0"
+                       Foreground="{DynamicResource XFTextTertiaryBrush}" />
+          </StackPanel>
+          <Button Grid.Column="1" Content="{echoes:Translate {x:Static l:Strings.data_open}}" Tag="{Binding ConfigDirectory}" Click="OnOpenClick" />
+        </Grid>
+      </Border>
+
+      <Border Classes="settingRow">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="0">
+            <TextBlock Classes="rowTitle" Text="{echoes:Translate {x:Static l:Strings.data_logs}}" />
+            <TextBlock Classes="rowDesc" Text="{echoes:Translate {x:Static l:Strings.data_logs_desc}}" />
+            <TextBlock Text="{Binding LogsDirectory}"
+                       FontSize="10.5"
+                       TextTrimming="CharacterEllipsis"
+                       Margin="0,3,0,0"
+                       Foreground="{DynamicResource XFTextTertiaryBrush}" />
+          </StackPanel>
+          <Button Grid.Column="1" Content="{echoes:Translate {x:Static l:Strings.data_open}}" Tag="{Binding LogsDirectory}" Click="OnOpenClick" />
+        </Grid>
+      </Border>
+
+      <Border Classes="settingRow">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="0">
+            <TextBlock Classes="rowTitle" Text="{echoes:Translate {x:Static l:Strings.data_extensions}}" />
+            <TextBlock Classes="rowDesc" Text="{echoes:Translate {x:Static l:Strings.data_extensions_desc}}" />
+            <TextBlock Text="{Binding PluginsDirectory}"
+                       FontSize="10.5"
+                       TextTrimming="CharacterEllipsis"
+                       Margin="0,3,0,0"
+                       Foreground="{DynamicResource XFTextTertiaryBrush}" />
+          </StackPanel>
+          <Button Grid.Column="1" Content="{echoes:Translate {x:Static l:Strings.data_open}}" Tag="{Binding PluginsDirectory}" Click="OnOpenClick" />
+        </Grid>
+      </Border>
+
+      <Border Classes="settingRow">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="0">
+            <TextBlock Classes="rowTitle" Text="{echoes:Translate {x:Static l:Strings.data_plugin_data}}" />
+            <TextBlock Classes="rowDesc" Text="{echoes:Translate {x:Static l:Strings.data_plugin_data_desc}}" />
+            <TextBlock Text="{Binding PluginDataDirectory}"
+                       FontSize="10.5"
+                       TextTrimming="CharacterEllipsis"
+                       Margin="0,3,0,0"
+                       Foreground="{DynamicResource XFTextTertiaryBrush}" />
+          </StackPanel>
+          <Button Grid.Column="1" Content="{echoes:Translate {x:Static l:Strings.data_open}}" Tag="{Binding PluginDataDirectory}" Click="OnOpenClick" />
+        </Grid>
+      </Border>
+
+      <Border Classes="settingRowLast">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="0">
+            <TextBlock Classes="rowTitle" Text="{echoes:Translate {x:Static l:Strings.data_temp}}" />
+            <TextBlock Classes="rowDesc" Text="{echoes:Translate {x:Static l:Strings.data_temp_desc}}" />
+            <TextBlock Text="{Binding TempDirectory}"
+                       FontSize="10.5"
+                       TextTrimming="CharacterEllipsis"
+                       Margin="0,3,0,0"
+                       Foreground="{DynamicResource XFTextTertiaryBrush}" />
+          </StackPanel>
+          <Button Grid.Column="1" Content="{echoes:Translate {x:Static l:Strings.data_open}}" Tag="{Binding TempDirectory}" Click="OnOpenClick" />
+        </Grid>
+      </Border>
+        </StackPanel>
+      </Border>
+
+      <TextBlock Classes="hint"
+                 Text="{echoes:Translate {x:Static l:Strings.data_note}}" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

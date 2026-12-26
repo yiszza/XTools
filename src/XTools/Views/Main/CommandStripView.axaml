@@ -1,0 +1,85 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:XTools.ViewModels"
+             x:Class="XTools.Views.Main.CommandStripView"
+             x:DataType="vm:MainViewModel"
+             Focusable="False"
+             IsVisible="{Binding HasSearchActions}">
+  <UserControl.Resources>
+    <DataTemplate x:Key="TopItemTemplate" x:DataType="vm:TopItemViewModel">
+      <Border Width="78"
+              Height="84"
+              Padding="2,7,2,3"
+              CornerRadius="8"
+              Background="{Binding SelectionBrush}"
+              BorderBrush="{Binding SelectionBorderBrush}"
+              BorderThickness="1"
+              Cursor="Hand"
+              Tapped="OnItemTapped"
+              PointerEntered="OnItemPointerEntered"
+              PointerExited="OnItemPointerExited"
+              ToolTip.Tip="{Binding Title}"
+              AutomationProperties.Name="{Binding Title}">
+        <Border.Transitions>
+          <Transitions>
+            <BrushTransition Property="Background" Duration="0:0:0.1" />
+            <BrushTransition Property="BorderBrush" Duration="0:0:0.1" />
+          </Transitions>
+        </Border.Transitions>
+        <StackPanel Spacing="4" HorizontalAlignment="Center">
+          <Panel Width="40" Height="40" HorizontalAlignment="Center">
+            <Border CornerRadius="8"
+                    Background="{DynamicResource XFWellBrush}"
+                    BorderBrush="{DynamicResource XFWellBorderBrush}"
+                    BorderThickness="1"
+                    IsVisible="{Binding ShowGlyph}" />
+            <Border Width="40"
+                    Height="40"
+                    CornerRadius="8"
+                    ClipToBounds="True">
+              <Panel>
+                <Image Source="{Binding Image}"
+                       Width="40"
+                       Height="40"
+                       IsVisible="{Binding HasImage}"
+                       Stretch="UniformToFill" />
+                <TextBlock Text="{Binding Emoji}"
+                           FontSize="26"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           IsVisible="{Binding HasEmoji}" />
+                <TextBlock Text="{Binding Glyph}"
+                           FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                           FontSize="22"
+                           Foreground="{DynamicResource XFTextSecondaryBrush}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           IsVisible="{Binding ShowGlyph}" />
+              </Panel>
+            </Border>
+          </Panel>
+          <TextBlock Text="{Binding Title}"
+                     Width="72"
+                     Height="28"
+                     FontSize="11.5" LineHeight="14" MaxLines="2"
+                     Foreground="{DynamicResource XFTextSecondaryBrush}"
+                     TextAlignment="Center"
+                     TextWrapping="Wrap"
+                     TextTrimming="CharacterEllipsis"
+                     HorizontalAlignment="Center" />
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <ItemsControl x:Name="List"
+                Margin="10,8,10,0"
+                ItemsSource="{Binding TopItems}"
+                ItemTemplate="{StaticResource TopItemTemplate}">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate>
+        <UniformGrid Rows="1" Columns="9" />
+      </ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+  </ItemsControl>
+</UserControl>

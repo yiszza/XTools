@@ -1,0 +1,135 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:XTools.ViewModels"
+             xmlns:l="using:XTools.Localization"
+             xmlns:echoes="using:Echoes"
+             x:Class="XTools.Views.Settings.AboutPage"
+             x:DataType="vm:AboutPageViewModel">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="0,0,12,0" Spacing="0">
+      <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,16">
+        <Border Width="58"
+                Height="58"
+                CornerRadius="15"
+                Background="{DynamicResource XToolsAccentBrush}"
+                ClipToBounds="True">
+          <Image x:Name="BrandIcon"
+                 Width="58"
+                 Height="58"
+                 Stretch="Uniform"
+                 RenderOptions.BitmapInterpolationMode="HighQuality" />
+        </Border>
+        <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" Spacing="2">
+          <StackPanel Orientation="Horizontal" Spacing="9">
+            <TextBlock Text="XTools" FontSize="23" FontWeight="SemiBold" />
+            <Border Background="{DynamicResource XToolsAccentSoftBrush}"
+                    CornerRadius="6"
+                    Padding="7,2"
+                    VerticalAlignment="Center">
+              <TextBlock Text="{Binding VersionText}"
+                         FontSize="10.5"
+                         Foreground="{DynamicResource XToolsAccentTextBrush}" />
+            </Border>
+          </StackPanel>
+          <TextBlock Text="{echoes:Translate {x:Static l:Strings.about_tagline}}"
+                     FontSize="12"
+                     Foreground="{DynamicResource XFTextSecondaryBrush}" />
+        </StackPanel>
+      </Grid>
+
+      <Border Classes="settingsCard">
+        <StackPanel>
+      <Border Classes="settingRow">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="1">
+            <TextBlock Classes="rowTitle" Text="{echoes:Translate {x:Static l:Strings.about_runtime}}" />
+            <TextBlock Classes="rowDesc" Text="{echoes:Translate {x:Static l:Strings.about_runtime_desc}}" />
+          </StackPanel>
+          <TextBlock Grid.Column="1"
+                     Text="{Binding Runtime}"
+                     FontSize="11.5"
+                     VerticalAlignment="Center"
+                     Foreground="{DynamicResource XFTextSecondaryBrush}" />
+        </Grid>
+      </Border>
+
+      <Border Classes="settingRow">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="1">
+            <TextBlock Classes="rowTitle" Text="{echoes:Translate {x:Static l:Strings.about_framework}}" />
+            <TextBlock Classes="rowDesc" Text="{echoes:Translate {x:Static l:Strings.about_framework_desc}}" />
+          </StackPanel>
+          <TextBlock Grid.Column="1"
+                     Text="{Binding AvaloniaVersionText}"
+                     FontSize="11.5"
+                     VerticalAlignment="Center"
+                     Foreground="{DynamicResource XFTextSecondaryBrush}" />
+        </Grid>
+      </Border>
+
+      <Border Classes="settingRow">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="1">
+            <TextBlock Classes="rowTitle" Text="{echoes:Translate {x:Static l:Strings.about_contract}}" />
+            <TextBlock Classes="rowDesc" Text="{echoes:Translate {x:Static l:Strings.about_contract_desc}}" />
+          </StackPanel>
+          <TextBlock Grid.Column="1"
+                     Text="{Binding ContractVersionText}"
+                     FontSize="11.5"
+                     VerticalAlignment="Center"
+                     Foreground="{DynamicResource XFTextSecondaryBrush}" />
+        </Grid>
+      </Border>
+
+      <Border Classes="settingRow">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="1">
+            <TextBlock Classes="rowTitle" Text="{echoes:Translate {x:Static l:Strings.about_os}}" />
+            <TextBlock Classes="rowDesc" Text="{echoes:Translate {x:Static l:Strings.about_os_desc}}" />
+          </StackPanel>
+          <TextBlock Grid.Column="1"
+                     Text="{Binding OperatingSystem}"
+                     FontSize="11"
+                     MaxWidth="320"
+                     TextTrimming="CharacterEllipsis"
+                     VerticalAlignment="Center"
+                     Foreground="{DynamicResource XFTextSecondaryBrush}" />
+        </Grid>
+      </Border>
+
+      <Border Classes="settingRowLast">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="1">
+            <TextBlock Classes="rowTitle" Text="{echoes:Translate {x:Static l:Strings.about_data}}" />
+            <TextBlock Classes="rowDesc" Text="{echoes:Translate {x:Static l:Strings.about_data_desc}}" />
+            <TextBlock Text="{Binding DataDirectory}"
+                       FontSize="10.5"
+                       TextTrimming="CharacterEllipsis"
+                       Margin="0,3,0,0"
+                       Foreground="{DynamicResource XFTextTertiaryBrush}" />
+          </StackPanel>
+          <Button Grid.Column="1"
+                  Content="{echoes:Translate {x:Static l:Strings.about_open}}"
+                  Tag="{Binding DataDirectory}"
+                  Click="OnOpenDataClick" />
+        </Grid>
+      </Border>
+        </StackPanel>
+      </Border>
+
+      <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,14,0,0">
+        <Button Classes="accent" Content="{echoes:Translate {x:Static l:Strings.about_copy}}" Click="OnCopyDiagnosticsClick" />
+        <TextBlock x:Name="CopiedHint"
+                   Text="{echoes:Translate {x:Static l:Strings.about_copied}}"
+                   FontSize="11"
+                   VerticalAlignment="Center"
+                   IsVisible="False"
+                   Foreground="{DynamicResource XToolsSuccessBrush}" />
+      </StackPanel>
+
+      <TextBlock Classes="hint"
+                 Margin="0,2,0,0"
+                 Text="{echoes:Translate {x:Static l:Strings.about_thanks}}" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

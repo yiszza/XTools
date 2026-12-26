@@ -1,0 +1,67 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>XTools</RootNamespace>
+    <AssemblyName>XTools</AssemblyName>
+    <Version>0.1.0</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\XTools.ico</ApplicationIcon>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <SelfContained>false</SelfContained>
+    <PublishSingleFile>false</PublishSingleFile>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- 启动器优先保证热键呼出与交互延迟：保留工作站 GC 与并发 GC，仅在诊断探针中显式回收工作集。 -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+
+  <!--
+    从 VS 启动时把 Debug 输出放到工作区外。Windows 会限制位于工作区/桌面目录下
+    的未签名 apphost 写入 %LocalAppData%\XTools，导致 VS 里调试时安装插件报
+    Access denied；命令行走普通输出路径，不影响现有脚本。
+  -->
+  <PropertyGroup Condition="'$(BuildingInsideVisualStudio)' == 'true'">
+    <BaseOutputPath>$(LOCALAPPDATA)\Programs\XToolsDev\bin\</BaseOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="ProMarkdown" />
+    <PackageReference Include="Svg.Skia" />
+    <PackageReference Include="FluentAvaloniaUI" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Echoes" />
+    <PackageReference Include="Echoes.Avalonia" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Serilog" />
+    <PackageReference Include="Serilog.Extensions.Logging" />
+    <PackageReference Include="Serilog.Sinks.File" />
+    <PackageReference Include="System.Drawing.Common" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\XTools.Core\XTools.Core.csproj" />
+    <ProjectReference Include="..\XTools.Contracts\XTools.Contracts.csproj" />
+    <ProjectReference Include="..\XTools.Builtin\XTools.Builtin.csproj" />
+    <ProjectReference Include="..\XTools.Localization\XTools.Localization.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+    <None Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 无头 UI 测试直接校验 Win32 互操作（图标提取等），避免为了测试把它改成公开 API。 -->
+    <!-- Headless UI tests exercise the Win32 interop (icon extraction) directly instead of making it public. -->
+    <InternalsVisibleTo Include="XTools.Ui.Tests" />
+  </ItemGroup>
+
+</Project>

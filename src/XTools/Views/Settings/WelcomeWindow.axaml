@@ -1,0 +1,167 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:XTools.Localization"
+        xmlns:echoes="using:Echoes"
+        x:Class="XTools.Views.Settings.WelcomeWindow"
+        Title="{echoes:Translate {x:Static l:Strings.welcome_title}}"
+        Width="560"
+        Height="484"
+        CanResize="False"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterScreen"
+        ShowInTaskbar="False"
+        Background="Transparent"
+        TransparencyLevelHint="Mica"
+        FontSize="14"
+        Foreground="{DynamicResource XToolsPrimaryTextBrush}">
+  <Window.Styles>
+    <Style Selector="TextBlock.tipTitle">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource XToolsPrimaryTextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.tipBody">
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="Margin" Value="0,2,0,0" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource XFTextSecondaryBrush}" />
+    </Style>
+  </Window.Styles>
+
+  <!-- Fluent 卡片壳：8px 圆角、1px 中性描边、轻阴影，页底为不透明的 Fluent 页色。 -->
+  <Border CornerRadius="8"
+          Background="{DynamicResource XFPageBrush}"
+          BorderBrush="{DynamicResource XFCardBorderBrush}"
+          BorderThickness="1"
+          BoxShadow="0 8 24 0 #26000000">
+    <Border CornerRadius="8" ClipToBounds="True">
+      <Grid RowDefinitions="48,*">
+        <Grid Grid.Row="0"
+              ColumnDefinitions="*,Auto"
+              Margin="16,0,8,0"
+              Background="Transparent"
+              PointerPressed="OnHeaderPointerPressed">
+          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <Border Width="20"
+                    Height="20"
+                    CornerRadius="4"
+                    ClipToBounds="True">
+              <Image x:Name="BrandIcon"
+                     Width="20"
+                     Height="20"
+                     Stretch="Uniform"
+                     RenderOptions.BitmapInterpolationMode="HighQuality" />
+            </Border>
+            <TextBlock Text="XTools"
+                       FontSize="12"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource XFTextSecondaryBrush}" />
+          </StackPanel>
+          <Button Grid.Column="1"
+                  Width="32"
+                  Height="32"
+                  Padding="0"
+                  Background="Transparent"
+                  BorderThickness="0"
+                  CornerRadius="4"
+                  FontSize="12"
+                  Content="&#xE8BB;"
+                  FontFamily="{DynamicResource SymbolThemeFontFamily}"
+                  Foreground="{DynamicResource XFTextSecondaryBrush}"
+                  Click="OnCloseClick"
+                  ToolTip.Tip="{echoes:Translate {x:Static l:Strings.common_close}}"
+                  AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.welcome_close}}" />
+        </Grid>
+
+        <Grid Grid.Row="1" Margin="24,4,24,20" RowDefinitions="Auto,Auto,Auto,*">
+          <StackPanel Spacing="5">
+            <TextBlock Text="{echoes:Translate {x:Static l:Strings.welcome_title}}"
+                       FontSize="26"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource XToolsPrimaryTextBrush}" />
+            <TextBlock Text="{echoes:Translate {x:Static l:Strings.welcome_subtitle}}"
+                       FontSize="13"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource XFTextSecondaryBrush}" />
+          </StackPanel>
+
+          <Border Grid.Row="1"
+                  Margin="0,16,0,0"
+                  Padding="16,13"
+                  CornerRadius="8"
+                  Background="{DynamicResource XFCardBrush}"
+                  BorderBrush="{DynamicResource XFCardBorderBrush}"
+                  BorderThickness="1">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{echoes:Translate {x:Static l:Strings.welcome_hotkey_label}}"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource XToolsPrimaryTextBrush}" />
+                <TextBlock Text="{echoes:Translate {x:Static l:Strings.welcome_hotkey_body}}"
+                           FontSize="11.5"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource XFTextSecondaryBrush}" />
+              </StackPanel>
+              <Border Grid.Column="1"
+                      VerticalAlignment="Center"
+                      Background="{DynamicResource XFWellBrush}"
+                      BorderBrush="{DynamicResource XFWellBorderBrush}"
+                      BorderThickness="1"
+                      CornerRadius="4"
+                      Padding="10,5">
+                <TextBlock x:Name="HotkeyText"
+                           FontFamily="Consolas"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource XToolsPrimaryTextBrush}" />
+              </Border>
+            </Grid>
+          </Border>
+
+          <StackPanel Grid.Row="2" Margin="0,16,0,0" Spacing="13">
+            <Grid ColumnDefinitions="30,*">
+              <TextBlock Text="🔎" FontSize="18" VerticalAlignment="Top" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Classes="tipTitle" Text="{echoes:Translate {x:Static l:Strings.welcome_tip_search_title}}" />
+                <TextBlock Classes="tipBody" Text="{echoes:Translate {x:Static l:Strings.welcome_tip_search_body}}" />
+              </StackPanel>
+            </Grid>
+            <Grid ColumnDefinitions="30,*">
+              <TextBlock Text="📋" FontSize="18" VerticalAlignment="Top" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Classes="tipTitle" Text="{echoes:Translate {x:Static l:Strings.welcome_tip_clipboard_title}}" />
+                <TextBlock Classes="tipBody" Text="{echoes:Translate {x:Static l:Strings.welcome_tip_clipboard_body}}" />
+              </StackPanel>
+            </Grid>
+            <Grid ColumnDefinitions="30,*">
+              <TextBlock Text="🧩" FontSize="18" VerticalAlignment="Top" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Classes="tipTitle" Text="{echoes:Translate {x:Static l:Strings.welcome_tip_plugins_title}}" />
+                <TextBlock Classes="tipBody" Text="{echoes:Translate {x:Static l:Strings.welcome_tip_plugins_body}}" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+
+          <StackPanel Grid.Row="3" VerticalAlignment="Bottom" Spacing="8">
+            <Button Classes="accent"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Content="{echoes:Translate {x:Static l:Strings.welcome_start}}"
+                    Click="OnStartClick"
+                    AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.welcome_start}}" />
+            <Button HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Content="{echoes:Translate {x:Static l:Strings.welcome_open_settings}}"
+                    Click="OnSettingsClick"
+                    AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.welcome_open_settings}}" />
+            <TextBlock Text="{echoes:Translate {x:Static l:Strings.welcome_footer}}"
+                       FontSize="10.5"
+                       HorizontalAlignment="Center"
+                       Foreground="{DynamicResource XFTextTertiaryBrush}" />
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </Border>
+  </Border>
+</Window>
