@@ -1,0 +1,77 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:XTools.Localization"
+        xmlns:echoes="using:Echoes"
+        xmlns:vm="using:XTools.ViewModels"
+        xmlns:local="using:XTools.Views.Settings"
+        x:Class="XTools.Views.Settings.PluginVersionsWindow"
+        x:DataType="vm:StoreItemViewModel"
+        Width="584" Height="500" MinWidth="400" MinHeight="300"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        WindowDecorations="BorderOnly" ExtendClientAreaToDecorationsHint="True"
+        Background="{DynamicResource XFPageBrush}" Foreground="{DynamicResource XToolsPrimaryTextBrush}">
+  <Window.Styles>
+    <StyleInclude Source="DialogStyles.axaml" />
+    <Style Selector="Button.state:disabled /template/ ContentPresenter">
+      <Setter Property="Foreground" Value="{DynamicResource XToolsSuccessBrush}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Button.incompatible:disabled /template/ ContentPresenter">
+      <Setter Property="Foreground" Value="{DynamicResource XToolsWarningBrush}" />
+    </Style>
+  </Window.Styles>
+  <Grid RowDefinitions="Auto,*">
+    <Border Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar" Padding="24,22,48,18">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+        <Border Background="{DynamicResource XToolsAccentSoftBrush}" Width="48" Height="48" CornerRadius="10" ClipToBounds="True">
+          <Panel>
+            <Image Source="{Binding Image}" Stretch="Uniform" IsVisible="{Binding HasImage}" />
+            <TextBlock Classes="symbol" Text="{Binding Glyph}" IsVisible="{Binding ShowGlyph}" FontSize="24" />
+          </Panel>
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+          <TextBlock FontSize="22" FontWeight="SemiBold" Text="{echoes:Translate {x:Static l:Strings.store_versions}}" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Classes="secondary" Text="{Binding Name}" TextWrapping="NoWrap"
+                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+            <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding InstallStateText}" MaxWidth="162"
+                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding InstallStateText}" />
+          </Grid>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Button Classes="dismiss" Click="OnDismiss" ToolTip.Tip="{echoes:Translate {x:Static l:Strings.common_close}}" AutomationProperties.Name="{echoes:Translate {x:Static l:Strings.common_close}}" />
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl x:Name="Releases" Margin="24,0,24,14">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="local:ReleaseRow">
+            <Border Classes="surface" Margin="0,0,0,10">
+              <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8">
+                <StackPanel VerticalAlignment="Center" Spacing="3">
+                  <WrapPanel Orientation="Horizontal">
+                    <Border Background="{DynamicResource XToolsAccentSoftBrush}" CornerRadius="4" Padding="7,2"
+                            Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{Binding Recommended}">
+                      <TextBlock Text="{echoes:Translate {x:Static l:Strings.store_recommended}}" FontSize="12" Foreground="{DynamicResource XToolsAccentTextBrush}" />
+                    </Border>
+                    <TextBlock Text="{Binding VersionText}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                  </WrapPanel>
+                  <TextBlock Classes="secondary" FontSize="12" Text="{Binding Date}" IsVisible="{Binding HasDate}"
+                             ToolTip.Tip="{Binding Release.PublishedAt}" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="state" Classes.accent="{Binding Primary}"
+                        Classes.incompatible="{Binding !Release.Compatible}" IsEnabled="{Binding Selectable}"
+                        Content="{Binding Action}" Click="OnSelect" MinWidth="90" MaxWidth="144"
+                        VerticalAlignment="Center" HorizontalContentAlignment="Center" />
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0" Classes="secondary"
+                           Foreground="{DynamicResource XToolsWarningBrush}" Text="{Binding Requirement}" IsVisible="{Binding HasRequirement}" />
+                <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Margin="0,10,0,0" Classes="secondary"
+                           Text="{Binding Notes}" LineHeight="20" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </Grid>
+</Window>

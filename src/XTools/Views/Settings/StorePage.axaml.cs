@@ -1,9 +1,6 @@
-﻿using Avalonia;
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
-using Avalonia.Media;
 using XTools.Core;
 using XTools.Core.Store;
 using XTools.Localization;
@@ -79,47 +76,8 @@ public partial class StorePage : UserControl
             await ConfirmInstallAsync(item, selected);
     }
 
-    internal static Window CreateVersionsDialog(StoreItemViewModel item, IReadOnlyList<StoreVersion> versions)
-    {
-        var list = new StackPanel { Spacing = 18, Margin = new Thickness(20) };
-        var dialog = new Window
-        {
-            Title = $"{item.Name} · {Strings.store_versions.CurrentValue}",
-            Width = 500,
-            Height = 380,
-            MinWidth = 380,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Content = new ScrollViewer { Content = list },
-        };
-
-        foreach (var version in versions)
-        {
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
-            var text = new StackPanel { Spacing = 4 };
-            text.Children.Add(new TextBlock
-            {
-                Text = $"v{version.Version}   {version.PublishedAt}",
-                FontWeight = FontWeight.SemiBold,
-                TextWrapping = TextWrapping.Wrap,
-            });
-            if (!string.IsNullOrWhiteSpace(version.Changelog))
-                text.Children.Add(new TextBlock { Text = version.Changelog, TextWrapping = TextWrapping.Wrap });
-            row.Children.Add(text);
-            var installed = SemVer.TryParse(item.InstalledVersion, out var current) &&
-                SemVer.TryParse(version.Version, out var target) && current == target;
-            var select = new Button
-            {
-                Content = item.VersionAction(version),
-                IsEnabled = version.Compatible && !installed,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            select.Click += (_, _) => dialog.Close(version);
-            Grid.SetColumn(select, 1);
-            row.Children.Add(select);
-            list.Children.Add(row);
-        }
-        return dialog;
-    }
+    internal static Window CreateVersionsDialog(StoreItemViewModel item, IReadOnlyList<StoreVersion> versions) =>
+        new PluginVersionsWindow(item, versions);
 
     private async Task ConfirmInstallAsync(StoreItemViewModel item, StoreVersion? version)
     {
