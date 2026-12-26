@@ -1,0 +1,483 @@
+# Developing XTools plugins
+
+[User guide](README.md) · [Contributor guide](AGENT.md) · [Public contracts](src/XTools.Contracts)
+
+This guide builds **Quick Note**, a plugin that copies a saved line of text. The same command works from search and from a global hotkey. Its settings page lets the user edit the line without rebuilding the plugin.
+
+- [Build and install Quick Note](#build-and-install-quick-note)
+- [Internationalization with Echoes](#internationalization-with-echoes)
+- [Settings pages](#settings-pages)
+- [Command hotkeys](#command-hotkeys)
+- [Manifest reference](#manifest-reference)
+- [Matching and command handlers](#matching-and-command-handlers)
+- [Lifecycle and distribution](#lifecycle-and-distribution)
+- [Troubleshooting](#troubleshooting)
+
+## Build and install Quick Note
+
+Use the Windows x64 environment in the [build instructions](README.md#build-from-source). Create the five files below in `.tmp/QuickNote/` under the repository root. This location inherits the repository's SDK configuration, implicit usings and central package versions. The relative project reference assumes this exact depth.
+
+### QuickNote.csproj
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\XTools.Contracts\XTools.Contracts.csproj" Private="false" />
+    <PackageReference Include="Avalonia" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Echoes" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Echoes.Generator" PrivateAssets="all" />
+    <EmbeddedResource Include="Translations\*.toml" />
+    <AdditionalFiles Include="Translations\quick-note.toml" />
+    <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
+```
+
+The filename determines the default assembly name. The host supplies the contracts, Avalonia and Echoes at runtime. For a project outside this tree, adjust the reference, enable nullable and implicit usings, and match the Avalonia and Echoes versions in [Directory.Packages.props](Directory.Packages.props). A plugin without controls can follow [Probe.Basic](tests/Probe.Basic/Probe.Basic.csproj) and omit the direct Avalonia reference.
+
+### plugin.json
+
+```json
+{
+  "schemaVersion": 1,
+  "contractVersion": "1.0.0",
+  "id": "quick-note",
+  "name": "Quick Note",
+  "description": "Copy a line of text configured in Settings.",
+  "tags": ["Clipboard", "Text"],
+  "locales": {
+    "zh": {
+      "name": "快捷便签",
+      "description": "复制在设置中保存的一行文字。",
+      "tags": ["剪贴板", "文本"]
+    }
+  },
+  "version": "1.0.0",
+  "entryAssembly": "QuickNote.dll",
+  "entryType": "QuickNote.NotePlugin",
+  "commands": [
+    {
+      "id": "copy",
+      "name": "Copy my note",
+      "description": "Copy the saved note to the clipboard.",
+      "locales": {
+        "zh": {
+          "name": "复制便签",
+          "description": "把保存的便签复制到剪贴板。",
+          "keywords": ["常用语", "短句", "快捷文本", "模板", "摘录"]
+        }
+      },
+      "returnType": "action",
+      "hotkey": "Ctrl+Alt+Shift+N",
+      "match": {
+        "inputTypes": ["text"],
+        "keywords": ["qnote", "note", "snippet", "phrase", "template"]
+      }
+    }
+  ]
+}
+```
+
+### Translations/quick-note.toml
+
+Define every key in English in the unsuffixed file. The generator reads this file to create `QuickNote.Localization.Strings`.
+
+```toml
+[echoes_config]
+generated_class_name = "Strings"
+generated_namespace = "QuickNote.Localization"
+
+[translations]
+editor_label = "Text to copy"
+save = "Save"
+empty_note = "Enter a line of text."
+saved = "Saved"
+default_note = "Follow up tomorrow"
+```
+
+### Translations/quick-note_zh.toml
+
+Put only translated keys in the localized file. The sample leaves `default_note` out to demonstrate English fallback before the first save.
+
+```toml
+editor_label = "要复制的文字"
+save = "保存"
+empty_note = "请输入一行文字。"
+saved = "已保存"
+```
+
+### NotePlugin.cs
+
+```csharp
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using QuickNote.Localization;
+using XTools.Contracts;
+
+namespace QuickNote;
+
+public sealed class NotePlugin : IPlugin, IActionCommandHandler
+{
+    private const string Key = "note";
+    private static string DefaultNote => Strings.default_note.CurrentValue;
+    private IPluginStorage _storage = null!;
+
+    public Task InitializeAsync(IPluginContext context, CancellationToken cancellationToken)
+    {
+        _storage = context.Storage;
+        return Task.CompletedTask;
+    }
+
+    public IReadOnlyDictionary<string, ICommandHandler> GetHandlers() =>
+        new Dictionary<string, ICommandHandler> { ["copy"] = this };
+
+    public ILayout GetSettingsPage() => new NoteSettings(_storage);
+
+    public Task<CommandAction> ExecuteAsync(CommandContext context, LauncherInput input) =>
+        Task.FromResult<CommandAction>(
+            new CommandAction.CopyText(_storage.Get(Key) ?? DefaultNote));
+
+    public bool PreserveLauncherOnHotkey => true;
+
+    public Task<CommandAction> ExecuteHotkeyAsync(CommandContext context, LauncherInput input)
+    {
+        context.Plugin.Log.Debug("Quick Note activated by hotkey");
+        return ExecuteAsync(context, input);
+    }
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    private sealed class NoteSettings : ILayout
+    {
+        private readonly IPluginStorage _storage;
+        private readonly TextBox _editor = new();
+        private readonly Button _save = new();
+        private readonly IDisposable _labelBinding;
+        private readonly IDisposable _saveBinding;
+        private readonly TextBlock _status = new();
+
+        public NoteSettings(IPluginStorage storage)
+        {
+            _storage = storage;
+            _editor.Text = storage.Get(Key) ?? DefaultNote;
+            var label = new TextBlock();
+            _labelBinding = label.Bind(TextBlock.TextProperty, Strings.editor_label.Value);
+            _saveBinding = _save.Bind(Button.ContentProperty, Strings.save.Value);
+            _save.Click += Save;
+            Root = new StackPanel
+            {
+                Spacing = 12,
+                Children = { label, _editor, _save, _status }
+            };
+        }
+
+        public Control Root { get; }
+        public double InitialHeight => 180;
+        public string? SearchBoxPlaceholder => null;
+
+        private void Save(object? sender, RoutedEventArgs args)
+        {
+            var text = _editor.Text?.Trim();
+            if (string.IsNullOrEmpty(text))
+            {
+                _status.Text = Strings.empty_note.CurrentValue;
+                return;
+            }
+            _storage.Set(Key, text);
+            _status.Text = Strings.saved.CurrentValue;
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            _save.Click -= Save;
+            _labelBinding.Dispose();
+            _saveBinding.Dispose();
+            return ValueTask.CompletedTask;
+        }
+    }
+}
+```
+
+### Package the example
+
+Run from the repository root. Use a fresh directory for the package so it contains only the files the example needs.
+
+```powershell
+dotnet build .\.tmp\QuickNote\QuickNote.csproj -c Release
+if ($LASTEXITCODE -ne 0) { throw 'Quick Note build failed' }
+$build = '.\.tmp\QuickNote\bin\Release\net11.0'
+$package = Join-Path $PWD ('.tmp\quick-note-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $package | Out-Null
+'plugin.json', 'QuickNote.dll', 'QuickNote.deps.json' | ForEach-Object {
+    Copy-Item -LiteralPath (Join-Path $build $_) -Destination $package
+}
+$package
+```
+
+### Verify the installed plugin
+
+1. Open **Settings → Installed extensions → Install from folder**. Select the printed folder and confirm the name and version.
+2. Open **Quick Note → Settings**. Enter `Review the draft`, click **Save**, leave the details page and reopen it. The editor should still contain that line.
+3. Search for `qnote`, select **Copy my note** and press **Enter**. Paste into a scratch editor. The clipboard should contain `Review the draft`.
+4. With the launcher hidden, press **Ctrl+Alt+Shift+N** and paste again. The same text should be available without the launcher opening. This replaces the current clipboard contents.
+5. In **Global hotkeys**, change the binding, remove it, then restore its default. Check the effective shortcut after each change. If Windows rejects the default, assign a free combination.
+6. Reload the plugin and check the saved text again. Rebuilding the source does not update the installed copy. Reinstall the rebuilt package to test code changes.
+7. Follow the [localization checks](#verify-language-switching) to verify both the manifest and the settings page.
+
+## Internationalization with Echoes
+
+Use the same two sources of localized text as the host. **Echoes** supplies strings owned by the running plugin, including labels, placeholders, result subtitles and validation messages. **The manifest** supplies metadata that XTools can read before it loads the assembly, including names, descriptions and tags. Keep the fallback in English in both places.
+
+### Name translation files by plugin ID
+
+Use the exact lowercase `id` from `plugin.json` as the filename stem. The English fallback is `{plugin-id}.toml`. Each translation is `{plugin-id}_{locale}.toml`. Separate the ID and locale with an underscore. Use a hyphen within a regional locale, for example `zh-CN`.
+
+| Display name | Manifest ID | English fallback | Chinese | Optional regional override |
+| --- | --- | --- | --- | --- |
+| Test | `test` | `test.toml` | `test_zh.toml` | `test_zh-CN.toml` |
+| Quick Note | `quick-note` | `quick-note.toml` | `quick-note_zh.toml` | `quick-note_zh-CN.toml` |
+
+Keep the stem stable when a display name changes. It also distinguishes one plugin's resources from another's in the shared Echoes provider. Put English in the unsuffixed file. A file such as `test_en.toml` cannot serve as the invariant fallback.
+
+For `zh-CN`, Echoes resolves **each key** in this order.
+
+1. `test_zh-CN.toml` for regional wording, if present.
+2. `test_zh.toml` for general Chinese.
+3. `test.toml` for the English fallback.
+
+The host's [language resolver](src/XTools.Core/Settings/AppLanguages.cs) currently selects `en-US` or `zh-CN`. Adding another suffix supplies translations for that locale without changing the languages offered in General.
+
+### Generate and use strings
+
+The [host localization project](src/XTools.Localization/XTools.Localization.csproj) embeds all translation files and passes only the invariant file to `Echoes.Generator`. Apply the same pattern in [QuickNote.csproj](#quicknotecsproj).
+
+- Put `[echoes_config]` and `[translations]` in the base file. Give the generated `Strings` class a plugin-specific namespace and declare all keys there.
+- Put translated keys directly at the top level of each suffixed TOML file. Omit untranslated keys to allow fallback. Keep placeholder numbers consistent across languages.
+- Package the assembly that embeds the TOML files. Use the host's Echoes runtime so [LocalizationHost](src/XTools/Platform/LocalizationHost.cs) controls the shared culture. Keep `TranslationProvider.SetCulture` in the host.
+- Read `Strings.saved.CurrentValue` when an event needs a string. It is a snapshot. For controls that stay on screen, bind to `Strings.save.Value` as in [NotePlugin.cs](#noteplugincs) and dispose the bindings with the layout. A language change should leave user-entered data intact.
+
+For Avalonia XAML, follow the host's project split. Generate `Strings` in a separate localization class library, reference that library from the UI project and include its DLL in the plugin package. Reference `Echoes.Avalonia` in the UI project with `ExcludeAssets="runtime"` and `PrivateAssets="all"`. The following fragment assumes the localization assembly is named `QuickNote.Localization`.
+
+```xml
+<TextBlock xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:echoes="using:Echoes"
+           xmlns:l="clr-namespace:QuickNote.Localization;assembly=QuickNote.Localization"
+           Text="{echoes:Translate {x:Static l:Strings.editor_label}}" />
+```
+
+### Localize the manifest
+
+Write the base names and descriptions in English. Use plugin `tags` to categorize the extension and command `keywords` to make its commands searchable. The [complete manifest](#pluginjson) shows where each field belongs.
+
+| Scope | English fields | Chinese overrides |
+| --- | --- | --- |
+| Plugin | `name`, `description`, `tags` | `locales.zh.name`, `locales.zh.description`, `locales.zh.tags` |
+| First command | `commands[0].name`, `commands[0].description`, `commands[0].match.keywords` | `commands[0].locales.zh.name`, `commands[0].locales.zh.description`, `commands[0].locales.zh.keywords` |
+
+[ManifestLocalization](src/XTools.Core/Manifest/ManifestLocalization.cs) resolves display fields independently by exact culture, two-letter language and then the base field. A plugin can take its name from `zh-CN`, its description from `zh` and its tags from English. A translated plugin tag list replaces the base list for display. Plugin tags do not participate in command matching.
+
+### Search by localized keywords
+
+Each command can have **five base keywords plus five keywords per locale**. The [search index](src/XTools.Core/Search/CommandIndex.cs) combines the base list with one active translation for a maximum of **ten distinct keywords**.
+
+1. Put up to five English keywords in `match.keywords`. These remain searchable in every language.
+2. Put up to five additional keywords directly in each `locales.<locale>.keywords` array. A locale can contain just keywords. Keep IDs, hotkeys and input filters outside `locales`.
+3. For `zh-CN`, the host uses the first nonempty keyword list from `zh-CN` and then `zh`. If neither has keywords, the base list alone is active. Switching languages rebuilds the index.
+
+The [validator](src/XTools.Core/Manifest/ManifestValidator.cs) trims entries, skips blanks and removes case-insensitive duplicates within each list. It keeps the first five distinct keywords and warns about excess entries. Duplicates across the two selected lists are indexed once. Keywords support the same pinyin and initials matching as other indexed terms. The original first base keyword still seeds a results command launched by hotkey.
+
+### Verify language switching
+
+1. Install the sample with a fresh profile. In English, check the plugin and command names against the base fields. Open the settings page and confirm the default text matches `default_note`.
+2. Switch to Chinese in **Settings → General**. Check the localized plugin name, command name and settings labels. Before saving a custom value, reopen the page to confirm the omitted key falls back to the English default note.
+3. Submit an empty note to check the localized validation message. Save a nonempty note, switch languages and reopen the page. Your saved text should be unchanged.
+4. With Chinese selected, search separately for `snippet`, `常用语` and `cyy`. All three should find Quick Note. Switch back to English and verify that `snippet` still works while the Chinese-only keyword `常用语` no longer matches.
+5. Reload the plugin and repeat the language switch. If controls stay in the previous language, check the binding lifetime, embedded filenames and package contents for a private copy of Echoes.
+
+## Settings pages
+
+### How the host discovers a page
+
+The default [IPlugin.GetSettingsPage](src/XTools.Contracts/Plugin.cs) returns `null`. To expose settings, implement that method on the plugin class. No manifest field or separate command is required. [PluginManager](src/XTools.Core/Plugins/PluginManager.cs) checks the interface mapping of a **loaded** plugin to decide whether to show Settings. It does not construct a preview to make this decision.
+
+[Installed extensions](src/XTools/Views/Settings/ExtensionsPage.axaml.cs) can open the settings session as soon as the user enters the details view, even while the overview tab is selected. Construct the controls quickly. Defer expensive work and avoid changing persistent state simply because the page opened.
+
+| Concern | Settings page | Launcher command |
+| --- | --- | --- |
+| Entry point | `IPlugin.GetSettingsPage()` | `IUiCommandHandler.CreateLayout(context, input)` |
+| State | Read the plugin context saved during initialization | Use the supplied `ILayoutContext` and `LauncherInput` |
+| Container | A settings panel with its own scrolling and navigation | A layout inside the launcher |
+| Completion | Save edits in the page. The host controls navigation | Call `context.Close(action)` or let the user press Esc |
+| Lifetime | Ends when the host releases the settings session | Ends when the launcher closes the layout |
+
+Both paths return [ILayout](src/XTools.Contracts/Layout.cs). Create a fresh layout on every call. Its `Root` must be an unattached Avalonia `Control`. [PluginSettingsSession](src/XTools/Views/Settings/PluginSettingsWindow.axaml.cs) rejects a `TopLevel` such as a window, a null root or a control with an existing parent. An override that returns `null` can still expose the button and then show an unavailable page.
+
+### Persisting edits
+
+Quick Note reads the value when constructing the editor and again when executing the command. This keeps the next invocation in sync with the last save without storing a reference to the page. Closing the page discards unsaved edits. Choose explicit Save or immediate updates according to the cost and frequency of each change.
+
+- `IPluginStorage` exposes `Get`, `Set`, `Remove` and `GetAll`. Keys are case-sensitive. `Set(key, null)` removes the key. Store small strings or serialized preferences. Writes persist to `plugins-data/<plugin-id>/storage.json`. Keep secrets out of this file and the logs.
+- Use `IPluginContext.DataDirectory` for larger plugin-owned files. Use `PluginDirectory` to read packaged resources. An update can replace that directory.
+- The settings factory receives no `ILayoutContext`. For background work, keep the plugin's `Dispatcher`, own a cancellation source for the page, and marshal control changes through `Post` or `InvokeAsync`. Ignore late completions after disposal.
+- The host detaches the root before awaiting `DisposeAsync` with a three-second timeout. Release subscriptions and timers there. During unload the host requests closure through `ClosingSettings`. Keep page disposal independent of plugin disposal.
+
+## Command hotkeys
+
+### Declaring a default
+
+Place `hotkey` directly on a command next to `returnType`, as in Quick Note. Omit the field to ship a command without a default. A user can still assign a shortcut in **Settings → Global hotkeys**. An empty string in the manifest fails validation.
+
+[HotkeyGesture](src/XTools.Core/Settings/HotkeyGesture.cs) accepts Ctrl, Alt, Shift and Win, with Control and Windows as aliases. Modifiers normalize to that order. Letters, digits, navigation keys and supported punctuation require a modifier. F1 through F24 may stand alone.
+
+| Value | Interpretation |
+| --- | --- |
+| `"shift+control+n"` | Normalized to `Ctrl+Shift+N` |
+| `"Alt+PageDown"` | Modified navigation key |
+| `"F8"` | Valid without a modifier |
+| `"N"` or `"Ctrl+"` | Invalid. Supply a complete combination |
+| Missing field | User assignment only |
+
+A valid combination can still be occupied by Windows, the launcher or another application. Leave registration to the host. The plugin should remain usable from search if registration fails.
+
+### Overrides, removal and conflicts
+
+The host identifies a binding by `pluginId:commandId`. Quick Note uses `quick-note:copy`. Keep IDs stable across versions so the user's preferences continue to apply.
+
+| User action | Entry in `CommandHotkeys` | Effective shortcut |
+| --- | --- | --- |
+| Assign or change | A gesture string | User's choice |
+| Remove | Empty string | Unbound, even if the plugin declares a default |
+| Restore default | Entry deleted | Manifest value, or unbound when omitted |
+
+[HotkeyPageViewModel](src/XTools/ViewModels/Settings/HotkeyPageViewModel.cs) attempts the binding before persisting a change. During [synchronization](src/XTools/MainWindow.axaml.cs), explicit overrides take priority over defaults. Within each group the host sorts by command key using ordinal comparison. The first occurrence of a normalized gesture wins and subsequent duplicates are logged. A plugin update cannot override an explicit removal.
+
+### What runs when the user presses a hotkey
+
+| Command type | Input and behavior |
+| --- | --- |
+| `action` | Calls `ExecuteHotkeyAsync` with empty text and no items. The default implementation delegates to `ExecuteAsync`. The host does not open the launcher first. |
+| `ui` | Shows the launcher without importing the clipboard, then calls `CreateLayout` with empty input. Provide a useful empty state. |
+| `results` | Shows the launcher, seeds the search with the first keyword or the command name, and refreshes that command. The user still chooses a result. |
+
+For an action, `PreserveLauncherOnHotkey` defaults to `false`. The normal hotkey path closes an open plugin layout before dispatch. Quick Note sets it to `true` so an ongoing task stays visible. This also skips the usual refresh after `CopyText` or `KeepOpen`. The host still applies the returned action. Returning `Hide` or `PasteText` will hide the launcher.
+
+A command that normally needs pasted files should handle empty input explicitly. Check [MainViewModel.Activation](src/XTools/ViewModels/Main/MainViewModel.Activation.cs) for dispatch and [CommandActivationTests](tests/XTools.Ui.Tests/CommandActivationTests.cs) for coverage.
+
+## Manifest reference
+
+The root file is `plugin.json`. [ManifestLoader](src/XTools.Core/Manifest/ManifestLoader.cs) limits it to 256 KiB. [ManifestValidator](src/XTools.Core/Manifest/ManifestValidator.cs) validates the normalized model before the host loads code.
+
+| Field | Rules |
+| --- | --- |
+| `schemaVersion` | Required integer, currently `1` |
+| `id` | Required, 2–63 characters. Use lowercase ASCII letters, digits and hyphens, starting with a letter or digit |
+| `name`, `description` | Name required, up to 50 characters. Optional description up to 200 characters. The same limits apply to commands |
+| `version` | Required semantic version of your plugin |
+| `contractVersion` | Declare the [contract version](src/XTools.Contracts/Inputs.cs) used to build the plugin. The host checks the major version. Omitting it produces a warning |
+| `minHostVersion` | Optional semantic version. Set it when you rely on a particular host feature. A lower host version fails validation |
+| `entryAssembly`, `entryType` | Required relative DLL path and fully qualified name of a concrete `IPlugin` with a public parameterless constructor |
+| `icon`, `author`, `homepage`, `tags` | Optional metadata. Use a relative icon path, preferably SVG. Icons over 1 MiB are ignored. Up to five tags are retained |
+| `locales` | Localized names and descriptions, plugin tags and command keywords. Keep base fields in English and put other languages in [locale overrides](#localize-the-manifest) |
+| `commands` | Nonempty array. Each command needs a unique `id` (1–63 characters, same alphabet as plugin IDs), `name`, `returnType` and `match` |
+
+Command entries may also specify `description`, `icon`, `hotkey` and `locales`. Keep icons and entry assemblies inside the plugin directory. Absolute paths and parent traversal segments are rejected.
+
+## Matching and command handlers
+
+### Input filters
+
+Every command declares at least one `match.inputTypes` value. A text query without attachments requires `text`. For pasted content, [SearchService](src/XTools.Core/Search/SearchService.cs) checks **every** item. All images require `image`, all files require `file`, and directory items are rejected. A pasted PNG image and a file named `photo.png` are distinct inputs.
+
+```json
+{
+  "inputTypes": ["image", "file"],
+  "keywords": ["inspect", "dimensions"],
+  "fileExtensions": ["png", "jpg", "jpeg"]
+}
+```
+
+This match object accepts pasted images and the listed file types. A batch containing a PDF fails the file filter. Specify lowercase extensions without leading dots. `LauncherInput.Text` and `Items` can coexist. Use `ImageItem.OpenRead()` to support both in-memory PNG data and file-backed images. Dispose the returned stream. Use `FileItem.Path` for files.
+
+For text search, supply up to five [base keywords and five per locale](#search-by-localized-keywords), plus an optional `regex` of at most 500 characters. The regex contributes to discovery. Always validate input again before executing. Implement `IInputMatcher.CanMatch` for fast content checks and `IsFallback` for a lower-priority match. Keep network requests and side effects out of matching.
+
+### Actions
+
+Map each command ID to the correct interface in `GetHandlers()`. An [IActionCommandHandler](src/XTools.Contracts/Plugin.cs) returns a [CommandAction](src/XTools.Contracts/Results.cs). The [window service](src/XTools/Platform/WindowService.cs) applies it.
+
+| Action | Host behavior |
+| --- | --- |
+| `KeepOpen(message)` | Leaves the launcher in its current state and requests a toast for nonempty text |
+| `Hide()` | Hides the launcher and resets the search |
+| `CopyText(text)` | Writes the clipboard and requests a success or failure toast |
+| `PasteText(text)` | Writes the clipboard, hides the launcher and sends the paste shortcut |
+| `OpenUrl(url)` | Validates an absolute HTTP or HTTPS URL and opens it through the shell |
+| `OpenPath(path)`, `ShowInFolder(path)` | Opens a local target or asks Explorer to locate it |
+
+### Result lists
+
+Implement `IResultsCommandHandler.QueryAsync` to produce `CommandResultItem` values. Each item needs a stable `Id` and a `Title`. Optional fields include `Subtitle`, `Icon` and `Score`. Treat searches as repeatable and cancellable. Put side effects in `ActivateAsync`, which receives the selected `itemId`. Recheck availability there if the underlying data can change.
+
+For example, this handler offers two formats for the same text. Register it under a command whose `returnType` is `results`.
+
+```csharp
+using XTools.Contracts;
+
+public sealed class CaseHandler : IResultsCommandHandler
+{
+    public Task<IReadOnlyList<CommandResultItem>> QueryAsync(
+        CommandContext context, LauncherInput input)
+    {
+        context.CancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlyList<CommandResultItem>>(
+        [
+            new() { Id = "upper", Title = input.Text.ToUpperInvariant() },
+            new() { Id = "lower", Title = input.Text.ToLowerInvariant() }
+        ]);
+    }
+
+    public Task<CommandAction> ActivateAsync(
+        CommandContext context, LauncherInput input, string itemId) =>
+        Task.FromResult<CommandAction>(itemId switch
+        {
+            "upper" => new CommandAction.CopyText(input.Text.ToUpperInvariant()),
+            "lower" => new CommandAction.CopyText(input.Text.ToLowerInvariant()),
+            _ => new CommandAction.KeepOpen("Select a result again.")
+        });
+}
+```
+
+### Launcher layouts
+
+Implement `IUiCommandHandler.CreateLayout` and return a fresh `ILayout`. Set `SearchBoxPlaceholder` and implement `OnSearchTextChanged` for interactive filtering. The host considers `InitialWidth`, measures the root and uses `InitialHeight` as a fallback. Request changes with `context.Resize(height)` or `context.Resize(width, height)`. The host clamps the dimensions. Call `context.Close(action)` to complete the interaction.
+
+Use [LayoutBuilder](src/XTools.Contracts/LayoutBuilder.cs) for panels, cards, headings and buttons. [Probe.PureCode](tests/Probe.PureCode/ProbePlugin.cs) shows all three command types. [Probe.XamlControl](tests/Probe.XamlControl/XamlProbePlugin.cs) demonstrates a layout backed by an Avalonia control.
+
+## Lifecycle and distribution
+
+1. **Load.** The host creates the entry type, awaits `InitializeAsync` and retrieves the handler map. Keep the whole load path within the current five-second budget. Log diagnostics through `IPluginContext.Log`.
+2. **Invoke.** [PluginInvocationService](src/XTools.Core/Plugins/PluginInvocationService.cs) dispatches asynchronous handlers on worker threads. At most eight queries per plugin run concurrently. Additional queries are skipped while all slots are occupied. Queries have a two-second timeout and result activation has ten seconds. Direct actions have no fixed invocation timeout. Honor `CommandContext.CancellationToken` and set timeouts on external I/O. Three consecutive reported failures can disable a loaded plugin.
+3. **Unload.** Stop background work, detach static handlers and dispose resources. Plugin disposal has a three-second budget. A collectible [load context](src/XTools.Core/Plugins/PluginLoadContext.cs) can remain alive if something outside the plugin retains its types or instances. Plugins execute inside the host process.
+4. **Package.** Include the manifest, entry DLL, dependency metadata, private assemblies, icons and other resources. Preserve native dependency paths such as `runtimes/win-x64/native/`. Avoid copying host-owned assemblies from a shared build output.
+5. **Distribute.** For local testing select the folder containing `plugin.json`. For a store, place each package under `plugins/<folder>/` in a local directory or Git repository. [StoreService](src/XTools.Core/Store/StoreService.cs) scans that level. Keep each README within 512 KiB. Include a package `README.md` and optional localized variants such as `README.zh.md`. [PluginReadme](src/XTools.Core/Plugins/PluginReadme.cs) prefers the current language.
+6. **Update.** Keep the plugin ID stable and increase `version` for a store update. Local installation supports reinstalling the same version. Test with a saved setting, a customized hotkey and an open layout. Check that the new code loads and the user's preferences survive.
+
+## Troubleshooting
+
+| Symptom | First checks |
+| --- | --- |
+| Installation rejects the folder | Check the package root, entry filename, manifest diagnostics, version requirements and hotkey syntax |
+| A command fails to register or appear | Compare the manifest ID with the handler key, check its interface and try input that meets all filters |
+| No Settings button | Confirm the plugin is loaded and the entry class implements `GetSettingsPage` |
+| Settings opens as unavailable | Look for a null layout, a reused or parented root, a window, or a factory exception |
+| The shortcut does nothing | Check the effective binding, explicit removal, duplicate gestures and Windows registration. Test the command from search separately |
+| Search works but the shortcut fails | Test empty input for actions and UI. For results, try the first keyword as a query |
+| Edits appear to be lost | Verify that Save ran, the same plugin ID and data root are in use, and storage writes succeeded |
+
+Inspect the active profile's `logs/` directory for load and invocation failures. For an isolated profile see the [desktop test procedure](AGENT.md#isolated-desktop-tests).
