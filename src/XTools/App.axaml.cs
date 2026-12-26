@@ -50,6 +50,7 @@ public partial class App : Application
 
         _desktop = desktop;
         desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        Window.WindowOpenedEvent.AddClassHandler<Window>(static (window, _) => ImeCommitFilter.Attach(window));
 
         try
         {
