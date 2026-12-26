@@ -1,8 +1,11 @@
+using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
 using XTools.Core.Settings;
+using XTools.Localization;
 using XTools.Platform;
 
 namespace XTools.Views.Settings;
@@ -15,7 +18,8 @@ public partial class WelcomeWindow : Window
 {
     private readonly SettingsService _settings;
     private readonly Action? _openSettings;
-    private bool _openSettingsRequested;
+    private readonly Action? _openLauncher;
+    private Action? _afterClose;
 
     /// <summary>
     /// 创建欢迎页。
@@ -33,50 +37,69 @@ public partial class WelcomeWindow : Window
     /// 打开设置窗口的回调。
     /// Callback that opens the settings window.
     /// </param>
-    public WelcomeWindow(SettingsService settings, string hotkey, Action? openSettings)
+    /// <param name="openLauncher">打开搜索框。Opens the launcher.</param>
+    public WelcomeWindow(SettingsService settings, string hotkey, Action? openSettings, Action? openLauncher = null)
     {
         _settings = settings;
         _openSettings = openSettings;
+        _openLauncher = openLauncher;
         InitializeComponent();
-        SvgIconRenderer.ApplyHostIcon(BrandIcon, 96);
-        HotkeyText.Text = hotkey;
-        KeyDown += OnKeyDown;
+        SvgIconRenderer.ApplyHostIcon(BrandIcon, 144);
+        ShowHotkey(hotkey);
         Closed += OnClosed;
     }
 
-    private void OnHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
+    private void ShowHotkey(string hotkey)
     {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (string.IsNullOrWhiteSpace(hotkey))
         {
-            BeginMoveDrag(e);
+            HotkeyHint.Text = Strings.welcome_hotkey_unavailable.CurrentValue;
+            return;
+        }
+
+        // Only split modifiers. The last key may itself be "+" or "Num+".
+        while (hotkey.IndexOf('+') is > 0 and var separator && separator < hotkey.Length - 1)
+        {
+            AddKey(hotkey[..separator]);
+            Keys.Children.Add(new TextBlock { Text = "+", VerticalAlignment = VerticalAlignment.Center });
+            hotkey = hotkey[(separator + 1)..];
+        }
+        AddKey(hotkey);
+        // Four or more keycaps leave too little room beside the instructions.
+        if (Keys.Children.Count >= 7)
+        {
+            Grid.SetColumnSpan(HotkeyLabel, 2);
+            Grid.SetRow(Keys, 1);
+            Grid.SetColumn(Keys, 1);
+            Grid.SetColumnSpan(Keys, 2);
+            Keys.Margin = new Thickness(0, 10, 0, 0);
         }
     }
+
+    private void AddKey(string key) => Keys.Children.Add(new Border
+    {
+        Classes = { "keycap" },
+        Child = new TextBlock { Text = key, FontSize = 15, FontWeight = FontWeight.SemiBold },
+    });
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
 
-    private void OnStartClick(object? sender, RoutedEventArgs e) => Close();
-
-    private void OnSettingsClick(object? sender, RoutedEventArgs e)
+    private void OnStartClick(object? sender, RoutedEventArgs e)
     {
-        _openSettingsRequested = true;
+        _afterClose = _openLauncher;
         Close();
     }
 
-    private void OnKeyDown(object? sender, KeyEventArgs e)
+    private void OnSettingsClick(object? sender, RoutedEventArgs e)
     {
-        if (e.Key == Key.Escape)
-        {
-            Close();
-            e.Handled = true;
-        }
+        _afterClose = _openSettings;
+        Close();
     }
 
     private void OnClosed(object? sender, EventArgs e)
     {
         _settings.Update(settings => settings.WelcomeShown = true);
-        if (_openSettingsRequested)
-        {
-            Dispatcher.UIThread.Post(() => _openSettings?.Invoke());
-        }
+        if (_afterClose is { } action)
+            Dispatcher.UIThread.Post(action);
     }
 }

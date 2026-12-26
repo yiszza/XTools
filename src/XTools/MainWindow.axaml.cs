@@ -243,7 +243,7 @@ public partial class MainWindow : Window, IWindowActions
             return;
         }
 
-        var welcome = new WelcomeWindow(_settings, _hotkeys.CurrentGesture, OpenSettings);
+        var welcome = new WelcomeWindow(_settings, _hotkeys.CurrentGesture, OpenSettings, () => ShowWindow(checkClipboard: false));
         _welcomeOpen = true;
         welcome.Closed += (_, _) =>
         {

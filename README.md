@@ -6,7 +6,7 @@ XTools is a Windows x64 launcher built with .NET and Avalonia. Press **Alt+Space
 
 ## Get started
 
-If you have a published build, keep its files together and run **XTools.exe**. The first launch shows a welcome window. XTools stays in the system tray. You can open Settings or exit from the tray menu. To run the repository checkout, follow [Build from source](#build-from-source).
+If you have a published build, keep its files together and run **XTools.exe**. The welcome window shows your shortcut on first launch. Choose **Open launcher** to try it or press Esc to dismiss the window. XTools stays in the system tray. You can open Settings or exit from the tray menu. To run the repository checkout, follow [Build from source](#build-from-source).
 
 Press **Alt+Space** and try the examples below. Clear the search box and any pasted items to return to the home grid.
 
