@@ -45,6 +45,13 @@ public sealed class PinyinMatcherTests
         Assert.Equal(0.80, PinyinMatcher.Score("置", Text("设置")), 3);
     }
 
+    [Theory]
+    [InlineData("aa", "a")]
+    [InlineData("ccbb", "cb")]
+    [InlineData("11", "1")]
+    public void 普通字符不能同时作为读音和原字重复匹配(string query, string name) =>
+        Assert.Equal(0, PinyinMatcher.Score(query, Text(name)), 3);
+
     [Fact]
     public void 未命中返回零()
     {

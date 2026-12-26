@@ -219,42 +219,26 @@ public static class PinyinMatcher
             var first = i == 0 ? 0 : 1;
             for (var start = matched; start >= first && start + longest >= matched; start--)
             {
-                var end = start;
-                while (end < query.Length && MatchesReading(unit.Readings, end - start, query[end]))
+                foreach (var reading in unit.Readings)
                 {
-                    end++;
-                }
+                    var end = start;
+                    while (end < query.Length && end - start < reading.Length && reading[end - start] == query[end])
+                        end++;
 
-                if (end < query.Length && unit.Raw[0] == query[end])
-                {
-                    end++;
-                }
+                    // Keep "q器" valid, but don't consume an ASCII letter once as a reading and again as itself.
+                    if (end < query.Length && reading != unit.Raw && unit.Raw[0] == query[end])
+                        end++;
 
-                if (end == query.Length)
-                {
-                    return true;
-                }
+                    if (end == query.Length)
+                        return true;
 
-                matched = Math.Max(matched, end);
+                    matched = Math.Max(matched, end);
+                }
             }
 
             if (matched == 0)
             {
                 return false;
-            }
-        }
-
-        return false;
-    }
-
-    private static bool MatchesReading(IReadOnlyList<string> readings, int offset, char ch)
-    {
-        for (var i = 0; i < readings.Count; i++)
-        {
-            var reading = readings[i];
-            if (offset < reading.Length && reading[offset] == ch)
-            {
-                return true;
             }
         }
 
