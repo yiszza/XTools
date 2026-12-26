@@ -33,39 +33,6 @@ public interface ILayoutContext
     IUiDispatcher Dispatcher { get; }
 
     /// <summary>
-    /// 调整布局占用的内容区高度（DIP），宽度保持不变。取值范围与 <see cref="ILayout.InitialHeight"/> 相同，
-    /// 超出范围时由宿主截断。
-    /// Resizes the content area height occupied by the layout (DIP) without changing its width. The allowed range
-    /// matches <see cref="ILayout.InitialHeight"/>; the host clamps values outside that range.
-    /// </summary>
-    /// <param name="height">
-    /// 目标高度（DIP）。
-    /// The target height (DIP).
-    /// </param>
-    void Resize(double height);
-
-    /// <summary>
-    /// 请求布局占用的内容区尺寸（DIP）。宿主把宽度限制在默认宽度到最大宽度之间，高度限制在 120 到最大高度之间；
-    /// 请求超过最大尺寸时只按最大尺寸应用。宽度与高度都小于等于 0 或不是有限数值时，对应维度保持不变。
-    /// 可以在 <see cref="IUiCommandHandler.CreateLayout"/> 中调用以指定初始尺寸，宿主在挂载布局后应用；
-    /// 也可以在布局运行期间调用。布局结束时宿主恢复启动器原本的尺寸。
-    /// Requests the content area size (DIP). The host clamps the width between its default and maximum width, and
-    /// the height between 120 and its maximum height; requests above the maximum are reduced to the maximum.
-    /// A non-positive or non-finite dimension leaves that dimension unchanged. It may be called from
-    /// <see cref="IUiCommandHandler.CreateLayout"/> to request the initial size (applied after mounting) or while
-    /// the layout is running. When the layout ends, the host restores the launcher's original size.
-    /// </summary>
-    /// <param name="width">
-    /// 目标宽度（DIP）。
-    /// The target width (DIP).
-    /// </param>
-    /// <param name="height">
-    /// 目标高度（DIP）。
-    /// The target height (DIP).
-    /// </param>
-    void Resize(double width, double height) => Resize(height);
-
-    /// <summary>
     /// 结束本次布局，并由宿主执行 <paramref name="action"/>，例如复制文本后隐藏窗口。
     /// 宿主随后调用 <see cref="IAsyncDisposable.DisposeAsync"/>。
     /// Ends this layout and has the host run <paramref name="action"/>, for example copying text and then hiding the window.
@@ -87,24 +54,10 @@ public interface ILayoutContext
 public interface ILayout : IAsyncDisposable
 {
     /// <summary>
-    /// 布局的根元素，不能为 <see langword="null"/>。宿主把它拉伸到主窗口内容区的宽度。
-    /// The root element of the layout; must not be <see langword="null"/>. The host stretches it to the width of the main window's content area.
+    /// 布局的根元素，不能为 <see langword="null"/>。宿主按内容测量并在布局变化时调整高度，超出屏幕限制的内容应支持滚动。
+    /// The root element of the layout; must not be <see langword="null"/>. The host measures the content and tracks height changes. Provide scrolling for content beyond the screen limit.
     /// </summary>
     Control Root { get; }
-
-    /// <summary>
-    /// 挂载时内容区的宽度（DIP）。为 <see langword="null"/> 时使用宿主默认宽度；
-    /// 宿主限制在默认宽度到最大宽度之间。
-    /// The content area width (DIP) at mount time. <see langword="null"/> uses the host default width;
-    /// the host clamps it between the default and maximum width.
-    /// </summary>
-    double? InitialWidth => null;
-
-    /// <summary>
-    /// 挂载时内容区的高度（DIP）。宿主限制在 120 到“屏幕工作区高度减 120”之间。
-    /// The content area height (DIP) at mount time. The host clamps it between 120 and the screen work area height minus 120.
-    /// </summary>
-    double InitialHeight { get; }
 
     /// <summary>
     /// 不为 <see langword="null"/> 时，搜索框作为本布局的输入框：宿主保留进入前的文本，

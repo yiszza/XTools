@@ -116,8 +116,6 @@ internal sealed class UiTestEnvironment : IAsyncDisposable
     {
         public Control Root { get; } = new Border();
 
-        public double InitialHeight => 120;
-
         public string? SearchBoxPlaceholder => "输入内容";
 
         public string? LastSearchText { get; private set; }

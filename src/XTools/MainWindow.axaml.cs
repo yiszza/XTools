@@ -166,6 +166,7 @@ public partial class MainWindow : Window, IWindowActions
 
         viewModel.Actions = this;
         viewModel.UiCommandRequested += OnUiCommandRequested;
+        LayoutHost.ContentHeightChanged += FitLayoutHeight;
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
         _plugins.CommandsChanged += OnPluginCommandsChanged;
@@ -282,6 +283,8 @@ public partial class MainWindow : Window, IWindowActions
         _icons.ScalingProvider = () => RenderScaling > 0 ? RenderScaling : 1.0;
         await _viewModel.InitializeAsync().ConfigureAwait(true);
         _windowService.Initialize();
+        Screens.Changed += OnLayoutWorkAreaChanged;
+        ScalingChanged += OnLayoutWorkAreaChanged;
 
         // 先创建窗口句柄但不激活窗口：避免启动时闪烁，也避免登录自启时抢走用户正在输入的焦点。
         // Create the window handle without activating it: avoids a flash at startup and keeps logon autostart from
@@ -385,8 +388,8 @@ public partial class MainWindow : Window, IWindowActions
     /// </summary>
     private void UpdateWindowHeight()
     {
-        // 布局打开时尺寸由插件请求和 FitLayout 决定，不被搜索结果状态覆盖。
-        // While a layout is open, its size comes from the plugin request and FitLayout, not the search result state.
+        // 布局打开时尺寸由布局测量决定，不被搜索结果状态覆盖。
+        // While a layout is open, its size comes from layout measurement, not the search result state.
         if (_layoutSession is not null)
         {
             return;
@@ -723,6 +726,9 @@ public partial class MainWindow : Window, IWindowActions
         _plugins.CommandsChanged -= OnPluginCommandsChanged;
         _plugins.PluginAutoDisabled -= OnPluginAutoDisabled;
         _viewModel.UiCommandRequested -= OnUiCommandRequested;
+        LayoutHost.ContentHeightChanged -= FitLayoutHeight;
+        Screens.Changed -= OnLayoutWorkAreaChanged;
+        ScalingChanged -= OnLayoutWorkAreaChanged;
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _memory.ShouldTrim = static () => false;
         _toastTimer.Stop();

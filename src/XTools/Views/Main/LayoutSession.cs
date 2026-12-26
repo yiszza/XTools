@@ -28,10 +28,6 @@ internal sealed class LayoutSession
 
     public TaskCompletionSource? Closing { get; set; }
     public bool ForcedClose { get; set; }
-
-    public double Width { get; set; }
-
-    public double Height { get; set; }
 }
 
 /// <summary>
@@ -58,24 +54,12 @@ internal sealed class ProbeLayoutContext : ILayoutContext
 
     public CommandAction? ClosedWith { get; private set; }
 
-    public double? LastWidth { get; private set; }
-
-    public double? LastHeight { get; private set; }
-
-    public void Resize(double height) => LastHeight = height;
-
-    public void Resize(double width, double height)
-    {
-        LastWidth = width;
-        LastHeight = height;
-    }
-
     public void Close(CommandAction action) => ClosedWith = action;
 }
 
 /// <summary>
-/// 布局上下文实现。插件调用 <see cref="Close"/> 或 <see cref="Resize"/> 时转交给主窗口。
-/// The layout context implementation. It forwards to the main window when a plugin calls <see cref="Close"/> or <see cref="Resize"/>.
+/// 布局上下文实现。插件调用 <see cref="Close"/> 时转交给主窗口。
+/// The layout context implementation. It forwards to the main window when a plugin calls <see cref="Close"/>.
 /// </summary>
 internal sealed class LayoutContext : ILayoutContext
 {
@@ -98,53 +82,6 @@ internal sealed class LayoutContext : ILayoutContext
     public CancellationToken CancellationToken { get; }
 
     public IUiDispatcher Dispatcher { get; }
-
-    /// <summary>
-    /// 插件最近一次请求的宽度；为 null 时沿用布局当前宽度。
-    /// The width most recently requested by the plugin; null keeps the layout's current width.
-    /// </summary>
-    public double? RequestedWidth { get; private set; }
-
-    /// <summary>
-    /// 插件最近一次请求的高度；为 null 时沿用布局当前高度。
-    /// The height most recently requested by the plugin; null keeps the layout's current height.
-    /// </summary>
-    public double? RequestedHeight { get; private set; }
-
-    /// <inheritdoc />
-    public void Resize(double height)
-    {
-        if (!double.IsFinite(height) || height <= 0)
-        {
-            return;
-        }
-
-        RequestedHeight = height;
-        _owner.ResizeLayout(this, width: null, height);
-    }
-
-    /// <inheritdoc />
-    public void Resize(double width, double height)
-    {
-        var hasWidth = double.IsFinite(width) && width > 0;
-        var hasHeight = double.IsFinite(height) && height > 0;
-        if (!hasWidth && !hasHeight)
-        {
-            return;
-        }
-
-        if (hasWidth)
-        {
-            RequestedWidth = width;
-        }
-
-        if (hasHeight)
-        {
-            RequestedHeight = height;
-        }
-
-        _owner.ResizeLayout(this, hasWidth ? width : null, hasHeight ? height : null);
-    }
 
     /// <inheritdoc />
     public void Close(CommandAction action)

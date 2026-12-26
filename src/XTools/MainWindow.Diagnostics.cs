@@ -198,7 +198,7 @@ public partial class MainWindow
                     _viewModel.BeginLayout(uiEntry, layout);
                     LayoutHost.Mount(layout.Root);
                     layout.OnSearchTextChanged(smokeInput);
-                    FitLayout(layout, animate: false);
+                    FitLayout(layout);
                     ShowWindow();
                     await Task.Delay(500).ConfigureAwait(true);
 

@@ -38,8 +38,6 @@ internal sealed class XamlProbeLayout : ILayout
 
     public Control Root => _control;
 
-    public double InitialHeight => 180;
-
     public string? SearchBoxPlaceholder => "输入 XAML 探针文本";
 
     public void OnSearchTextChanged(string text) => _control.SetText("XAML 布局：" + text);

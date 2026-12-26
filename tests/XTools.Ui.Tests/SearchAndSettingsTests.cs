@@ -306,7 +306,6 @@ public sealed class SearchAndSettingsTests
     {
         public int Disposals { get; private set; }
         public Control Root { get; } = new CheckBox();
-        public double InitialHeight => 100;
         public string? SearchBoxPlaceholder => null;
         public async ValueTask DisposeAsync()
         {

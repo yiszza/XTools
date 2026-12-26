@@ -10,6 +10,7 @@ This guide builds **Quick Note**, a plugin that copies a saved line of text. The
 - [Command hotkeys](#command-hotkeys)
 - [Manifest reference](#manifest-reference)
 - [Matching and command handlers](#matching-and-command-handlers)
+- [Launcher layouts](#launcher-layouts)
 - [Lifecycle and distribution](#lifecycle-and-distribution)
 - [Troubleshooting](#troubleshooting)
 
@@ -178,7 +179,6 @@ public sealed class NotePlugin : IPlugin, IActionCommandHandler
         }
 
         public Control Root { get; }
-        public double InitialHeight => 180;
         public string? SearchBoxPlaceholder => null;
 
         private void Save(object? sender, RoutedEventArgs args)
@@ -455,7 +455,36 @@ public sealed class CaseHandler : IResultsCommandHandler
 
 ### Launcher layouts
 
-Implement `IUiCommandHandler.CreateLayout` and return a fresh `ILayout`. Set `SearchBoxPlaceholder` and implement `OnSearchTextChanged` for interactive filtering. The host considers `InitialWidth`, measures the root and uses `InitialHeight` as a fallback. Request changes with `context.Resize(height)` or `context.Resize(width, height)`. The host clamps the dimensions. Call `context.Close(action)` to complete the interaction.
+Implement `IUiCommandHandler.CreateLayout` and return a fresh `ILayout` with an unattached Avalonia control as its `Root`. Set `SearchBoxPlaceholder` and implement `OnSearchTextChanged` to filter content as the user types. Call `context.Close(action)` to finish.
+
+#### How the launcher sizes a panel
+
+XTools measures the root at mount time to choose the window width, then measures its height at that width. The width stays stable as results arrive. When content grows or shrinks, the launcher adjusts its height. A change to the display configuration or scaling triggers a fresh measurement of both dimensions.
+
+The host applies these limits in device-independent pixels (DIP).
+
+| Dimension | Minimum | Maximum |
+| --- | ---: | --- |
+| Window width | 760 | 1,100 or the work area width minus 80, whichever is smaller |
+| Height below the search bar, including the frame and row gap | 120 | Work area height minus 120 |
+
+The minimum takes precedence if the work area is unusually small. The search bar adds 64 DIP to the window height. These limits apply to launcher commands. [Settings pages](#settings-pages) use the settings container.
+
+#### Showing asynchronous results
+
+Use `context.Dispatcher.Post` to update controls when background work completes. Check `context.CancellationToken` inside the callback before applying the result. Updating text or visibility triggers normal Avalonia layout. Let the root size to its content and give long details a scrollable region so the heading stays visible at the height limit.
+
+```xml
+<Grid RowDefinitions="Auto,*" RowSpacing="8">
+  <TextBlock x:Name="Heading" TextWrapping="Wrap" />
+  <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto">
+    <TextBlock x:Name="Details" TextWrapping="Wrap" />
+  </ScrollViewer>
+</Grid>
+```
+
+Test with a short loading message, a long result and a second short result. The window should grow, allow scrolling at the limit and shrink again when the details disappear.
 
 Use [LayoutBuilder](src/XTools.Contracts/LayoutBuilder.cs) for panels, cards, headings and buttons. [Probe.PureCode](tests/Probe.PureCode/ProbePlugin.cs) shows all three command types. [Probe.XamlControl](tests/Probe.XamlControl/XamlProbePlugin.cs) demonstrates a layout backed by an Avalonia control.
 

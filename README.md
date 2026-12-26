@@ -44,6 +44,8 @@ For a blank search box with history still available through `cb`, turn off auto-
 
 Extensions run inside the XTools process. Install only packages you trust.
 
+When you open a plugin panel, XTools chooses the window width based on its content. The window adjusts its height as results load or you expand and collapse details.
+
 ### Install from a folder
 
 1. Locate the folder containing `plugin.json`, the entry DLL and any private dependencies. Extract an archive first.

@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using XTools.Contracts;
@@ -12,36 +13,6 @@ namespace XTools;
 public partial class MainWindow
 {
     private LayoutSession? _layoutSession;
-
-    /// <summary>
-    /// 插件请求调整当前布局的尺寸；宽度或高度为 <see langword="null"/> 时沿用当前值。
-    /// A plugin requests a size change for the active layout; a null width or height keeps the current value.
-    /// </summary>
-    /// <param name="context">
-    /// 发起请求的布局上下文。
-    /// The layout context that made the request.
-    /// </param>
-    /// <param name="width">
-    /// 目标宽度，或 <see langword="null"/>。
-    /// The target width, or <see langword="null"/>.
-    /// </param>
-    /// <param name="height">
-    /// 目标高度，或 <see langword="null"/>。
-    /// The target height, or <see langword="null"/>.
-    /// </param>
-    internal void ResizeLayout(LayoutContext context, double? width, double? height)
-    {
-        if (_layoutSession is not { Closing: null } session || !ReferenceEquals(session.Context, context))
-        {
-            return;
-        }
-
-        var targetWidth = _windowService.ClampLayoutWidth(width ?? session.Width);
-        var targetHeight = _windowService.ClampLayoutHeight(height ?? session.Height);
-        session.Width = targetWidth;
-        session.Height = targetHeight;
-        _windowService.SetLayoutSize(targetWidth, targetHeight, animate: true);
-    }
 
     /// <summary>
     /// 插件请求结束布局。
@@ -178,37 +149,46 @@ public partial class MainWindow
         _layoutSession = session;
         _viewModel.BeginLayout(e.Entry, layout);
         LayoutHost.Mount(layout.Root);
-        FitLayout(layout, animate: true);
+        FitLayout(layout);
         await Task.Yield();
         if (_layoutSession != session || session.Closing is not null)
             return;
 
-        FitLayout(layout, animate: false);
         if (_windowService.IsVisible)
             SearchBar.FocusSearchBox(selectAll: false);
     }
 
-    /// <summary>
-    /// 按插件请求的宽高与布局实测高度应用窗口尺寸；请求超过宿主上限时按上限处理。
-    /// Applies the window size from the plugin's requested width/height and the measured layout height;
-    /// requests above the host limits are reduced to those limits.
-    /// </summary>
-    private void FitLayout(ILayout layout, bool animate)
+    private double LayoutInsets => WindowFrame.BorderThickness.Top + WindowFrame.BorderThickness.Bottom
+        + LauncherRows.RowSpacing;
+
+    private void OnLayoutWorkAreaChanged(object? sender, EventArgs e)
     {
-        var requestedWidth = _layoutSession?.Context.RequestedWidth ?? layout.InitialWidth;
-        var width = _windowService.ClampLayoutWidth(requestedWidth ?? WindowService.WindowWidth);
-        var measured = LayoutHost.MeasureContentHeight(width);
-        var requestedHeight = _layoutSession?.Context.RequestedHeight;
-        var height = requestedHeight ?? (measured > 0 ? measured : layout.InitialHeight);
-        var clampedHeight = _windowService.ClampLayoutHeight(height);
+        if (_layoutSession is { Closing: null } session)
+            FitLayout(session.Layout);
+    }
 
-        if (_layoutSession is { } session)
-        {
-            session.Width = width;
-            session.Height = clampedHeight;
-        }
+    private void FitLayout(ILayout layout)
+    {
+        // 挂载时确定宽度，避免异步文本变化时窗口横向跳动。
+        // Pick a stable width at mount time so incoming text only changes the height.
+        var border = WindowFrame.BorderThickness.Left + WindowFrame.BorderThickness.Right;
+        var maxWidth = _windowService.ClampLayoutWidth(WindowService.MaxLayoutWidth);
+        LayoutHost.MaxHeight = _windowService.MaxLayoutHeight - LayoutInsets;
+        var root = layout.Root;
+        root.Measure(new Size(maxWidth - border, LayoutHost.MaxHeight));
+        var width = _windowService.ClampLayoutWidth(Math.Ceiling(root.DesiredSize.Width + border));
+        root.Measure(new Size(width - border, LayoutHost.MaxHeight));
+        _windowService.SetLayoutSize(width, Math.Ceiling(root.DesiredSize.Height + LayoutInsets), animate: false);
+    }
 
-        _windowService.SetLayoutSize(width, clampedHeight, animate);
+    private void FitLayoutHeight(double height)
+    {
+        if (_layoutSession is not { Closing: null })
+            return;
+
+        var target = _windowService.ClampLayoutHeight(Math.Ceiling(height + LayoutInsets));
+        if (Height != WindowService.SearchBarHeight + target)
+            _windowService.SetLayoutSize(Width, target, animate: false);
     }
 
     private Task CloseLayoutsForPluginAsync(string pluginId)

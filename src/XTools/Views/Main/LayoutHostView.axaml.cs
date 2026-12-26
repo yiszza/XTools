@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 
 namespace XTools.Views.Main;
 
@@ -34,28 +35,38 @@ public partial class LayoutHostView : UserControl
     /// 卸载布局。
     /// Unmounts the layout.
     /// </summary>
-    public void Unmount() => Host.Content = null;
-
-    /// <summary>
-    /// 按可用宽度测量布局内容需要的高度。
-    /// Measures the height required by the layout content for a given available width.
-    /// </summary>
-    /// <param name="width">
-    /// 可用宽度。
-    /// The available width.
-    /// </param>
-    /// <returns>
-    /// 期望高度；无法测量时为 0。
-    /// The desired height, or 0 when it cannot be measured.
-    /// </returns>
-    public double MeasureContentHeight(double width)
+    public void Unmount()
     {
-        if (Host.Content is not Control content)
+        Host.Content = null;
+        _contentHeight = null;
+    }
+
+    private double? _contentHeight;
+    private bool _pending;
+    internal event Action<double>? ContentHeightChanged;
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        // 当前窗口高度可能只够显示加载提示。按工作区上限测量，让滚动视图仍有有限的视口。
+        // Measure up to the work area limit even when the current window only fits the loading state.
+        var desired = base.MeasureOverride(new Size(availableSize.Width, MaxHeight));
+        if (Host.Content is not null && _contentHeight != desired.Height)
         {
-            return 0;
+            _contentHeight = desired.Height;
+            if (!_pending)
+            {
+                _pending = true;
+                Dispatcher.UIThread.Post(NotifyHeightChanged, DispatcherPriority.Loaded);
+            }
         }
 
-        content.Measure(new Size(width, double.PositiveInfinity));
-        return content.DesiredSize.Height > 0 ? content.DesiredSize.Height : 0;
+        return desired.Constrain(availableSize);
+    }
+
+    private void NotifyHeightChanged()
+    {
+        _pending = false;
+        if (_contentHeight is { } height)
+            ContentHeightChanged?.Invoke(height);
     }
 }

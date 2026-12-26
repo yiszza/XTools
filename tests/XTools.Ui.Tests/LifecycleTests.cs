@@ -38,6 +38,61 @@ public sealed class LifecycleTests
     }
 
     [AvaloniaFact]
+    public async Task LayoutTracksContentAfterMountAndStopsAtWorkAreaLimit()
+    {
+        await using var env = new UiTestEnvironment();
+        await using var settings = new SettingsService(env.Paths.SettingsFile);
+        var clipboard = new ClipboardService(NullLogger<ClipboardService>.Instance);
+        using var history = new ClipboardHistoryService(clipboard, settings, env.Paths,
+            NullLogger<ClipboardHistoryService>.Instance);
+        using var memory = new MemoryOptimizer();
+        var window = CreateWindow(env, settings, clipboard, history, memory);
+        var plugin = new LayoutPlugin();
+        plugin.Release.TrySetResult();
+        try
+        {
+            await RegisterLayoutAsync(env, plugin);
+            var command = Assert.Single(env.Plugins.Commands);
+            window.Show();
+            await env.ViewModel.ActivateHotkeyAsync(command);
+            Assert.True(env.ViewModel.IsLayoutOpen);
+            async Task SettleAsync()
+            {
+                window.UpdateLayout();
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { },
+                    Avalonia.Threading.DispatcherPriority.Background);
+                window.UpdateLayout();
+            }
+
+            await SettleAsync();
+            var root = plugin.Panel!;
+            var scroll = plugin.Scroll!;
+            var initial = window.Height;
+            root.Children.Add(new Border { Height = 230 });
+            await SettleAsync();
+            Assert.True(window.Height > initial);
+            Assert.Equal(230, root.Bounds.Height, 1);
+
+            root.Children.Add(new Border { Height = 10000 });
+            await SettleAsync();
+            var screen = window.Screens.Primary!;
+            Assert.InRange(window.Height, 300, screen.WorkingArea.Height / screen.Scaling);
+            Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
+            Assert.Equal(screen.WorkingArea.Height / screen.Scaling - 120 + WindowService.SearchBarHeight, window.Height, 1);
+
+            root.Children.Clear();
+            await SettleAsync();
+            Assert.Equal(initial, window.Height);
+        }
+        finally
+        {
+            await window.CloseLayoutAsync(false, false);
+            window.PrepareForExit();
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task UnloadingWaitsForClosingLayoutAndIgnoresStaleClose()
     {
         await using var env = new UiTestEnvironment();
@@ -46,23 +101,11 @@ public sealed class LifecycleTests
         using var history = new ClipboardHistoryService(clipboard, settings, env.Paths,
             NullLogger<ClipboardHistoryService>.Instance);
         using var memory = new MemoryOptimizer();
-        var window = new MainWindow(env.ViewModel, env.Plugins, settings,
-            new StoreService(env.Paths, NullLogger<StoreService>.Instance), clipboard, history,
-            new IconService(NullLogger<IconService>.Instance), env.Paths, NullLogger<MainWindow>.Instance,
-            NullLoggerFactory.Instance, memory);
+        var window = CreateWindow(env, settings, clipboard, history, memory);
         var plugin = new LayoutPlugin();
         try
         {
-            await env.Plugins.RegisterBuiltinAsync(new PluginDescriptor
-            {
-                Manifest = new PluginManifest { Id = "layout", Name = "Test", Version = "1.0.0" },
-                Directory = env.Root, EntryAssemblyPath = string.Empty,
-                Commands = [new CommandDefinition
-                {
-                    Id = "show", Name = "show", ReturnType = CommandReturnType.Ui,
-                    Match = new MatchRule { InputTypes = [InputType.Text] },
-                }],
-            }, plugin);
+            await RegisterLayoutAsync(env, plugin);
             var command = Assert.Single(env.Plugins.Commands);
             await env.ViewModel.ActivateHotkeyAsync(command);
             Assert.True(env.ViewModel.IsLayoutOpen);
@@ -95,8 +138,31 @@ public sealed class LifecycleTests
         }
     }
 
+    private static MainWindow CreateWindow(UiTestEnvironment env, SettingsService settings,
+        ClipboardService clipboard, ClipboardHistoryService history, MemoryOptimizer memory) =>
+        new(env.ViewModel, env.Plugins, settings,
+            new StoreService(env.Paths, NullLogger<StoreService>.Instance), clipboard, history,
+            new IconService(NullLogger<IconService>.Instance), env.Paths, NullLogger<MainWindow>.Instance,
+            NullLoggerFactory.Instance, memory);
+
+    private static async Task RegisterLayoutAsync(UiTestEnvironment env, LayoutPlugin plugin)
+    {
+        await env.Plugins.RegisterBuiltinAsync(new PluginDescriptor
+        {
+            Manifest = new PluginManifest { Id = "layout", Name = "Test", Version = "1.0.0" },
+            Directory = env.Root, EntryAssemblyPath = string.Empty,
+            Commands = [new CommandDefinition
+            {
+                Id = "show", Name = "show", ReturnType = CommandReturnType.Ui,
+                Match = new MatchRule { InputTypes = [InputType.Text] },
+            }],
+        }, plugin);
+    }
+
     private sealed class LayoutPlugin : IPlugin, IUiCommandHandler
     {
+        public ScrollViewer? Scroll { get; private set; }
+        public StackPanel? Panel { get; private set; }
         public int Created { get; private set; }
         public ILayoutContext? Context { get; private set; }
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -107,15 +173,16 @@ public sealed class LifecycleTests
         {
             Created++;
             Context = context;
-            return new SlowLayout(Release.Task);
+            Panel = new StackPanel();
+            Scroll = new ScrollViewer { Content = Panel };
+            return new SlowLayout(Release.Task, Scroll);
         }
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
-    private sealed class SlowLayout(Task release) : ILayout
+    private sealed class SlowLayout(Task release, Control panel) : ILayout
     {
-        public Control Root { get; } = new Border();
-        public double InitialHeight => 120;
+        public Control Root { get; } = panel;
         public string? SearchBoxPlaceholder => null;
         public void OnSearchTextChanged(string text) { }
         public async ValueTask DisposeAsync()

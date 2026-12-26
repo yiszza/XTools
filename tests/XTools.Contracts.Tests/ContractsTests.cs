@@ -120,33 +120,4 @@ public sealed class ContractTests
         Assert.Equal("副标题", item.Subtitle);
         Assert.Equal(0.5, item.Score);
     }
-
-    [Fact]
-    public void 旧的布局上下文默认忽略宽度请求()
-    {
-        var context = new LegacyLayoutContext();
-
-        ((ILayoutContext)context).Resize(900, 320);
-
-        Assert.Equal(320, context.LastHeight);
-    }
-
-    private sealed class LegacyLayoutContext : ILayoutContext
-    {
-        public IPluginContext Plugin => throw new NotSupportedException();
-
-        public string CommandId => "legacy";
-
-        public CancellationToken CancellationToken => CancellationToken.None;
-
-        public IUiDispatcher Dispatcher => throw new NotSupportedException();
-
-        public double? LastHeight { get; private set; }
-
-        public void Resize(double height) => LastHeight = height;
-
-        public void Close(CommandAction action)
-        {
-        }
-    }
 }

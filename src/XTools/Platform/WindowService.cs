@@ -246,7 +246,7 @@ public sealed class WindowService : IDisposable
     public void SetContentHeight(double contentHeight, bool animate)
     {
         // 普通界面始终回到默认宽度；布局打开时由 SetLayoutSize 单独设置宽度。
-        // Normal UI always returns to the default width; a layout sets its own width through SetLayoutSize.
+        // Normal UI always returns to the default width; the host sizes plugin layouts through SetLayoutSize.
         var maxContent = GetWorkAreaHeightInDip() - SearchBarHeight;
         var clamped = Math.Clamp(contentHeight, MinListHeight, Math.Max(MinListHeight, maxContent));
         ApplySize(Math.Min(WindowWidth, GetWorkAreaWidthInDip()), SearchBarHeight + clamped, animate);
@@ -275,6 +275,8 @@ public sealed class WindowService : IDisposable
         ApplySize(ClampLayoutWidth(width), SearchBarHeight + clamped, animate);
     }
 
+    internal double MaxLayoutHeight => Math.Max(MinListHeight, GetWorkAreaHeightInDip() - 120);
+
     /// <summary>
     /// 把布局高度限制在 120 到“屏幕工作区高度减 120”之间。
     /// Clamps the layout height between 120 and (screen work area height minus 120).
@@ -294,8 +296,7 @@ public sealed class WindowService : IDisposable
             return MinListHeight;
         }
 
-        var max = Math.Max(120, GetWorkAreaHeightInDip() - 120);
-        return Math.Clamp(height, 120, max);
+        return Math.Clamp(height, MinListHeight, MaxLayoutHeight);
     }
 
     /// <summary>

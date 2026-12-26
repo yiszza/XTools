@@ -97,26 +97,13 @@ internal sealed class ProbeLayout : ILayout
 
     public Control Root => _root;
 
-    public double? InitialWidth => 900;
-
-    public double InitialHeight => 200;
-
     public string? SearchBoxPlaceholder => "输入探针文本";
 
     public void OnSearchTextChanged(string text)
     {
-        _text.Text = "纯代码布局：" + text;
-
-        // 输入 wide / huge 时演示运行期宽高请求；宿主会把尺寸限制在自己的上限内。
-        // "wide" and "huge" demonstrate runtime size requests; the host clamps them to its own limits.
-        if (text.StartsWith("wide", StringComparison.OrdinalIgnoreCase))
-        {
-            _context.Resize(1000, 260);
-        }
-        else if (text.StartsWith("huge", StringComparison.OrdinalIgnoreCase))
-        {
-            _context.Resize(5000, 5000);
-        }
+        _text.Text = text.StartsWith("huge", StringComparison.OrdinalIgnoreCase)
+            ? string.Join(Environment.NewLine, Enumerable.Repeat(text, 200))
+            : "纯代码布局：" + text;
     }
 
     public ValueTask DisposeAsync()
