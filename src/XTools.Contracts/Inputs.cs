@@ -16,7 +16,7 @@ public static class ContractVersion
     /// 当前契约的完整语义化版本。
     /// Full semantic version of the current contract.
     /// </summary>
-    public const string Current = "1.0.0";
+    public const string Current = "1.0.1";
 }
 
 /// <summary>

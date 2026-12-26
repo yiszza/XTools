@@ -9,6 +9,7 @@
     <Authors>yiszza</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/yiszza/XTools</PackageProjectUrl>
+    <Version>1.0.1</Version>
   </PropertyGroup>
   <ItemGroup>
     <None Update="README.md" Pack="true" PackagePath="/" />

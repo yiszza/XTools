@@ -13,7 +13,7 @@ internal static class TestPackage
         var manifest = new
         {
             schemaVersion = 1,
-            contractVersion = "1.0.0",
+            contractVersion = ContractVersion.Current,
             id,
             name,
             version,

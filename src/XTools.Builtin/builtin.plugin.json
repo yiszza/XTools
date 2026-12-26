@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "contractVersion": "1.0.0",
+  "contractVersion": "1.0.1",
   "id": "builtin",
   "name": "内置工具",
   "description": "XTools 自带的应用启动、计算器、网页搜索、剪贴板历史与设置入口",

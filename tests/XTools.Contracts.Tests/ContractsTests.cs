@@ -9,7 +9,8 @@ public sealed class ContractTests
     public void 契约主版本为一()
     {
         Assert.Equal(1, ContractVersion.Major);
-        Assert.Equal("1.0.0", ContractVersion.Current);
+        Assert.Equal("1.0.1", ContractVersion.Current);
+        Assert.Equal(ContractVersion.Current, typeof(ContractVersion).Assembly.GetName().Version!.ToString(3));
     }
 
     [Fact]

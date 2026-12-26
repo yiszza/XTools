@@ -26,7 +26,7 @@ public sealed class PluginInvocationTests
         var source = CopyPluginAssembly(directory);
         File.WriteAllText(Path.Combine(source.FullName, "plugin.json"), $$$"""
             {
-              "schemaVersion": 1, "contractVersion": "1.0.0", "id": "slow",
+              "schemaVersion": 1, "contractVersion": "{{{ContractVersion.Current}}}", "id": "slow",
               "name": "Slow", "version": "1.0.0", "entryAssembly": "slow.dll",
               "entryType": "{{{typeof(SlowPlugin).FullName}}}",
               "commands": [{"id":"results","name":"Results","returnType":"results",
@@ -49,7 +49,7 @@ public sealed class PluginInvocationTests
             var source = CopyPluginAssembly(directory);
             File.WriteAllText(Path.Combine(source.FullName, "plugin.json"), $$$"""
                 {
-                  "schemaVersion": 1, "contractVersion": "1.0.0", "id": "slow",
+                  "schemaVersion": 1, "contractVersion": "{{{ContractVersion.Current}}}", "id": "slow",
                   "name": "Slow", "version": "1.0.0", "entryAssembly": "slow.dll",
                   "entryType": "{{{typeof(SlowPlugin).FullName}}}", "tags": ["pluginonly"],
                   "commands": [{

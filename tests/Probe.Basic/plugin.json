@@ -1,6 +1,6 @@
 ﻿{
   "schemaVersion": 1,
-  "contractVersion": "1.0.0",
+  "contractVersion": "1.0.1",
   "id": "probe-basic",
   "name": "探针-最小",
   "description": "M1 验证：不涉及界面类型的最小插件",

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "contractVersion": "1.0.0",
+  "contractVersion": "1.0.1",
   "id": "probe-xaml",
   "name": "探针-XAML",
   "description": "M1 验证：XAML UserControl 作为布局",

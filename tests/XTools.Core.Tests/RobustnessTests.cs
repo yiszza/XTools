@@ -168,7 +168,7 @@ public sealed class RobustnessTests
         var manifest = new PluginManifest
         {
             SchemaVersion = 1,
-            ContractVersion = "1.0.0",
+            ContractVersion = ContractVersion.Current,
             Id = "test-plugin",
             Name = "测试",
             Version = "1.0.0",

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "contractVersion": "1.0.0",
+  "contractVersion": "1.0.1",
   "id": "probe-purecode",
   "name": "探针-纯代码",
   "description": "M1 验证：纯代码布局与三种命令处理器",
