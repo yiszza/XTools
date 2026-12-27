@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Media;
+using Velopack;
+using XTools.Platform;
 
 namespace XTools;
 
@@ -21,6 +23,11 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        VelopackApp.Build()
+            .SetAutoApplyOnStartup(false)
+            .OnBeforeUninstallFastCallback(_ => StartupRegistration.RemoveForThisInstall())
+            .Run();
+
         InstallGlobalExceptionHandlers();
 
         try

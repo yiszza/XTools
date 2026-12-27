@@ -44,6 +44,13 @@ if (-not (Test-Path $sourceExe)) {
     throw "找不到已发布的 XTools：$sourceExe。请先运行 tools/publish-host.ps1。"
 }
 
+# Never mirror over a Velopack installation, including its current directory.
+if ((Test-Path -LiteralPath (Join-Path $Target 'Update.exe')) -or
+    (Test-Path -LiteralPath (Join-Path $Target 'current/sq.version')) -or
+    (Test-Path -LiteralPath (Join-Path $Target 'sq.version'))) {
+    throw 'This directory is managed by Setup. Update XTools from Settings > About or run Setup.exe.'
+}
+
 $running = Get-Process XTools -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -and $_.Path.StartsWith($Target, [StringComparison]::OrdinalIgnoreCase) }
 if ($running) {

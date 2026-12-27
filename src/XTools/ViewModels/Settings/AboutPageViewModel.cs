@@ -1,10 +1,10 @@
-﻿using System.Reflection;
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using XTools.Contracts;
 using XTools.Core;
 using XTools.Localization;
+using XTools.Platform;
 
 namespace XTools.ViewModels;
 
@@ -22,10 +22,17 @@ public sealed partial class AboutPageViewModel : ObservableObject
     /// 应用数据目录。
     /// The application data paths.
     /// </param>
-    public AboutPageViewModel(AppPaths paths)
+    public AboutPageViewModel(AppPaths paths) : this(paths, AppUpdates.Create())
     {
+    }
+
+    internal AboutPageViewModel(AppPaths paths, IAppUpdates? updates)
+    {
+        _updates = updates;
+        _target = updates?.PendingRelease;
+        _state = _target is null ? UpdateState.Idle : UpdateState.Ready;
         DataDirectory = paths.Root;
-        Version = ReadVersion();
+        Version = AppInfo.VersionString;
         Runtime = RuntimeInformation.FrameworkDescription;
         AvaloniaVersion = typeof(Application).Assembly.GetName().Version?.ToString(3) ?? "12";
         ContractVersionText = ContractVersion.Current;
@@ -97,11 +104,9 @@ public sealed partial class AboutPageViewModel : ObservableObject
     /// 语言切换后刷新诊断文本。
     /// Refreshes the diagnostics text after a language switch.
     /// </summary>
-    public void RefreshLocalization() => OnPropertyChanged(nameof(Diagnostics));
-
-    private static string ReadVersion()
+    public void RefreshLocalization()
     {
-        var version = Assembly.GetExecutingAssembly().GetName().Version;
-        return version is null ? "1.0.0" : $"{version.Major}.{version.Minor}.{version.Build}";
+        OnPropertyChanged(nameof(Diagnostics));
+        NotifyUpdateState();
     }
 }

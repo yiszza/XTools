@@ -5,7 +5,6 @@
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>XTools</RootNamespace>
     <AssemblyName>XTools</AssemblyName>
-    <Version>0.1.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\XTools.ico</ApplicationIcon>
     <Platforms>x64</Platforms>
@@ -30,6 +29,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Velopack" />
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Skia" />

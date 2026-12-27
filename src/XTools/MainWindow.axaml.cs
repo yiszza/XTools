@@ -809,7 +809,7 @@ public partial class MainWindow : Window, IWindowActions
             ApplyLauncherOpacity,
             _clipboardHistory.ClearAsync,
             _loggerFactory,
-            Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "XTools.exe"),
+            StartupRegistration.LaunchPath,
             _hotkeys,
             RefreshCommandHotkeys
         );

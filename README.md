@@ -13,6 +13,10 @@ The second row shows the **File Search** plugin with sample file names, paths an
 
 ## Get started
 
+For Windows x64, download `XTools-<version>-win-x64-Setup.exe` from [GitHub Releases](https://github.com/yiszza/XTools/releases) when available. Exit XTools from the tray first. Setup installs for your account under `%LOCALAPPDATA%\Programs\XTools` and adds desktop and Start menu shortcuts. When migrating an older script installation, Setup keeps a sibling `XTools.backup-<timestamp>` folder. Review any downgrade warning carefully, since newer extensions may require a newer host. Silent setup (`--silent`) refuses downgrades.
+
+In **Settings → About**, choose **Check for updates**, then **Download update**, then **Restart and update** when ready. XTools checks stable GitHub releases only on request. Uninstalling from Windows Settings preserves your profile, including extensions and clipboard history.
+
 If you have a published build, keep its files together and run **XTools.exe**. The welcome window shows your shortcut on first launch. Choose **Open launcher** to try it or press Esc to dismiss the window. XTools stays in the system tray. You can open Settings or exit from the tray menu. To run the repository checkout, follow [Build from source](#build-from-source).
 
 Press **Alt+Space** and try the examples below. Clear the search box and any pasted items to return to the home grid.
@@ -88,7 +92,38 @@ dotnet test .\XTools.sln --no-build
 
 Run `.\src\XTools\bin\x64\Debug\net11.0\win-x64\XTools.exe` after a successful Debug solution build. A second launch from the same executable path signals the existing instance. To use a different data directory, exit that instance first.
 
+### Build a Windows installer
+
+In **Actions → Windows Setup → Run workflow**, select a branch and run the workflow. Download the `XTools-<version>-win-x64` artifact from the run summary. Manual runs only build and test the package.
+
+To publish, set the three-part host version in `Directory.Build.props`, commit the changes and push a matching tag on that commit. For example, for version `0.1.0` use the following commands.
+
+```powershell
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The [workflow](.github/workflows/windows-setup.yml) runs the Release tests, builds Setup and the update packages, verifies checksums and publishes the files as individual GitHub Release assets. It generates a delta when the highest previous stable release has a matching full package. The tag must match the host version and be newer than published stable versions. Only the publishing job needs write access, using the built-in `GITHUB_TOKEN`.
+
+#### Release notes
+
+Write English Markdown in [`docs/releases/<version>.md`](docs/releases/0.1.0.md) without the `v` prefix. If the file is missing or empty, the build groups non-merge commit subjects since the previous stable release by `feat`, `fix`, `perf`, `docs` and other changes. Keep commit subjects in English for this fallback. GitHub and **Settings → About → Release notes** use the same Markdown from the update package.
+
+#### Local build
+
+On Windows x64 with the repository SDK and the Windows .NET Framework compiler, run the following from the repository root. The script restores the pinned Velopack tool and publishes a self-contained host.
+
+```powershell
+.\tools\build-setup.ps1
+```
+
+For a local delta package, use `.\tools\build-setup.ps1 -PreviousReleaseDir .\artifacts\releases` with an earlier full package in that directory. Keep the full package for users who skip releases.
+
+If publishing manually, attach **all files in `artifacts\releases`** to a stable GitHub release tagged `v<version>`. Include the guarded installer, `releases.win.json`, the original full and optional delta packages, and `SHA256SUMS.txt`. The script archives the previous output in `artifacts\setup`. Do not distribute intermediate installers from there. The build does not sign or upload files. Windows may warn about an unknown publisher.
+
 ### Publish and install for the current user
+
+The following developer workflow produces a directory build without online updates. The copy script refuses to overwrite a Setup-managed installation.
 
 The [publish script](tools/publish-host.ps1) creates a self-contained Windows x64 build. The optional [install script](tools/install-host.ps1) copies it to `%LOCALAPPDATA%\Programs\XTools`. Exit any instance running from that directory first.
 

@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup Label="UI 与运行时">
+    <PackageVersion Include="Velopack" Version="1.2.161" />
     <PackageVersion Include="Avalonia" Version="12.2.1" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageVersion Include="Avalonia.Skia" Version="12.2.1" />

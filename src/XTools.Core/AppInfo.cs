@@ -14,13 +14,13 @@ public static class AppInfo
     /// 宿主版本字符串。
     /// The host version string.
     /// </summary>
-    public const string VersionString = "0.1.0";
+    public static string VersionString => HostVersion.ToString(3);
 
     /// <summary>
     /// 宿主版本。
     /// The host version.
     /// </summary>
-    public static Version HostVersion { get; } = new(0, 1, 0);
+    public static Version HostVersion { get; } = new(typeof(AppInfo).Assembly.GetName().Version!.ToString(3));
 
     /// <summary>
     /// 宿主版本的语义化表示。

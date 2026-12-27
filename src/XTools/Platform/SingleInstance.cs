@@ -111,6 +111,36 @@ public static class StartupRegistration
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ValueName = "XTools";
 
+    // The root stub stays at the path previously used by install-host.ps1.
+    internal static string LaunchPath
+    {
+        get
+        {
+            var exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "XTools.exe");
+            var current = new DirectoryInfo(AppContext.BaseDirectory);
+            if (current.Name.Equals("current", StringComparison.OrdinalIgnoreCase) &&
+                current.Parent is { } parent && File.Exists(Path.Combine(current.FullName, "sq.version")) &&
+                File.Exists(Path.Combine(parent.FullName, "Update.exe")))
+            {
+                var stub = Path.Combine(parent.FullName, "XTools.exe");
+                if (File.Exists(stub))
+                {
+                    return stub;
+                }
+            }
+
+            return exe;
+        }
+    }
+
+    internal static void RemoveForThisInstall()
+    {
+        if (IsEnabled(LaunchPath))
+        {
+            SetEnabled(false, LaunchPath, out _);
+        }
+    }
+
     /// <summary>
     /// 查询是否已登记开机启动。
     /// Checks whether launch-at-startup is registered.

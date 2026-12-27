@@ -1,5 +1,6 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pm="using:ProMarkdown.Controls"
              xmlns:vm="using:XTools.ViewModels"
              xmlns:l="using:XTools.Localization"
              xmlns:echoes="using:Echoes"
@@ -36,6 +37,29 @@
                      Foreground="{DynamicResource XFTextSecondaryBrush}" />
         </StackPanel>
       </Grid>
+
+      <Border Classes="settingsCard" Margin="0,0,0,12">
+        <Border Classes="settingRowLast">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="rowTitle" Text="{echoes:Translate {x:Static l:Strings.update_title}}" />
+              <TextBlock Classes="rowDesc" Text="{Binding UpdateStatus}" TextWrapping="Wrap" />
+              <ProgressBar IsVisible="{Binding IsDownloading}" Value="{Binding DownloadPercent, Mode=OneWay}"
+                           Maximum="100" Height="4" Margin="0,6,0,0" />
+            </StackPanel>
+            <Button Grid.Column="1" VerticalAlignment="Center"
+                    Content="{Binding UpdateAction}" IsVisible="{Binding CanUpdate}"
+                    Command="{Binding UpdateCommand}" />
+          </Grid>
+        </Border>
+      </Border>
+
+      <Expander x:Name="NotesPanel" IsVisible="{Binding HasReleaseNotes}"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,0,0,12"
+                Header="{echoes:Translate {x:Static l:Strings.update_notes}}">
+        <pm:MarkdownTextBlock x:Name="NotesViewer" Markdown="{Binding ReleaseNotes, Mode=OneWay}"
+                              IsHitTestVisible="False" FontSize="13" TextWrapping="Wrap" />
+      </Expander>
 
       <Border Classes="settingsCard">
         <StackPanel>

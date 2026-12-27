@@ -1,6 +1,7 @@
 <Project>
 
   <PropertyGroup>
+    <Version Condition="'$(MSBuildProjectName)' == 'XTools' Or '$(MSBuildProjectName)' == 'XTools.Core'">0.1.0</Version>
     <LangVersion>preview</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

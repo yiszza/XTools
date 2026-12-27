@@ -13,6 +13,10 @@ XTools 是一款使用 .NET 和 Avalonia 开发的 Windows x64 启动器。按 *
 
 ## 开始使用
 
+Windows x64 用户可在 [GitHub Releases](https://github.com/yiszza/XTools/releases) 发布后下载 **XTools-版本号-win-x64-Setup.exe**。安装前请从托盘退出 XTools。安装包会将程序安装到当前用户的 `%LOCALAPPDATA%\Programs\XTools`，并创建桌面和开始菜单快捷方式。迁移旧脚本安装的版本时，原程序目录会备份到同级的 `XTools.backup-时间戳`。若提示降级，请确认所用插件仍兼容。静默安装（`--silent`）会拒绝降级。
+
+打开「设置 → 关于」，点击「检查更新」，发现新版本后选择「下载更新」，准备好后点击「重启并更新」。应用仅在手动检查时查询 GitHub 正式版。通过 Windows 设置卸载应用时，个人配置、插件和剪贴板历史均会保留。
+
 如果你已有发布包，请保留完整的目录结构，运行其中的 **XTools.exe**。首次运行时，欢迎窗口会显示当前快捷键。点击「打开搜索框」即可试用，按 Esc 可直接关闭欢迎窗口。XTools 常驻系统托盘，可以从托盘菜单打开设置或退出程序。如果你下载的是源码，请先看[从源码构建](#从源码构建)。
 
 按 **Alt+Space** 呼出搜索框，试试下面的操作。清空搜索文字和粘贴的内容即可回到首页。
@@ -88,7 +92,38 @@ dotnet test .\XTools.sln --no-build
 
 解决方案的 Debug 构建成功后，运行 `.\src\XTools\bin\x64\Debug\net11.0\win-x64\XTools.exe`。再次启动同一路径下的程序会唤醒已有实例。若要换用其他数据目录，先从托盘退出该实例。
 
+### 构建 Windows 安装包
+
+在 GitHub 的 **Actions → Windows Setup → Run workflow** 选择分支并运行。构建成功后，在运行详情页下载 `XTools-版本号-win-x64` 压缩包。手动运行只测试和打包，不会发布 Release。
+
+正式发布时，先在 `Directory.Build.props` 中修改宿主的三段式版本号，提交改动，再为该提交推送同版本标签。以 `0.1.0` 为例。
+
+```powershell
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+[工作流](.github/workflows/windows-setup.yml) 会运行 Release 测试，构建安装包和更新包，校验文件，并将各文件作为独立附件发布到 GitHub Releases。若上一正式版有对应的完整包，会自动生成增量包。标签必须匹配宿主版本，且版本号须高于已发布的正式版。仅发布任务使用内置 `GITHUB_TOKEN` 的仓库内容写入权限。
+
+#### 发布说明
+
+在 [`docs/releases/版本号.md`](docs/releases/0.1.0.md) 中用英文编写 Markdown，文件名不带 `v` 前缀。文件缺失或为空时，构建脚本会读取上一正式版以来的非合并提交，按 `feat`、`fix`、`perf`、`docs` 和其他变更分组。自动生成时保留提交摘要原文，请用英文编写摘要。GitHub Release 和应用「设置 → 关于 → 更新说明」使用更新包中的同一份说明。
+
+#### 本地打包
+
+在已安装仓库指定 SDK 和 Windows .NET Framework 编译器的 Windows x64 电脑上，从仓库根目录执行下列命令。脚本会自动还原指定版本的 Velopack 工具并发布自包含宿主。
+
+```powershell
+.\tools\build-setup.ps1
+```
+
+如需在本地生成增量包，保留上一版完整包，再运行 `.\tools\build-setup.ps1 -PreviousReleaseDir .\artifacts\releases`。新版本的完整包仍需保留，供跨版本更新使用。
+
+如需手动发布，在 GitHub 创建标签为 `v版本号` 的正式 Release，上传 **`artifacts\releases` 中的所有文件**。包括带迁移检查的安装包、`releases.win.json`、原名完整包、可选增量包和 `SHA256SUMS.txt`。上次输出会归档到 `artifacts\setup`，请勿分发该目录中的中间安装程序。脚本不会自动上传或签名，Windows 可能提示发布者未知。
+
 ### 发布并安装到当前用户目录
+
+以下开发用目录版不支持在线更新。复制脚本会拒绝覆盖由 Setup 管理的安装目录。
 
 [发布脚本](tools/publish-host.ps1) 会生成自包含的 Windows x64 发布包。可选的[安装脚本](tools/install-host.ps1) 会将发布包复制到 `%LOCALAPPDATA%\Programs\XTools`。安装前请退出从该目录运行的实例。
 

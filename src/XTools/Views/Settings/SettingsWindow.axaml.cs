@@ -169,6 +169,10 @@ public sealed partial class SettingsWindow : Window
         {
             plugins.CommandsChanged -= OnPluginsChanged;
             _generalPage?.ViewModel.Dispose();
+            if (_pages.GetValueOrDefault("about") is AboutPage about)
+            {
+                about.ViewModel.CancelDownload();
+            }
             LocalizationHost.CultureChanged -= OnCultureChanged;
         };
 
@@ -548,6 +552,7 @@ public sealed partial class SettingsWindow : Window
         e(Strings.data_open_data, Strings.search_desc_data, "data", "\uE838", "文件 路径 数据 data folder"),
         e(Strings.data_config, Strings.search_desc_config, "data", "\uE838", "设置 配置 config"),
         e(Strings.data_logs, Strings.search_desc_logs, "data", "\uE838", "日志 排错 logs"),
+        e(Strings.update_title, Strings.update_manual, "about", "\uE895", "更新 升级 update upgrade"),
         e(Strings.about_runtime, Strings.search_desc_version, "about", "\uE946", "版本 关于 version about"),
         e(Strings.about_copy, Strings.search_desc_copy, "about", "\uE8C8", "诊断 复制 diagnostics copy"),
     ];

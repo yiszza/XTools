@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Styling;
+using ProMarkdown.Services;
 using XTools.Platform;
 using XTools.ViewModels;
 
@@ -24,6 +26,10 @@ public partial class AboutPage : UserControl
     {
         InitializeComponent();
         SvgIconRenderer.ApplyHostIcon(BrandIcon, 174);
+        // Release notes come from the update feed. Render text without fetching embedded images.
+        NotesViewer.ImageOptions = new MarkdownImageOptions { AllowedSourceKinds = 0 };
+        ActualThemeVariantChanged += (_, _) => ApplyNotesTheme();
+        ApplyNotesTheme();
         ViewModel = viewModel;
         DataContext = viewModel;
     }
@@ -33,6 +39,11 @@ public partial class AboutPage : UserControl
     /// The view model.
     /// </summary>
     public AboutPageViewModel ViewModel { get; }
+
+    private void ApplyNotesTheme() =>
+        NotesViewer.ThemePalette = ActualThemeVariant == ThemeVariant.Dark
+            ? MarkdownThemePalette.Dark
+            : MarkdownThemePalette.Light;
 
     private void OnCopyDiagnosticsClick(object? sender, RoutedEventArgs e)
     {

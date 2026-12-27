@@ -1,4 +1,5 @@
 ﻿param(
+    [ValidateSet('debug','release')]
     [string]$Configuration = 'release'
 )
 
@@ -10,14 +11,18 @@ if (-not (Test-Path $project)) {
 }
 
 Write-Host "==> cargo build $Configuration" -ForegroundColor Cyan
+$oldRustFlags = $env:RUSTFLAGS
 Push-Location $project
 try {
-    & cargo build --release
+    # Keep the distributed DLL independent of the Visual C++ Redistributable.
+    $env:RUSTFLAGS = "$oldRustFlags -C target-feature=+crt-static".Trim()
+    $profile = if ($Configuration -eq 'debug') { 'dev' } else { 'release' }
+    & cargo build --profile $profile --locked --target x86_64-pc-windows-msvc
     if ($LASTEXITCODE -ne 0) {
         throw '拼音原生库构建失败。'
     }
 
-    $source = Join-Path $project "target/$Configuration/xtools_pinyin_native.dll"
+    $source = Join-Path $project "target/x86_64-pc-windows-msvc/$Configuration/xtools_pinyin_native.dll"
     if (-not (Test-Path $source)) {
         throw "构建完成但找不到 DLL：$source"
     }
@@ -28,5 +33,6 @@ try {
     Write-Host '    普通 dotnet build 会从该目录复制到宿主与测试输出。'
 }
 finally {
+    $env:RUSTFLAGS = $oldRustFlags
     Pop-Location
 }
