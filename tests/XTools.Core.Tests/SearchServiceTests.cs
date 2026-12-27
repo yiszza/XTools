@@ -442,6 +442,8 @@ public sealed class SearchServiceTests : IDisposable
         using var release = new ManualResetEventSlim();
         var slow = TestCommands.Create("阻塞", matcher: new TestMatcher(_ =>
         {
+            if (cancel)
+                cancellation.Cancel();
             started.TrySetResult();
             release.Wait(TimeSpan.FromSeconds(5));
             return true;
@@ -454,7 +456,6 @@ public sealed class SearchServiceTests : IDisposable
             await started.Task.WaitAsync(TimeSpan.FromSeconds(2));
             if (cancel)
             {
-                cancellation.Cancel();
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
             }
             else
