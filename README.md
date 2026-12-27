@@ -8,8 +8,9 @@ XTools is a Windows x64 launcher built with .NET and Avalonia. Press **Alt+Space
 | :---: | :---: |
 | [![XTools launcher in light mode](docs/screenshots/home-light.png)](docs/screenshots/home-light.png) | [![XTools launcher in dark mode](docs/screenshots/home-dark.png)](docs/screenshots/home-dark.png) |
 | [![Sample file search results in light mode](docs/screenshots/file-search-light.png)](docs/screenshots/file-search-light.png) | [![Sample file search results in dark mode](docs/screenshots/file-search-dark.png)](docs/screenshots/file-search-dark.png) |
+| [![Rocket icons in IconPacks.Gallery in light mode](docs/screenshots/iconpacks-gallery-light.png)](docs/screenshots/iconpacks-gallery-light.png) | [![Rocket icons in IconPacks.Gallery in dark mode](docs/screenshots/iconpacks-gallery-dark.png)](docs/screenshots/iconpacks-gallery-dark.png) |
 
-The second row shows the **File Search** plugin with sample file names, paths and sizes.
+From top to bottom, the home grid, **File Search** with sample data, and **IconPacks.Gallery**. Search for `rocket` in the gallery to compare icon packs and preview a design. Click any screenshot to enlarge it.
 
 ## Get started
 

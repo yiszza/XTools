@@ -8,8 +8,9 @@ XTools 是一款使用 .NET 和 Avalonia 开发的 Windows x64 启动器。按 *
 | :---: | :---: |
 | [![XTools 启动器浅色模式首页](docs/screenshots/zh/home-light.png)](docs/screenshots/zh/home-light.png) | [![XTools 启动器深色模式首页](docs/screenshots/zh/home-dark.png)](docs/screenshots/zh/home-dark.png) |
 | [![浅色模式下的文件搜索示例](docs/screenshots/zh/file-search-light.png)](docs/screenshots/zh/file-search-light.png) | [![深色模式下的文件搜索示例](docs/screenshots/zh/file-search-dark.png)](docs/screenshots/zh/file-search-dark.png) |
+| [![浅色模式下的图标库画廊与火箭图标预览](docs/screenshots/zh/iconpacks-gallery-light.png)](docs/screenshots/zh/iconpacks-gallery-light.png) | [![深色模式下的图标库画廊与火箭图标预览](docs/screenshots/zh/iconpacks-gallery-dark.png)](docs/screenshots/zh/iconpacks-gallery-dark.png) |
 
-第二行展示「文件搜索」插件。图中的文件名、路径和大小均为示例数据。
+从上到下依次为启动器首页、**文件搜索**和**图标库画廊**。文件名、路径和大小均为示例数据。在 IconPacks.Gallery 中搜索 `rocket`，可以对比不同图标库的火箭图标并预览选中项。点击截图可查看大图。
 
 ## 开始使用
 
