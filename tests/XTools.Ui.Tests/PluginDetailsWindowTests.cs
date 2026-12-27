@@ -13,6 +13,7 @@ using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.Logging.Abstractions;
 using XTools.Contracts;
 using XTools.Core.Plugins;
+using XTools.Localization;
 using XTools.Platform;
 using XTools.ViewModels;
 using XTools.Views.Settings;
@@ -143,7 +144,7 @@ public sealed class PluginDetailsWindowTests
             Assert.Contains(visibleBars, bar => bar.Severity == FAInfoBarSeverity.Error);
             Assert.Contains(visibleBars, bar => bar.Severity == FAInfoBarSeverity.Warning);
             Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(),
-                text => text.IsVisible && text.Text != null && text.Text.Contains("没有注册命令"));
+                text => text.IsVisible && text.Text == Strings.details_no_commands.CurrentValue);
         }
         finally
         {
