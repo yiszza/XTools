@@ -1,0 +1,38 @@
+<div class="xt-page-body">
+    <div class="xt-card">
+        <div class="xt-setting-row xt-setting-row-last">
+            <div class="xt-setting-text">
+                <text class="xt-card-heading">@Strings.data_heading.CurrentValue</text>
+                <text class="xt-row-desc">@Vm.Summary</text>
+                <text class="xt-row-desc">@Vm.DataDirectory</text>
+            </div>
+            <div class="xt-setting-control">
+                <Button IsAccent="true" @onclick="() => OpenDirectory(Vm.DataDirectory)">@Strings.data_open_data.CurrentValue</Button>
+            </div>
+        </div>
+    </div>
+
+    <text class="xt-section-label">@Strings.data_folders.CurrentValue</text>
+    <div class="xt-card">
+        @for (var i = 0; i < Folders.Count; i++)
+        {
+            var folder = Folders[i];
+            <div @key="folder.Path" class="@(i == Folders.Count - 1 ? "xt-setting-row xt-setting-row-last" : "xt-setting-row")">
+                <div class="xt-setting-text">
+                    <text class="xt-row-title">@folder.Title</text>
+                    <text class="xt-row-desc">@folder.Desc</text>
+                    <text class="xt-row-desc">@folder.Path</text>
+                </div>
+                <div class="xt-setting-control">
+                    <Button @onclick="() => OpenDirectory(folder.Path)">@Strings.data_open.CurrentValue</Button>
+                </div>
+            </div>
+        }
+    </div>
+
+    <text class="xt-muted">@Strings.data_note.CurrentValue</text>
+</div>
+
+@code {
+    public object App { get; set; } = null!;
+}

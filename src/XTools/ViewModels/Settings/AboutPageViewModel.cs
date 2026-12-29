@@ -1,5 +1,5 @@
-﻿using System.Runtime.InteropServices;
-using Avalonia;
+using System.Runtime.InteropServices;
+
 using CommunityToolkit.Mvvm.ComponentModel;
 using XTools.Contracts;
 using XTools.Core;
@@ -34,7 +34,7 @@ public sealed partial class AboutPageViewModel : ObservableObject
         DataDirectory = paths.Root;
         Version = AppInfo.VersionString;
         Runtime = RuntimeInformation.FrameworkDescription;
-        AvaloniaVersion = typeof(Application).Assembly.GetName().Version?.ToString(3) ?? "12";
+        FrameworkVersion = typeof(AwAUI.UI.Component).Assembly.GetName().Version?.ToString(3) ?? "0";
         ContractVersionText = ContractVersion.Current;
         OperatingSystem = RuntimeInformation.OSDescription;
     }
@@ -52,10 +52,10 @@ public sealed partial class AboutPageViewModel : ObservableObject
     public string VersionText => "v" + Version;
 
     /// <summary>
-    /// 带前缀的 Avalonia 版本。
-    /// Avalonia version with a prefix.
+    /// 带前缀的 UI 框架版本。
+    /// AwAUI version with a prefix.
     /// </summary>
-    public string AvaloniaVersionText => "Avalonia " + AvaloniaVersion;
+    public string FrameworkVersionText => "AwAUI " + FrameworkVersion;
 
     /// <summary>
     /// .NET 运行时描述。
@@ -64,10 +64,10 @@ public sealed partial class AboutPageViewModel : ObservableObject
     public string Runtime { get; }
 
     /// <summary>
-    /// Avalonia 版本。
-    /// The Avalonia version.
+    /// AwAUI 框架版本。
+    /// The AwAUI version.
     /// </summary>
-    public string AvaloniaVersion { get; }
+    public string FrameworkVersion { get; }
 
     /// <summary>
     /// 插件契约版本。
@@ -95,7 +95,7 @@ public sealed partial class AboutPageViewModel : ObservableObject
         Environment.NewLine,
         $"XTools {Version}",
         string.Format(Strings.about_runtime_text.CurrentValue, Runtime),
-        $"Avalonia {AvaloniaVersion}",
+        $"AwAUI {FrameworkVersion}",
         string.Format(Strings.about_contract_text.CurrentValue, ContractVersionText),
         string.Format(Strings.about_os_text.CurrentValue, OperatingSystem),
         string.Format(Strings.about_data_text.CurrentValue, DataDirectory));

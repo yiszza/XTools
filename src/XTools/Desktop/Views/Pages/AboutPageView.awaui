@@ -1,0 +1,63 @@
+<div class="xt-page-body">
+    <div class="xt-card">
+        <div class="xt-setting-row xt-setting-row-last">
+            <div class="xt-about-hero xt-grow">
+                @if (AppCore.IconSource.Length > 0)
+                {
+                    <img src="@AppCore.IconSource" class="xt-icon-xl" alt="XTools" />
+                }
+                <div class="xt-col">
+                    <text class="xt-about-title">XTools  @Vm.VersionText</text>
+                    <text class="xt-row-desc">@Strings.about_tagline.CurrentValue</text>
+                </div>
+            </div>
+        </div>
+        <SettingRow Title="@Strings.update_title.CurrentValue" Desc="@Vm.UpdateStatus" Last="true">
+            @if (Vm.CanUpdate)
+            {
+                <Button IsAccent="true" IsEnabled="@Vm.UpdateCommand.CanExecute(null)" @onclick="RunUpdate">@Vm.UpdateAction</Button>
+            }
+        </SettingRow>
+    </div>
+
+    @if (Vm.HasReleaseNotes)
+    {
+        <div class="xt-card xt-card-padded">
+            <text class="xt-card-title-sm">@Strings.update_notes.CurrentValue</text>
+            <MarkdownView Markdown="@Vm.ReleaseNotes" />
+        </div>
+    }
+
+    <div class="xt-card">
+        <SettingRow Title="@Strings.about_runtime.CurrentValue" Desc="@Strings.about_runtime_desc.CurrentValue">
+            <text class="xt-right-text">@Vm.Runtime</text>
+        </SettingRow>
+        <SettingRow Title="@Strings.about_framework.CurrentValue" Desc="@Strings.about_framework_desc.CurrentValue">
+            <text class="xt-right-text">@Vm.FrameworkVersionText</text>
+        </SettingRow>
+        <SettingRow Title="@Strings.about_contract.CurrentValue" Desc="@Strings.about_contract_desc.CurrentValue">
+            <text class="xt-right-text">@Vm.ContractVersionText</text>
+        </SettingRow>
+        <SettingRow Title="@Strings.about_os.CurrentValue" Desc="@Strings.about_os_desc.CurrentValue">
+            <text class="xt-right-text">@Vm.OperatingSystem</text>
+        </SettingRow>
+        <SettingRow Title="@Strings.about_data.CurrentValue" Desc="@Vm.DataDirectory" Last="true">
+            <Button @onclick="OpenData">@Strings.about_open.CurrentValue</Button>
+        </SettingRow>
+    </div>
+
+    <div class="xt-row xt-between">
+        <text class="xt-muted xt-grow">@Strings.about_thanks.CurrentValue</text>
+        <div class="xt-row xt-clipboard-controls xt-shrink0">
+            @if (_copied)
+            {
+                <text class="xt-accent-ink xt-muted">@Strings.about_copied.CurrentValue</text>
+            }
+            <Button IsAccent="true" @onclick="CopyDiagnostics">@Strings.about_copy.CurrentValue</Button>
+        </div>
+    </div>
+</div>
+
+@code {
+    public object App { get; set; } = null!;
+}
