@@ -361,21 +361,6 @@ public sealed partial class MainViewModel : ObservableObject
         RebuildHome();
     }
 
-    /// <returns>
-    /// 命令名称与结果分组名称。
-    /// Command names and result group names.
-    /// </returns>
-    public async Task<(IReadOnlyList<string> Commands, IReadOnlyList<string> Groups)> DiagnosticSearchAsync(
-        string text
-    )
-    {
-        var outcome = await _search.SearchAsync(LauncherInput.FromText(text), _plugins.Commands).ConfigureAwait(true);
-        return (
-            outcome.Commands.Select(item => item.Entry.Name).ToList(),
-            outcome.Groups.Select(group => group.Entry.Name).ToList()
-        );
-    }
-
     private static void Replace<T>(ObservableCollection<T> target, IReadOnlyList<T> items)
     {
         target.Clear();
