@@ -219,28 +219,6 @@ public sealed partial class MainViewModel : ObservableObject
             ? DefaultPlaceholder
             : settings.SearchPlaceholder.Trim();
 
-    /// <summary>
-    /// 强调色变化后刷新首页、顶部项与结果列表的选中背景。
-    /// Refreshes selection brushes for home entries, top items, and result rows after the accent color changes.
-    /// </summary>
-    public void RefreshAccent()
-    {
-        foreach (var item in RecentItems)
-        {
-            item.RefreshSelectionBrush();
-        }
-
-        foreach (var item in TopItems)
-        {
-            item.RefreshSelectionBrush();
-        }
-
-        foreach (var row in ResultRows)
-        {
-            row.RefreshSelectionBrush();
-        }
-    }
-
     private void InvalidateSearch()
     {
         _commandsCurrent = _resultsCurrent = false;

@@ -1,115 +1,74 @@
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Headless;
-using Avalonia.Headless.XUnit;
-using Avalonia.Input;
-using Avalonia.Media;
-using Avalonia.Threading;
-using XTools.Controls;
 using XTools.Core.Settings;
+using XTools.Desktop;
+using XTools.Platform;
 using XTools.ViewModels;
 using Xunit;
 
 namespace XTools.Ui.Tests;
 
-/// <summary>自定义主题色面板的输入与滑杆联动校验。</summary>
 public sealed class AccentPickerTests
 {
-    [AvaloniaFact]
-    public void 输入十六进制色值会回调并同步滑杆()
+    [Fact]
+    public async Task AccentSelectionTracksSettingsAndSkipsRedundantWrites()
     {
-        var panel = new CustomAccentPanel();
-        string? received = null;
-        panel.ColorChanged += (_, hex) => received = hex;
-        panel.LoadColor(Color.Parse("#336699"));
-        var hexInput = panel.FindControl<TextBox>("HexInput");
-        Assert.NotNull(hexInput);
+        await using var env = new UiTestEnvironment();
+        using var vm = new GeneralPageViewModel(env.Settings, StartupRegistration.LaunchPath);
+        var changes = 0;
+        env.Settings.Changed += (_, _) => changes++;
 
-        hexInput!.Text = "#FF0000";
-        Dispatcher.UIThread.RunJobs();
+        vm.SelectAccent("abc123");
+        Assert.True(vm.IsCustomAccent);
+        Assert.Equal("#ABC123", env.Settings.Snapshot().ThemeColor);
+        vm.SelectAccent("#ABC123");
+        vm.ApplyPlaceholder();
+        Assert.Equal(1, changes);
 
-        Assert.Equal("#FF0000", received);
-        var hue = panel.FindControl<Slider>("HueSlider");
-        var saturation = panel.FindControl<Slider>("SaturationSlider");
-        var value = panel.FindControl<Slider>("ValueSlider");
-        Assert.NotNull(hue);
-        Assert.NotNull(saturation);
-        Assert.NotNull(value);
-        Assert.Equal(0, hue!.Value, 3);
-        Assert.Equal(100, saturation!.Value, 3);
-        Assert.Equal(100, value!.Value, 3);
+        env.Settings.Update(s => s.ThemeColor = AccentColors.All[0].Key);
+        Assert.False(vm.IsCustomAccent);
+        vm.SelectAccent(AccentColors.FollowSystemKey);
+        Assert.False(vm.IsCustomAccent);
+        Assert.Equal(AccentColors.FollowSystemKey, vm.AccentKey);
+        Assert.Equal(3, changes);
     }
 
-    [AvaloniaFact]
-    public void 拖动明度滑杆会生成新颜色()
+    [Fact]
+    public void DarkModeAdjustmentDoesNotChangeSubsequentLightAccents()
     {
-        var panel = new CustomAccentPanel();
-        panel.LoadColor(Color.Parse("#FF0000"));
-        string? received = null;
-        panel.ColorChanged += (_, hex) => received = hex;
-        var value = panel.FindControl<Slider>("ValueSlider");
-        Assert.NotNull(value);
-
-        value!.Value = 50;
-
-        Assert.Equal("#800000", received);
-        var hexInput = panel.FindControl<TextBox>("HexInput");
-        Assert.NotNull(hexInput);
-        Assert.Equal("#800000", hexInput!.Text);
+        var light = ThemeService.ResolveAccent("#101010", false);
+        var dark = ThemeService.ResolveAccent("#101010", true);
+        Assert.True(dark.GetBrightness() > light.GetBrightness());
+        Assert.Equal(light, ThemeService.ResolveAccent("#101010", false));
     }
 
-    [AvaloniaFact]
-    public void 色轮点击按叠压顺序选中色点()
+    [Theory]
+    [InlineData("#336699")]
+    [InlineData("#0067C0")]
+    [InlineData("#FF8A00")]
+    [InlineData("#101010")]
+    public void Hsv与Hex互转保持一致(string hex)
     {
-        var palette = AccentColors.All
-            .Select(option => new AccentOptionViewModel(option.Key, option.Key, Color.Parse(option.Key), false))
-            .ToList();
-        var system = new AccentOptionViewModel(AccentColors.FollowSystemKey, "Windows", Colors.White, true);
-        var wheel = new AccentWheel
-        {
-            Width = 80,
-            Height = 80,
-            Palette = palette,
-            SystemOption = system,
-            AccentBrush = Brushes.DodgerBlue,
-        };
-        var selected = new List<string>();
-        wheel.ColorChosen += (_, key) => selected.Add(key);
-        var window = new Window
-        {
-            Width = 80,
-            Height = 80,
-            Content = wheel,
-        };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-
-        // 外圈 0° 色点圆心 (60, 40)；内圈 0° 色点圆心 (50, 40)；重叠处应命中叠在上面的内圈。
-        window.MouseDown(new Point(65, 40), MouseButton.Left);
-        window.MouseUp(new Point(65, 40), MouseButton.Left);
-        window.MouseDown(new Point(55, 40), MouseButton.Left);
-        window.MouseUp(new Point(55, 40), MouseButton.Left);
-        window.MouseDown(new Point(40, 40), MouseButton.Left);
-        window.MouseUp(new Point(40, 40), MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
-        window.Close();
-
-        Assert.Equal([palette[0].Key, palette[AccentColors.OuterCount].Key, AccentColors.FollowSystemKey], selected);
+        var color = ColorMath.Parse(hex);
+        var (h, s, v) = AccentMath.ToHsv(color);
+        var roundTrip = ColorMath.Hex(AccentMath.FromHsv(h, s, v));
+        Assert.Equal(hex.ToUpperInvariant(), roundTrip);
     }
 
-    [AvaloniaFact]
-    public void 初始颜色会填充十六进制与滑杆()
+    [Fact]
+    public void 规范色值与Css透明色通道顺序正确()
     {
-        var panel = new CustomAccentPanel();
+        Assert.True(AccentColors.TryNormalizeHex("0067c0", out var normalized));
+        Assert.Equal("#0067C0", normalized);
+        var css = ColorMath.RgbaHex(ColorMath.Parse("#0067C0"), 0x1C);
+        Assert.Equal("#0067C01C", css.ToUpperInvariant());
+    }
 
-        panel.LoadColor(Color.Parse("#0067C0"));
-
-        var hexInput = panel.FindControl<TextBox>("HexInput");
-        var saturation = panel.FindControl<Slider>("SaturationSlider");
-        Assert.NotNull(hexInput);
-        Assert.NotNull(saturation);
-        Assert.Equal("#0067C0", hexInput!.Text);
-        Assert.Equal(100, saturation!.Value, 3);
-        Assert.Equal(192.0 / 255 * 100, panel.FindControl<Slider>("ValueSlider")!.Value, 2);
+    [Fact]
+    public void 色轮重叠位置优先命中内圈中心优先命中系统点()
+    {
+        // 外圈 0° 圆心在 (60,40)，内圈 0° 圆心在 (50,40)，中心白点在 (40,40)。
+        Assert.Equal(AccentColors.OuterCount, AccentWheel.Hit(55, 40));
+        Assert.Equal(0, AccentWheel.Hit(63, 40));
+        Assert.Equal(AccentColors.OuterCount + AccentColors.InnerCount, AccentWheel.Hit(40, 40));
+        Assert.Equal(-1, AccentWheel.Hit(2, 2));
     }
 }

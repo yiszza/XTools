@@ -55,6 +55,34 @@ public sealed class AwAUIHeadlessComponentTests
         host.RunFrame();
     }
 
+    [Fact]
+    public async Task HexEditsUpdatePreviewAndSavedAccent()
+    {
+        await using var env = new UiTestEnvironment();
+        using var services = CreateHost(env);
+        env.Settings.Update(s => s.ThemeColor = "#0078D4");
+        WithHost(new SettingsView { App = new LauncherApplication(services) }, host =>
+        {
+            var root = host.Root.RootElement;
+            host.Root.Input.DispatchClick(Find(root, "custom-accent")!);
+            host.RunFrame();
+            var hex = Assert.IsType<InputElement>(Find(root, node => node.HasClass("xt-input-mono")));
+            hex.Focus();
+            hex.SelectAll();
+            host.Root.Input.DispatchTextInput("#ff0000");
+            host.RunFrame();
+            host.RunFrame();
+            Assert.Equal("#FF0000", env.Settings.Snapshot().ThemeColor);
+            Assert.Equal("#FF0000", Find(root, node => node.HasClass("xt-accent-preview"))!.GetStyleOverride("background-color"));
+
+            hex.SelectAll();
+            host.Root.Input.DispatchTextInput("#12");
+            Press(host, PhysicalKey.Enter, "Enter");
+            Assert.Equal("#FF0000", hex.Value);
+            Assert.Equal("#FF0000", env.Settings.Snapshot().ThemeColor);
+        });
+    }
+
     private static Element? Find(Element node, string id) => Find(node, element => element.Id == id);
 
     private static Element? Find(Element node, Predicate<Element> match)
