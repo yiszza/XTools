@@ -1,15 +1,15 @@
-﻿{
+{
   "schemaVersion": 1,
-  "contractVersion": "1.0.1",
+  "contractVersion": "2.0.0",
   "id": "probe-basic",
   "name": "探针-最小",
-  "description": "M1 验证：不涉及界面类型的最小插件",
+  "description": "不涉及界面类型的最小插件",
   "version": "1.0.0",
   "entryAssembly": "Probe.Basic.dll",
   "entryType": "Probe.Basic.BasicPlugin",
   "tags": ["探针"],
   "locales": {
-    "en": { "name": "Probe - minimal", "description": "M1 check: the smallest plugin without UI types", "tags": ["Probe"] }
+    "en": { "name": "Probe - minimal", "description": "Minimal plugin without UI types", "tags": ["Probe"] }
   },
   "commands": [
     {

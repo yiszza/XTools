@@ -1,136 +1,85 @@
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Interactivity;
+using AwAUI.UI;
 using XTools.Contracts;
 
 namespace Probe.PureCode;
 
-/// <summary>
-/// M1 探针插件：验证三种命令与纯代码布局的可卸载性。
-/// M1 probe plugin: verifies that the three commands and the pure-code layout can be unloaded.
-/// </summary>
 public sealed class ProbePlugin : IPlugin
 {
-    private IPluginContext? _context;
-
-    /// <inheritdoc />
-    public Task InitializeAsync(IPluginContext context, CancellationToken cancellationToken)
-    {
-        _context = context;
-        context.Storage.Set("initialized", DateTimeOffset.UtcNow.ToString("O"));
-        context.Log.Info($"探针插件已初始化。插件级 UI 调度器可用，CheckAccess={context.Dispatcher.CheckAccess()}。");
-        return Task.CompletedTask;
-    }
-
-    /// <inheritdoc />
+    public Task InitializeAsync(IPluginContext context, CancellationToken cancellationToken) => Task.CompletedTask;
     public IReadOnlyDictionary<string, ICommandHandler> GetHandlers() => new Dictionary<string, ICommandHandler>(StringComparer.Ordinal)
     {
-        ["ui"] = new UiHandler(),
-        ["action"] = new ActionHandler(),
-        ["results"] = new ResultsHandler(),
+        ["ui"] = new UiHandler(), ["action"] = new ActionHandler(), ["results"] = new ResultsHandler(),
     };
+    public ILayout? GetSettingsPage() => new ProbeSettingsLayout();
 
-    /// <inheritdoc />
-    public ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    private sealed class ProbeSettingsLayout : ILayout
     {
-        _context = null;
-        return ValueTask.CompletedTask;
-    }
-}
-
-internal sealed class UiHandler : ICommandHandler, IUiCommandHandler
-{
-    public ILayout? CreateLayout(ILayoutContext context, LauncherInput input)
-    {
-        return new ProbeLayout(context);
-    }
-}
-
-internal sealed class ActionHandler : ICommandHandler, IActionCommandHandler
-{
-    public async Task<CommandAction> ExecuteAsync(CommandContext context, LauncherInput input)
-    {
-        await context.Dispatcher.InvokeAsync(() => { }).ConfigureAwait(false);
-        return new CommandAction.KeepOpen("探针动作已执行");
-    }
-}
-
-internal sealed class ResultsHandler : ICommandHandler, IResultsCommandHandler
-{
-    public Task<IReadOnlyList<CommandResultItem>> QueryAsync(CommandContext context, LauncherInput input) =>
-        Task.FromResult<IReadOnlyList<CommandResultItem>>(
-        [
-            new CommandResultItem { Id = "one", Title = "探针结果", Subtitle = "来自纯代码探针插件" },
-        ]);
-
-    public Task<CommandAction> ActivateAsync(CommandContext context, LauncherInput input, string itemId) =>
-        Task.FromResult<CommandAction>(new CommandAction.KeepOpen("探针结果已激活"));
-}
-
-/// <summary>
-/// 纯代码构建的布局。
-/// A layout built entirely in code.
-/// </summary>
-internal sealed class ProbeLayout : ILayout
-{
-    private readonly ILayoutContext _context;
-    private readonly Grid _root = new();
-    private readonly TextBlock _text;
-    private Button? _button;
-    private Button? _exitButton;
-
-    public ProbeLayout(ILayoutContext context)
-    {
-        _context = context;
-        _text = new TextBlock { Text = "纯代码布局", FontSize = 18, Margin = new Thickness(20) };
-        _button = new Button { Content = "探针按钮", Margin = new Thickness(20, 0, 0, 0) };
-        _button.Click += OnClick;
-        _exitButton = new Button { Content = "退出", Margin = new Thickness(20, 8, 0, 0) };
-        _exitButton.Click += OnExitClick;
-
-        var panel = new StackPanel { Spacing = 8 };
-        panel.Children.Add(_text);
-        panel.Children.Add(_button);
-        panel.Children.Add(_exitButton);
-        _root.Children.Add(panel);
+        private readonly SettingsRoot _root = new();
+        public Node Root => _root;
+        public string? SearchBoxPlaceholder => null;
+        public ValueTask DisposeAsync() { _root.MarkDisposed(); return ValueTask.CompletedTask; }
     }
 
-    public Control Root => _root;
-
-    public string? SearchBoxPlaceholder => "输入探针文本";
-
-    public void OnSearchTextChanged(string text)
+    private sealed class SettingsRoot : Component
     {
-        _text.Text = text.StartsWith("huge", StringComparison.OrdinalIgnoreCase)
-            ? string.Join(Environment.NewLine, Enumerable.Repeat(text, 200))
-            : "纯代码布局：" + text;
-    }
-
-    public ValueTask DisposeAsync()
-    {
-        if (_button is not null)
+        private int _count;
+        private bool _disposed;
+        public void MarkDisposed() { _disposed = true; }
+        protected override Node Build()
         {
-            _button.Click -= OnClick;
-            _button = null;
+            if (_disposed) return new Div();
+            var panel = LayoutBuilder.CreatePanel(8, "16px");
+            panel.Children.Add(LayoutBuilder.CreateTitle("探针插件设置", 18));
+            panel.Children.Add(LayoutBuilder.CreateBody($"当前计数：{_count}"));
+            panel.Children.Add(LayoutBuilder.CreateButton("计数 +1", () => { _count++; Invalidate(); }));
+            return LayoutBuilder.CreateCard(panel);
         }
+    }
 
-        if (_exitButton is not null)
+    private sealed class UiHandler : IUiCommandHandler
+    {
+        public ILayout? CreateLayout(ILayoutContext context, LauncherInput input) => new ProbeLayout(context);
+    }
+    private sealed class ActionHandler : IActionCommandHandler
+    {
+        public Task<CommandAction> ExecuteAsync(CommandContext context, LauncherInput input) =>
+            Task.FromResult<CommandAction>(new CommandAction.KeepOpen("探针动作已执行"));
+    }
+    private sealed class ResultsHandler : IResultsCommandHandler
+    {
+        public Task<IReadOnlyList<CommandResultItem>> QueryAsync(CommandContext context, LauncherInput input) =>
+            Task.FromResult<IReadOnlyList<CommandResultItem>>([new CommandResultItem { Id = "one", Title = "探针结果", Subtitle = "来自纯代码探针插件" }]);
+        public Task<CommandAction> ActivateAsync(CommandContext context, LauncherInput input, string itemId) =>
+            Task.FromResult<CommandAction>(new CommandAction.KeepOpen("探针结果已激活"));
+    }
+
+    private sealed class ProbeLayout(ILayoutContext context) : ILayout
+    {
+        private readonly ProbeRoot _root = new(context);
+        public Node Root => _root;
+        public string? SearchBoxPlaceholder => "输入探针文本";
+        public void OnSearchTextChanged(string text) => _root.SetText(text.StartsWith("huge", StringComparison.OrdinalIgnoreCase)
+            ? string.Join(Environment.NewLine, Enumerable.Repeat(text, 200)) : "纯代码布局：" + text);
+        public ValueTask DisposeAsync() { _root.DisposeContent(); return ValueTask.CompletedTask; }
+    }
+
+    private sealed class ProbeRoot(ILayoutContext context) : Component
+    {
+        private string _text = "纯代码布局";
+        private bool _disposed;
+        public void SetText(string text) { if (!_disposed) { _text = text; Invalidate(); } }
+        public void DisposeContent() { _disposed = true; _text = ""; }
+        protected override Node Build() => new Div
         {
-            _exitButton.Click -= OnExitClick;
-            _exitButton = null;
-        }
-
-        _root.Children.Clear();
-        return ValueTask.CompletedTask;
-    }
-
-    private void OnClick(object? sender, RoutedEventArgs e)
-    {
-        _text.Text = "按钮已点击";
-    }
-
-    private void OnExitClick(object? sender, RoutedEventArgs e)
-    {
-        _context.Close(new CommandAction.KeepOpen(null));
+            Class = "xt-probe-panel",
+            Children =
+            [
+                LayoutBuilder.CreateTitle(_text, 18),
+                LayoutBuilder.CreateButton("探针按钮", () => { if (!_disposed) { _text = "按钮已点击"; Invalidate(); } }),
+                LayoutBuilder.CreateButton("退出", () => context.Close(new CommandAction.KeepOpen(null)), false),
+            ],
+        };
     }
 }

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "contractVersion": "1.0.1",
+  "contractVersion": "2.0.0",
   "id": "probe-purecode",
   "name": "探针-纯代码",
-  "description": "M1 验证：纯代码布局与三种命令处理器",
+  "description": "纯代码布局与三种命令处理器",
   "version": "1.0.0",
   "author": "XTools",
   "entryAssembly": "Probe.PureCode.dll",

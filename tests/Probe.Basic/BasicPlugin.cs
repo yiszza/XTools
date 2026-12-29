@@ -3,8 +3,8 @@ using XTools.Contracts;
 namespace Probe.Basic;
 
 /// <summary>
-/// 最小探针插件，不引用任何 Avalonia 界面类型。
-/// A minimal probe plugin that references no Avalonia UI types.
+/// 最小探针插件，不引用任何 AwAUI 界面类型。
+/// A minimal probe plugin that references no AwAUI types.
 /// </summary>
 public sealed class BasicPlugin : IPlugin
 {

@@ -3,17 +3,13 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
-    <RootNamespace>Probe.XamlControl</RootNamespace>
-    <AssemblyName>Probe.XamlControl</AssemblyName>
+    <RootNamespace>Probe.ComponentLayout</RootNamespace>
+    <AssemblyName>Probe.ComponentLayout</AssemblyName>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\XTools.Contracts\XTools.Contracts.csproj" Private="false" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="Avalonia" ExcludeAssets="runtime" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
