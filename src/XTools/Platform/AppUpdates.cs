@@ -1,5 +1,4 @@
 using System.Net;
-using Avalonia;
 using Velopack;
 using Velopack.Sources;
 
@@ -71,10 +70,12 @@ internal sealed class AppUpdates(UpdateManager primary, UpdateManager? latestRel
 
     public Task RestartAsync()
     {
-        var app = Application.Current as App ?? throw new InvalidOperationException();
+        var desktop = AwAUI.UI.Application.Current as Desktop.LauncherApplication;
+        if (desktop is null) throw new InvalidOperationException();
         var pending = _manager.UpdatePendingRestart ?? throw new FileNotFoundException();
         // Let the existing shutdown path flush settings, clipboard and plugins before replacing current.
         _manager.WaitExitThenApplyUpdates(pending, restart: true);
-        return app.ShutdownAsync();
+        desktop.Quit();
+        return Task.CompletedTask;
     }
 }

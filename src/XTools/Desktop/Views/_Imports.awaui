@@ -1,0 +1,17 @@
+@using System.Collections.ObjectModel
+@using AwAUI
+@using AwAUI.Platform
+@using AwAUI.Controls
+@using XTools.Contracts
+@using XTools.Core
+@using XTools.Core.Settings
+@using XTools.Core.Plugins
+@using XTools.Core.Store
+@using XTools.Localization
+@using XTools.Platform
+@using XTools.ViewModels
+@using XTools.Desktop
+@using XTools.Desktop.Views
+@using XTools.Desktop.Views.Components
+@using XTools.Desktop.Views.Pages
+@using XTools.Desktop.Views.Dialogs

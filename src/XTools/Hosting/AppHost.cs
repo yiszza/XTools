@@ -79,7 +79,6 @@ public static class AppHost
                     sp.GetRequiredService<SettingsService>(),
                     sp.GetRequiredService<AppShortcutIndex>(),
                     sp.GetRequiredService<IUiDispatcher>()));
-                services.AddSingleton<MainWindow>();
             })
             .Build();
     }

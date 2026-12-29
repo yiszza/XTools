@@ -2,9 +2,6 @@ using System.IO.Compression;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using ProMarkdown.Controls;
 using Velopack;
 using Velopack.Exceptions;
 using Velopack.Locators;
@@ -13,39 +10,36 @@ using XTools.Core;
 using XTools.Localization;
 using XTools.Platform;
 using XTools.ViewModels;
-using XTools.Views.Settings;
 using Xunit;
 
 namespace XTools.Ui.Tests;
 
 public sealed class AppUpdateTests
 {
-    [AvaloniaFact]
+    [Fact]
     public void UnpackagedBuildShowsSetupHintAndHostVersion()
     {
         var about = new AboutPageViewModel(new AppPaths());
-        var page = new AboutPage(about);
-        Assert.False(page.FindControl<Expander>("NotesPanel")!.IsVisible);
+        Assert.False(about.HasReleaseNotes);
         Assert.False(about.CanUpdate);
         Assert.False(about.UpdateCommand.CanExecute(null));
         Assert.Equal(Strings.update_setup.CurrentValue, about.UpdateStatus);
-        Assert.Equal(typeof(App).Assembly.GetName().Version!.ToString(3), about.Version);
+        Assert.Equal(typeof(AboutPageViewModel).Assembly.GetName().Version!.ToString(3), about.Version);
         Assert.Equal(AppInfo.HostSemVer.ToString(), about.Version);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task UserControlsEachStepAndCanResumeAfterClosingSettings()
     {
         var updates = new FakeUpdates();
         var about = new AboutPageViewModel(new AppPaths(), updates);
-        var page = new AboutPage(about);
         Assert.False(about.HasReleaseNotes);
         Assert.Equal(0, updates.Checks);
         await about.UpdateCommand.ExecuteAsync(null);
         Assert.Equal(Strings.update_download.CurrentValue, about.UpdateAction);
         Assert.Null(updates.PendingRelease);
-        Assert.True(page.FindControl<Expander>("NotesPanel")!.IsVisible);
-        Assert.Equal("## 修复", page.FindControl<MarkdownTextBlock>("NotesViewer")!.Markdown);
+        Assert.True(about.HasReleaseNotes);
+        Assert.Equal("## 修复", about.ReleaseNotes);
         await about.UpdateCommand.ExecuteAsync(null);
         Assert.Equal(Strings.update_restart.CurrentValue, about.UpdateAction);
         Assert.False(updates.Restarted);
@@ -56,7 +50,7 @@ public sealed class AppUpdateTests
         Assert.Equal(1, updates.Checks);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task NetworkFailureCancellationAndRetryDoNotTriggerRestart()
     {
         var updates = new FakeUpdates { Offline = true, DelayDownload = true };
