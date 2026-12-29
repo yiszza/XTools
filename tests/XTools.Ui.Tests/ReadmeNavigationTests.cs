@@ -1,87 +1,41 @@
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Headless;
-using Avalonia.Headless.XUnit;
-using Avalonia.Input;
-using Avalonia.Threading;
-using ProMarkdown.Controls;
-using XTools.Views.Settings;
+using XTools.Core.Plugins;
+using XTools.Desktop;
 using Xunit;
 
 namespace XTools.Ui.Tests;
 
-/// <summary>README 内本地 Markdown 链接的点击导航校验。</summary>
-public sealed class ReadmeNavigationTests
+public sealed class MarkdownDocumentTests
 {
-    [AvaloniaFact]
-    public void 点击本地Markdown链接会在当前视图渲染目标文档()
+    [Fact]
+    public void 标题列表代码块引用与表格被解析为结构化块()
     {
-        var root = Path.Combine(Path.GetTempPath(), "XTools-readme-ui", Guid.NewGuid().ToString("N"));
-        var docs = Path.Combine(root, "docs");
-        Directory.CreateDirectory(docs);
-        var readme = Path.Combine(root, "README.md");
-        var target = Path.Combine(docs, "guide.md");
-        File.WriteAllText(readme, "# 根文档\n\n[打开子文档](docs/guide.md#intro)");
-        File.WriteAllText(target, "# 子文档\n\n目标文档内容");
+        var md = "# 标题\n\n正文 **加粗** 和 `code` 以及 [链接](https://example.com)。\n\n- 第一项\n- 第二项\n\n> 引用\n\n```cs\nvar x = 1;\n```";
+        var blocks = MarkdownDocument.Parse(md);
+        Assert.Equal(MarkdownBlockKind.Heading, blocks[0].Kind);
+        Assert.Equal(1, blocks[0].Level);
+        Assert.Contains(blocks, b => b.Kind == MarkdownBlockKind.ListItem && b.Prefix == "•");
+        Assert.Contains(blocks, b => b.Kind == MarkdownBlockKind.Quote);
+        Assert.Contains(blocks, b => b.Kind == MarkdownBlockKind.Code && b.Text == "var x = 1;");
 
-        var window = new Window
-        {
-            Width = 640,
-            Height = 480,
-            Content = new ReadmeView(),
-        };
-
-        try
-        {
-            var view = Assert.IsType<ReadmeView>(window.Content);
-            view.Load(File.ReadAllText(readme), root, readme);
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            window.CaptureRenderedFrame();
-            Dispatcher.UIThread.RunJobs();
-
-            var viewer = view.FindControl<MarkdownTextBlock>("Viewer")!;
-            var point = FindLinkedPoint(view, viewer);
-            var windowPoint = viewer.TranslatePoint(point, window);
-            Assert.NotNull(windowPoint);
-
-            window.MouseDown(windowPoint!.Value, MouseButton.Left);
-            window.MouseUp(windowPoint.Value, MouseButton.Left);
-            Dispatcher.UIThread.RunJobs();
-
-            Assert.Equal(Path.GetFullPath(target), view.CurrentDocumentPath);
-            Assert.Equal(Path.GetFullPath(target), viewer.BaseUri!.LocalPath);
-            Assert.Contains("目标文档内容", viewer.Markdown, StringComparison.Ordinal);
-        }
-        finally
-        {
-            window.Close();
-            try
-            {
-                Directory.Delete(root, recursive: true);
-            }
-            catch (IOException)
-            {
-            }
-        }
+        var inline = MarkdownDocument.Inline("正文 **加粗** 和 `code` 以及 [链接](https://example.com)。");
+        Assert.Contains(inline, s => s.Kind == MarkdownInlineKind.Bold && s.Text == "加粗");
+        Assert.Contains(inline, s => s.Kind == MarkdownInlineKind.Code && s.Text == "code");
+        Assert.Contains(inline, s => s.Kind == MarkdownInlineKind.Link && s.Href == "https://example.com");
     }
 
-    private static Point FindLinkedPoint(ReadmeView view, MarkdownTextBlock viewer)
+    [Fact]
+    public void 插件Readme读取受大小与存在性约束()
     {
-        var width = Math.Max(viewer.Bounds.Width, 1);
-        var height = Math.Max(viewer.Bounds.Height, 1);
-        for (var y = 0d; y < height; y += 2)
+        var dir = Directory.CreateTempSubdirectory();
+        try
         {
-            for (var x = 0d; x < width; x += 2)
-            {
-                var point = new Point(x, y);
-                if (view.TryGetLinkedMarkdownTarget(point, out _))
-                {
-                    return point;
-                }
-            }
+            Assert.False(PluginReadme.TryRead(dir.FullName, out _, out _, out _));
+            File.WriteAllText(Path.Combine(dir.FullName, "README.md"), "# Hello");
+            Assert.True(PluginReadme.TryRead(dir.FullName, out var markdown, out var path, out var error));
+            Assert.Equal("# Hello", markdown);
+            Assert.NotNull(path);
+            Assert.Null(error);
         }
-
-        throw new InvalidOperationException("未能在 README 视图中找到可点击的本地 Markdown 链接。");
+        finally { dir.Delete(true); }
     }
 }

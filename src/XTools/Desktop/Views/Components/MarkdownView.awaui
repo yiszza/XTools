@@ -1,0 +1,53 @@
+<div class="md-root">
+    @foreach (var pair in Blocks.Select((b, i) => (Block: b, Index: i)))
+    {
+        @if (pair.Block.Kind == MarkdownBlockKind.Heading)
+        {
+            <text @key="pair.Index" class="@HeadingClass(pair.Block.Level)">@pair.Block.Text</text>
+        }
+        else if (pair.Block.Kind == MarkdownBlockKind.Code)
+        {
+            <div @key="pair.Index" class="md-code-box"><text class="md-code">@pair.Block.Text</text></div>
+        }
+        else if (pair.Block.Kind == MarkdownBlockKind.ListItem)
+        {
+            <div @key="pair.Index" class="md-list-row">
+                <text class="md-bullet">@pair.Block.Prefix</text>
+                <text class="md-paragraph xt-grow">@foreach (var seg in MarkdownDocument.Inline(pair.Block.Text).Select((s, i) => (Seg: s, Index: i))) { <span @key="seg.Index" class="@InlineClass(seg.Seg.Kind)" @onclick="() => MarkdownDocument.OpenLink(seg.Seg.Href)">@seg.Seg.Text</span> }</text>
+            </div>
+        }
+        else if (pair.Block.Kind == MarkdownBlockKind.Quote)
+        {
+            <div @key="pair.Index" class="md-quote"><text class="md-paragraph">@foreach (var seg in MarkdownDocument.Inline(pair.Block.Text).Select((s, i) => (Seg: s, Index: i))) { <span @key="seg.Index" class="@InlineClass(seg.Seg.Kind)" @onclick="() => MarkdownDocument.OpenLink(seg.Seg.Href)">@seg.Seg.Text</span> }</text></div>
+        }
+        else if (pair.Block.Kind == MarkdownBlockKind.Rule)
+        {
+            <div @key="pair.Index" class="md-rule"></div>
+        }
+        else if (pair.Block.Kind == MarkdownBlockKind.TableRow)
+        {
+            <div @key="pair.Index" class="md-table-row">
+                @foreach (var cell in pair.Block.Text.Split('\u001f').Select((c, i) => (Cell: c, Index: i)))
+                {
+                    <text @key="cell.Index" class="md-table-cell">@cell.Cell</text>
+                }
+            </div>
+        }
+        else
+        {
+            @if (MarkdownDocument.ResolveImage(BaseDirectory, pair.Block.Text) is { } image)
+            {
+                <img @key="pair.Index" src="@image" class="md-image" alt="" />
+            }
+            else
+            {
+                <text @key="pair.Index" class="md-paragraph">@foreach (var seg in MarkdownDocument.Inline(pair.Block.Text).Select((s, i) => (Seg: s, Index: i))) { <span @key="seg.Index" class="@InlineClass(seg.Seg.Kind)" @onclick="() => MarkdownDocument.OpenLink(seg.Seg.Href)">@seg.Seg.Text</span> }</text>
+            }
+        }
+    }
+</div>
+
+@code {
+    public string Markdown { get; set; } = "";
+    public string? BaseDirectory { get; set; }
+}

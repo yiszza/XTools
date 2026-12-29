@@ -280,14 +280,8 @@ details_last_unload = "最近卸载"
 details_health = "运行状况"
 details_diagnostics_description = "加载性能、卸载结果与运行状态"
 
-readme_window_title = "扩展说明"
 readme_title_suffix = " - 扩展说明"
-readme_close = "关闭"
-readme_close_name = "关闭说明窗口"
 readme_missing = "该扩展没有 README.md。"
-readme_footer = "Markdown 由 ProMarkdown 渲染"
-readme_footer_source = "Markdown 由 ProMarkdown 渲染：{0}"
-
 
 plugin_author_unknown = "未知作者"
 plugin_no_description = "没有描述"

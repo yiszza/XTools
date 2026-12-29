@@ -302,15 +302,8 @@ details_health = "Health"
 details_diagnostics_description = "Load performance, unload result, and runtime health"
 
 # README 窗口
-readme_window_title = "Extension README"
 readme_title_suffix = " - Extension README"
-readme_close = "Close"
-readme_close_name = "Close README window"
 readme_missing = "This extension has no README.md."
-readme_footer = "Markdown rendered by ProMarkdown"
-readme_footer_source = "Markdown rendered by ProMarkdown: {0}"
-
-# 欢迎页
 
 # 作者与版本
 plugin_author_unknown = "Unknown author"

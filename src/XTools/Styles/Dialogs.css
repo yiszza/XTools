@@ -28,6 +28,9 @@
 
 .xt-version-row { background-color: var(--xt-card); border: 1px solid var(--xt-line); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
 .xt-version-head { display: flex; flex-direction: row; align-items: center; gap: 10px; }
+
+.xt-readme-pad { padding: 6px 10px 20px 10px; }
+
 /* Welcome */
 .xt-welcome-window { width: 100%; height: 100%; background-color: var(--xt-card); color: var(--xt-ink); position: relative; display: flex; flex-direction: column; overflow: hidden; }
 .xt-welcome-dismiss { position: absolute; right: 4px; top: 4px; z-index: 20; }
@@ -42,6 +45,28 @@
 .xt-welcome-tip { display: flex; flex-direction: row; align-items: flex-start; gap: 12px; }
 .xt-welcome-tip-title { font-size: 14px; font-weight: 600; color: var(--xt-ink); line-height: 20px; }
 .xt-welcome-tip-body { font-size: 13px; color: var(--xt-secondary); line-height: 19px; white-space: normal; margin-top: 2px; }
+
+/* Markdown */
+.md-root { display: flex; flex-direction: column; gap: 8px; color: var(--xt-ink); padding: 2px; }
+.md-h1 { font-size: 24px; font-weight: 600; line-height: 32px; margin-top: 10px; color: var(--xt-ink); white-space: normal; }
+.md-h2 { font-size: 20px; font-weight: 600; line-height: 28px; margin-top: 8px; color: var(--xt-ink); white-space: normal; }
+.md-h3 { font-size: 17px; font-weight: 600; line-height: 24px; margin-top: 6px; color: var(--xt-ink); white-space: normal; }
+.md-h4 { font-size: 15px; font-weight: 600; line-height: 22px; margin-top: 4px; color: var(--xt-ink); white-space: normal; }
+.md-paragraph { font-size: 14px; line-height: 22px; color: var(--xt-ink); white-space: normal; }
+.md-bullet { font-size: 14px; line-height: 21px; color: var(--xt-ink); width: 18px; flex-shrink: 0; text-align: center; }
+.md-list-row { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; padding-left: 8px; }
+.md-code-box { background-color: var(--xt-well); border: 1px solid var(--xt-line); border-radius: 6px; padding: 10px 12px; overflow-x: auto; }
+.md-code { font-family: Consolas, monospace; font-size: 12.5px; line-height: 19px; color: var(--xt-ink); white-space: pre-wrap; }
+.md-quote { border-left: 3px solid var(--xt-accent-border); padding: 4px 12px; background-color: var(--xt-well); }
+.md-rule { height: 1px; background-color: var(--xt-line); margin: 8px 0; }
+.md-table-row { display: flex; flex-direction: row; gap: 12px; padding: 6px 4px; border-bottom: 1px solid var(--xt-line); }
+.md-table-cell { flex: 1; min-width: 0; font-size: 13px; color: var(--xt-ink); white-space: normal; }
+.md-inline-code { font-family: Consolas, monospace; font-size: 13px; background-color: var(--xt-well); border-radius: 4px; padding: 1px 4px; }
+.md-link { color: var(--xt-accent); text-decoration: underline; cursor: pointer; }
+.md-image { max-width: 100%; max-height: 360px; object-fit: contain; }
+
+.md-bold { font-weight: 600; }
+
 .xt-welcome-actions { justify-content: space-between; gap: 8px; }
 .xt-welcome-footer { flex: 1; min-width: 0; font-size: 12px; color: var(--xt-secondary); white-space: normal; }
 
