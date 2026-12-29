@@ -1,5 +1,4 @@
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
+using XTools.Localization;
 using Microsoft.Extensions.Logging.Abstractions;
 using XTools.Contracts;
 using XTools.Platform;
@@ -70,98 +69,39 @@ public sealed class WindowServiceTests
         Assert.False(WindowService.CanPaste(10, 10, 0, 0));
     }
 
-    [AvaloniaFact]
-    public void 直接显示的窗口仍可通过服务隐藏()
+    [Fact]
+    public async Task 静态收尾分发只对Hide执行隐藏且保留非法Url与KeepOpen输入()
     {
-        var window = new Window { Width = 320, Height = 200 };
-        using var memory = new MemoryOptimizer();
-        using var service = new WindowService(window, NullLogger<WindowService>.Instance, memory);
+        var hidden = 0;
+        var toasts = new List<string>();
+        var log = NullLogger.Instance;
 
-        // 模拟 Avalonia 在启动时绕过 WindowService 直接显示 MainWindow。
-        // Simulate Avalonia showing MainWindow directly during startup, bypassing WindowService.
-        window.Show();
-        Assert.True(window.IsVisible);
+        await WindowService.DispatchAsync(new CommandAction.KeepOpen("ok"), () => hidden++, toasts.Add, 0, () => false, log);
+        Assert.Equal(0, hidden);
+        Assert.Equal(["ok"], toasts);
 
-        service.Hide();
-        Assert.False(window.IsVisible);
-        Assert.False(service.IsVisible);
+        await WindowService.DispatchAsync(new CommandAction.OpenUrl("javascript:alert(1)"), () => hidden++, toasts.Add, 0, () => false, log);
+        Assert.Equal(0, hidden);
+        Assert.Equal(Strings.toast_invalid_web_url.CurrentValue, toasts[^1]);
+
+        await WindowService.DispatchAsync(new CommandAction.Hide(), () => hidden++, toasts.Add, 0, () => false, log);
+        Assert.Equal(1, hidden);
     }
 
-    [AvaloniaFact]
-    public void 布局尺寸被限制并可恢复默认宽度()
+    [Theory]
+    [InlineData(0, 0, 1920, 1080, false, 760, 184)]
+    [InlineData(float.NaN, float.PositiveInfinity, 1920, 1080, true, 760, 184)]
+    [InlineData(939.2f, 259.1f, 1920, 1080, false, 940, 260)]
+    [InlineData(2000, 3000, 1920, 1440, false, 1100, 624)]
+    [InlineData(2000, 3000, 1920, 1440, true, 1100, 1024)]
+    [InlineData(940, 690, 1920, 1080, true, 940, 690)]
+    [InlineData(940, 690, 900, 600, true, 820, 544)]
+    [InlineData(940, 690, 800, 600, false, 760, 600)]
+    [InlineData(940, 690, 640, 160, true, 640, 160)]
+    public void LauncherFitsMeasuredContentWithinWindowAndScreenLimits(
+        float width, float height, float screenWidth, float screenHeight, bool plugin, float expectedWidth, float expectedHeight)
     {
-        var window = new Window { Width = 320, Height = 200 };
-        using var memory = new MemoryOptimizer();
-        using var service = new WindowService(window, NullLogger<WindowService>.Instance, memory);
-        window.Show();
-
-        Assert.Equal(WindowService.WindowWidth, service.ClampLayoutWidth(200));
-        Assert.InRange(service.ClampLayoutWidth(5000), WindowService.WindowWidth, WindowService.MaxLayoutWidth);
-
-        service.SetLayoutSize(5000, 5000, animate: false);
-        Assert.InRange(window.Width, WindowService.WindowWidth, WindowService.MaxLayoutWidth);
-        Assert.True(window.Height > WindowService.SearchBarHeight);
-
-        service.SetContentHeight(200, animate: false);
-        Assert.Equal(WindowService.WindowWidth, window.Width);
-    }
-
-    [AvaloniaFact]
-    public async Task OnlyHidingCommandsClearSearchAndChips()
-    {
-        await using var env = new UiTestEnvironment();
-        var vm = env.ViewModel;
-        var window = new Window { Width = 760, Height = 200 };
-        using var memory = new MemoryOptimizer();
-        using var service = new WindowService(window, NullLogger<WindowService>.Instance, memory);
-        window.Show();
-        try
-        {
-            await vm.AddPastedInputAsync(LauncherInput.FromText("first\nsecond"));
-            vm.QueryText = "filter";
-            await service.ApplyActionAsync(new CommandAction.KeepOpen(null), vm.ClearAll);
-            await service.ApplyActionAsync(new CommandAction.OpenUrl("invalid"), vm.ClearAll);
-            Assert.True(window.IsVisible);
-            Assert.Equal("filter", vm.QueryText);
-            Assert.Single(vm.InputChips);
-
-            await service.ApplyActionAsync(new CommandAction.Hide(), vm.ClearAll);
-            Assert.False(window.IsVisible);
-            Assert.Empty(vm.QueryText);
-            Assert.Empty(vm.SearchChips);
-            Assert.True(vm.IsHomeVisible);
-
-            window.Show();
-            vm.QueryText = "manual";
-            service.Hide();
-            Assert.Equal("manual", vm.QueryText);
-            await service.ApplyActionAsync(new CommandAction.Hide(), vm.ClearAll);
-            Assert.Empty(vm.QueryText);
-        }
-        finally
-        {
-            window.Close();
-        }
-    }
-
-    [AvaloniaFact]
-    public async Task ImmediateResizeSupersedesRunningAnimation()
-    {
-        var window = new Window { Width = 640, Height = 200 };
-        using var memory = new MemoryOptimizer();
-        using var service = new WindowService(window, NullLogger<WindowService>.Instance, memory);
-        window.Show();
-        try
-        {
-            service.SetLayoutSize(640, 400, animate: true);
-            service.SetContentHeight(120, animate: false);
-            var height = window.Height;
-            await Task.Delay(240);
-            Assert.Equal(height, window.Height);
-        }
-        finally
-        {
-            window.Close();
-        }
+        var size = WindowService.FitLauncher(new(width, height), new(screenWidth, screenHeight), plugin);
+        Assert.Equal(new AwAUI.Size(expectedWidth, expectedHeight), size);
     }
 }

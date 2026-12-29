@@ -4,9 +4,8 @@ using System.Text;
 namespace XTools.Platform;
 
 /// <summary>
-/// Win32 调用封装。Avalonia 负责窗口与渲染，这里只保留热键、剪贴板、图标提取与窗口焦点等系统能力。
-/// Wrapper for Win32 calls. Avalonia handles windows and rendering; this class keeps only system
-/// capabilities such as hotkeys, the clipboard, icon extraction, and window focus.
+/// Win32 调用封装，负责热键、剪贴板、图标提取与窗口焦点等系统能力。
+/// Win32 interop for hotkeys, clipboard, icon extraction and window focus.
 /// </summary>
 internal static class Win32
 {
@@ -16,7 +15,6 @@ internal static class Win32
     /// </summary>
     public const uint WmHotkey = 0x0312;
 
-    private const int MonitorDefaultToNearest = 2;
     private const uint CfUnicodeText = 13;
     private const uint CfDib = 8;
     private const uint CfDibV5 = 17;
@@ -49,22 +47,6 @@ internal static class Win32
     /// </summary>
     public static (int X, int Y) GetCursorPosition() =>
         GetCursorPos(out var point) ? (point.X, point.Y) : (0, 0);
-
-    /// <summary>
-    /// 获取指定屏幕坐标所在显示器的工作区。
-    /// Gets the monitor work area containing the given screen coordinates (MonitorFromPoint / GetMonitorInfo).
-    /// </summary>
-    public static (int Left, int Top, int Right, int Bottom) GetWorkArea(int screenX, int screenY)
-    {
-        var monitor = MonitorFromPoint(new NativePoint { X = screenX, Y = screenY }, MonitorDefaultToNearest);
-        var info = new NativeMonitorInfo { Size = Marshal.SizeOf<NativeMonitorInfo>() };
-        if (monitor == 0 || !GetMonitorInfo(monitor, ref info))
-        {
-            return (0, 0, 1920, 1080);
-        }
-
-        return (info.Work.Left, info.Work.Top, info.Work.Right, info.Work.Bottom);
-    }
 
     /// <summary>
     /// 获取前台窗口句柄。
@@ -953,24 +935,6 @@ internal static class Win32
         public int Y;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct NativeRect
-    {
-        public int Left;
-        public int Top;
-        public int Right;
-        public int Bottom;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct NativeMonitorInfo
-    {
-        public int Size;
-        public NativeRect Monitor;
-        public NativeRect Work;
-        public uint Flags;
-    }
-
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct ShFileInfo
     {
@@ -1040,13 +1004,6 @@ internal static class Win32
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetCursorPos(out NativePoint point);
-
-    [DllImport("user32.dll")]
-    private static extern nint MonitorFromPoint(NativePoint point, int flags);
-
-    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetMonitorInfo(nint monitor, ref NativeMonitorInfo info);
 
     [DllImport("user32.dll", EntryPoint = "GetForegroundWindow")]
     private static extern nint GetForegroundWindowNative();
