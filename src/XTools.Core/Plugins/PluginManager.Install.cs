@@ -67,8 +67,7 @@ public sealed partial class PluginManager
                 PreviousDirectory = record.Directory,
             };
 
-            var error = await ReplaceRuntimeAsync(runtime, new PluginRuntime(previous, targetDirectory),
-                CancellationToken.None).ConfigureAwait(false);
+            var error = await ReplaceRuntimeAsync(runtime, new PluginRuntime(previous, targetDirectory)).ConfigureAwait(false);
             RaiseCommandsChanged();
             return error is null ? null : string.Format(Strings.rollback_load_failed.CurrentValue, error);
         }
@@ -101,7 +100,7 @@ public sealed partial class PluginManager
             }
 
             await _store.CommitAsync(id, null).ConfigureAwait(false);
-            await UnloadRuntimeAsync(runtime).ConfigureAwait(false);
+            await _lifecycle.UnloadAsync(runtime).ConfigureAwait(false);
             var directory = runtime.FullDirectory;
             var previousDirectory = runtime.Record.PreviousDirectory;
 
@@ -394,7 +393,7 @@ public sealed partial class PluginManager
             PreviousDirectory = sameVersion ? existing?.PreviousDirectory : existing?.Directory,
         };
 
-        var error = await ReplaceRuntimeAsync(runtime, new PluginRuntime(record, targetDirectory), cancellationToken)
+        var error = await ReplaceRuntimeAsync(runtime, new PluginRuntime(record, targetDirectory))
             .ConfigureAwait(false);
         if (error is not null)
         {
@@ -434,16 +433,16 @@ public sealed partial class PluginManager
 
     // Copy and verify before taking the old instance offline. The installed index stays unchanged
     // until the new instance is ready. Disabled plugins must never run during a version change.
-    private async Task<string?> ReplaceRuntimeAsync(PluginRuntime? current, PluginRuntime next, CancellationToken token)
+    private async Task<string?> ReplaceRuntimeAsync(PluginRuntime? current, PluginRuntime next)
     {
         var id = next.Record.Id;
         if (current is not null)
-            await UnloadRuntimeAsync(current).ConfigureAwait(false);
+            await _lifecycle.UnloadAsync(current).ConfigureAwait(false);
 
         var committed = false;
         try
         {
-            if (next.Record.Enabled && !await LoadRuntimeAsync(next, token).ConfigureAwait(false))
+            if (next.Record.Enabled && !await _lifecycle.LoadAsync(next).ConfigureAwait(false))
                 return next.Error ?? Strings.plugin_unknown_error.CurrentValue;
 
             await _store.CommitAsync(id, next.Record).ConfigureAwait(false);
@@ -461,9 +460,9 @@ public sealed partial class PluginManager
             if (!committed)
             {
                 if (next.Host is not null)
-                    await UnloadRuntimeAsync(next).ConfigureAwait(false);
+                    await _lifecycle.UnloadAsync(next).ConfigureAwait(false);
                 if (current is not null && current.Record.Enabled)
-                    await LoadRuntimeAsync(current, CancellationToken.None).ConfigureAwait(false);
+                    await _lifecycle.LoadAsync(current).ConfigureAwait(false);
             }
 
             RebuildIndex();

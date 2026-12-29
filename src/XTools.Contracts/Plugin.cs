@@ -219,8 +219,8 @@ public interface IPlugin : IAsyncDisposable
     /// Gets the command handlers. Keys are command ids and must cover every command in the manifest.
     /// </summary>
     /// <returns>
-    /// 命令 id 到处理器的映射。
-    /// A mapping from command ids to handlers.
+    /// 宿主在加载期间按清单中的命令 id 读取处理器。后续修改映射不会重新注册命令。
+    /// The host looks up declared command ids during loading. Later changes do not re-register handlers.
     /// </returns>
     IReadOnlyDictionary<string, ICommandHandler> GetHandlers();
 

@@ -233,6 +233,95 @@ public sealed class PluginInvocationTests
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
+    [Theory]
+    [InlineData("initialize")]
+    [InlineData("handlers")]
+    [InlineData("missing")]
+    public async Task FailedBuiltinRegistrationReleasesTheInstanceAndAllowsRetry(string failure)
+    {
+        using var profile = new TestProfile();
+        await using var usage = new UsageTracker(profile.Paths.UsageFile);
+        await using var manager = new PluginManager(profile.Paths, NullLogger<PluginManager>.Instance,
+            usage, new TestDispatcher());
+        var plugin = new BrokenBuiltin(failure);
+        var descriptor = Descriptor(profile.Paths);
+
+        await manager.RegisterBuiltinAsync(descriptor, plugin);
+        Assert.Equal(1, plugin.DisposeCount);
+        Assert.Empty(manager.Commands);
+        Assert.Empty(manager.GetPluginInfos());
+
+        await manager.RegisterBuiltinAsync(descriptor, new TestPlugin());
+        Assert.Equal(2, manager.IndexedHandlerCount);
+        Assert.Equal(1, plugin.DisposeCount);
+    }
+
+    [Fact]
+    public async Task CancelledRegistrationReleasesPluginOnlyAfterInitializationEnds()
+    {
+        using var profile = new TestProfile();
+        await using var usage = new UsageTracker(profile.Paths.UsageFile);
+        await using var manager = new PluginManager(profile.Paths, NullLogger<PluginManager>.Instance,
+            usage, new TestDispatcher());
+        using var cancellation = new CancellationTokenSource();
+        var plugin = new BlockingBuiltin();
+        var registration = manager.RegisterBuiltinAsync(Descriptor(profile.Paths), plugin, cancellation.Token);
+        var timeout = TimeSpan.FromSeconds(3);
+        try
+        {
+            await plugin.Started.Task.WaitAsync(timeout);
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => registration.WaitAsync(timeout));
+            Assert.False(plugin.Disposed.Task.IsCompleted);
+            Assert.Empty(manager.GetPluginInfos());
+        }
+        finally
+        {
+            plugin.Release.TrySetResult();
+        }
+
+        await plugin.Disposed.Task.WaitAsync(timeout);
+        Assert.Empty(manager.Commands);
+    }
+
+    private sealed class BlockingBuiltin : IPlugin
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Disposed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task InitializeAsync(IPluginContext context, CancellationToken token)
+        {
+            Started.SetResult();
+            return Release.Task;
+        }
+
+        public IReadOnlyDictionary<string, ICommandHandler> GetHandlers() => new Dictionary<string, ICommandHandler>();
+
+        public ValueTask DisposeAsync()
+        {
+            Disposed.SetResult();
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class BrokenBuiltin(string failure) : IPlugin
+    {
+        public int DisposeCount { get; private set; }
+
+        public Task InitializeAsync(IPluginContext context, CancellationToken token) =>
+            failure == "initialize" ? Task.FromException(new InvalidOperationException()) : Task.CompletedTask;
+
+        public IReadOnlyDictionary<string, ICommandHandler> GetHandlers() =>
+            failure == "handlers" ? throw new InvalidOperationException() : new Dictionary<string, ICommandHandler>();
+
+        public ValueTask DisposeAsync()
+        {
+            DisposeCount++;
+            return ValueTask.CompletedTask;
+        }
+    }
+
     [Fact]
     public async Task CommandsShareFailureCountAndCancellationDoesNotCountAsFailure()
     {
@@ -244,13 +333,7 @@ public sealed class PluginInvocationTests
             var dispatcher = new TestDispatcher();
             await using var usage = new UsageTracker(paths.UsageFile);
             await using var manager = new PluginManager(paths, NullLogger<PluginManager>.Instance, usage, dispatcher);
-            await manager.RegisterBuiltinAsync(new PluginDescriptor
-            {
-                Manifest = new PluginManifest { Id = "test", Name = "Test", Version = "1.0.0" },
-                Directory = paths.PluginsDirectory,
-                EntryAssemblyPath = string.Empty,
-                Commands = [Command("action", CommandReturnType.Action), Command("results", CommandReturnType.Results)],
-            }, new TestPlugin());
+            await manager.RegisterBuiltinAsync(Descriptor(paths), new TestPlugin());
             await manager.DisableAsync("test");
             await manager.ReloadAsync("test");
             await manager.UninstallAsync("test");
@@ -444,6 +527,13 @@ public sealed class PluginInvocationTests
         {
         }
     }
+
+    private static PluginDescriptor Descriptor(AppPaths paths) => new()
+    {
+        Manifest = new PluginManifest { Id = "test", Name = "Test", Version = "1.0.0" },
+        Directory = paths.PluginsDirectory, EntryAssemblyPath = string.Empty,
+        Commands = [Command("action", CommandReturnType.Action), Command("results", CommandReturnType.Results)],
+    };
 
     private static CommandDefinition Command(string id, CommandReturnType type) => new()
     {

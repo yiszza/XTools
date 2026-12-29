@@ -64,11 +64,6 @@ internal sealed class PluginRuntime
     public PluginHost? Host { get; set; }
 
     /// <summary>
-    /// 内置扩展的插件上下文；普通插件使用 <see cref="Host"/> 中的上下文。
-    /// Plugin context for a built-in extension; regular plugins use the context stored in <see cref="Host"/>.
-    /// </summary>
-    public PluginContext? Context { get; set; }
-    /// <summary>
     /// 内置扩展实例；普通插件为 <see langword="null"/>。
     /// Built-in plugin instance, or <see langword="null"/> for a regular plugin.
     /// </summary>
@@ -102,8 +97,7 @@ internal sealed class PluginRuntime
     /// 最近一次卸载结果。
     /// Result of the most recent unload.
     /// </summary>
-    public string? LastUnloadResult { get; set; }
-    public WeakReference? LastUnloadContext { get; set; }
+    public PluginUnloadReport? LastUnload { get; set; }
 
     /// <summary>
     /// 完整性告警：入口程序集哈希与安装记录不一致。

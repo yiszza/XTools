@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using XTools.Contracts;
 using XTools.Localization;
@@ -62,8 +60,8 @@ public sealed class PluginLoadReport
 public sealed class PluginUnloadReport
 {
     /// <summary>
-    /// 是否成功。当前实现只要进入卸载流程就为 <see langword="true"/>，是否被回收由 <see cref="Message"/> 描述。
-    /// Whether the operation succeeded. The current implementation always reports <see langword="true"/> once unloading runs; <see cref="Message"/> describes whether collection happened.
+    /// 释放和卸载是否顺利完成。程序集的回收时机由运行时决定。
+    /// Whether disposal and unload completed without errors. The runtime determines when collection occurs.
     /// </summary>
     public required bool Success { get; init; }
 
@@ -78,6 +76,15 @@ public sealed class PluginUnloadReport
     /// Time spent unloading.
     /// </summary>
     public TimeSpan Duration { get; init; }
+    internal WeakReference? ContextReference { get; init; }
+
+    // Read the latest state without forcing process-wide collections or polling in the background.
+    internal string Status => !Success ? Message : ContextReference switch
+    {
+        null => Message,
+        { IsAlive: true } => Strings.plugin_unload_deferred.CurrentValue,
+        _ => Strings.plugin_unload_recycled.CurrentValue,
+    };
 }
 
 /// <summary>
@@ -88,8 +95,6 @@ internal sealed class PluginHost
 {
     private PluginLoadContext? _context;
     private IPlugin? _plugin;
-    private IReadOnlyDictionary<string, ICommandHandler>? _handlers;
-    private PluginContext? _pluginContext;
     private readonly object _loadGate = new();
     private volatile bool _abandoned;
 
@@ -99,19 +104,7 @@ internal sealed class PluginHost
     /// </summary>
     public WeakReference? PluginReference { get; private set; }
 
-    /// <summary>
-    /// 插件上下文。
-    /// Plugin context.
-    /// </summary>
-    public IPluginContext? Context => _pluginContext;
-
     internal IPlugin? Plugin => _plugin;
-
-    /// <summary>
-    /// 命令处理器。
-    /// Command handlers.
-    /// </summary>
-    public IReadOnlyDictionary<string, ICommandHandler>? Handlers => _handlers;
 
     /// <summary>
     /// 加载插件。
@@ -295,19 +288,15 @@ internal sealed class PluginHost
             if (_abandoned)
                 return Failure(Strings.host_cancelled.CurrentValue, stopwatch.Elapsed.TotalMilliseconds);
 
-            var handlers = plugin.GetHandlers();
+            var handlers = SnapshotHandlers(plugin, descriptor.Commands);
             if (handlers is null)
             {
                 return Failure(Strings.host_handlers_null.CurrentValue, stopwatch.Elapsed.TotalMilliseconds);
             }
 
-            lock (_loadGate)
-            {
-                if (_abandoned)
-                    return Failure(Strings.host_cancelled.CurrentValue, stopwatch.Elapsed.TotalMilliseconds);
-                _pluginContext = pluginContext;
-                _handlers = handlers;
-            }
+            if (_abandoned)
+                return Failure(Strings.host_cancelled.CurrentValue, stopwatch.Elapsed.TotalMilliseconds);
+
             stopwatch.Stop();
             var count = handlers.Count;
             logger.LogInformation(
@@ -341,6 +330,23 @@ internal sealed class PluginHost
         }
     }
 
+    // Keep plugin-defined lookups inside the load timeout. Only published IDs cross this boundary.
+    private static Dictionary<string, ICommandHandler>? SnapshotHandlers(
+        IPlugin plugin, IReadOnlyList<CommandDefinition> commands)
+    {
+        var source = plugin.GetHandlers();
+        if (source is null) return null;
+
+        var handlers = new Dictionary<string, ICommandHandler>(commands.Count, StringComparer.Ordinal);
+        foreach (var command in commands)
+        {
+            if (source.TryGetValue(command.Id, out var handler) && handler is not null)
+                handlers[command.Id] = handler;
+        }
+
+        return handlers;
+    }
+
     private static PluginLoadReport Failure(string message, double elapsedMs) => new()
     {
         Success = false,
@@ -348,162 +354,80 @@ internal sealed class PluginHost
         DurationMs = elapsedMs,
     };
 
-    /// <summary>
-    /// 卸载插件：释放插件实例、清空宿主引用、清理 WinRT 缓存中的插件委托、卸载加载上下文。
-    /// 本方法只请求卸载并返回上下文弱引用，是否真正回收要由调用方在栈帧退出后调用 <see cref="WaitForCollection"/> 验证。
-    /// 调用前宿主必须已经结束该插件的所有布局并清空命令索引中的引用。
-    /// Unloads the plugin: disposes the instance, clears host references, removes plugin delegates from the WinRT cache, and unloads the load context.
-    /// This method only requests the unload and returns a weak reference to the context; the caller must verify collection with <see cref="WaitForCollection"/> after its stack frame exits.
-    /// The host must have closed all layouts of the plugin and cleared references in the command index beforehand.
-    /// </summary>
-    /// <param name="logger">
-    /// 日志记录器。
-    /// Logger.
-    /// </param>
-    /// <param name="disposeTimeout">
-    /// 释放超时，超时后继续卸载并记录告警。
-    /// Disposal timeout; unloading continues after it expires and a warning is logged.
-    /// </param>
-    /// <param name="contextReference">
-    /// 加载上下文的弱引用，供调用方在栈帧退出后检查回收。
-    /// Weak reference to the load context, so the caller can check collection after its stack frame exits.
-    /// </param>
-    /// <returns>
-    /// 卸载结果。
-    /// The unload result.
-    /// </returns>
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    public PluginUnloadReport Unload(ILogger logger, TimeSpan disposeTimeout, out WeakReference? contextReference)
+    // DisposeAsync may block before returning its ValueTask. Include that work in the timeout.
+    internal static async Task DisposeInstanceAsync(IPlugin plugin, TimeSpan timeout)
+    {
+        var disposal = Task.Run(() => plugin.DisposeAsync().AsTask());
+        try
+        {
+            await disposal.WaitAsync(timeout).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            _ = ObserveLateDisposalAsync(disposal);
+            throw;
+        }
+    }
+
+    private static async Task ObserveLateDisposalAsync(Task disposal) =>
+        await disposal.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+    /// <summary>释放插件和共享缓存，仅保留加载上下文的弱引用供诊断。</summary>
+    internal async Task<PluginUnloadReport> UnloadAsync(ILogger logger, TimeSpan disposeTimeout)
     {
         var stopwatch = Stopwatch.StartNew();
-        var notes = new List<string>();
+        IPlugin? plugin;
+        PluginLoadContext? context;
         lock (_loadGate)
-            _abandoned = true;
-
-        Assembly? pluginAssembly = null;
-        if (_plugin is not null)
         {
-            pluginAssembly = _plugin.GetType().Assembly;
+            _abandoned = true;
+            plugin = _plugin;
+            context = _context;
+            _plugin = null;
+            _context = null;
+        }
 
-            Task? disposal = null;
+        string? warning = null;
+        if (plugin is not null)
+        {
             try
             {
-                disposal = _plugin.DisposeAsync().AsTask();
-                if (!disposal.Wait(disposeTimeout))
-                {
-                    notes.Add(Strings.host_dispose_timeout.CurrentValue);
-                    logger.LogWarning("插件 DisposeAsync 超时（{Timeout}）。", disposeTimeout);
-                }
+                await DisposeInstanceAsync(plugin, disposeTimeout).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                warning = Strings.host_dispose_timeout.CurrentValue;
+                logger.LogWarning("插件 DisposeAsync 超时（{Timeout}）。", disposeTimeout);
             }
             catch (Exception ex)
             {
-                notes.Add(string.Format(Strings.host_dispose_failed.CurrentValue, ex.GetBaseException().Message));
+                warning = string.Format(Strings.host_dispose_failed.CurrentValue, ex.GetBaseException().Message);
                 logger.LogWarning(ex, "插件 DisposeAsync 抛出异常。");
             }
-            finally
-            {
-                disposal = null;
-            }
+
+            var released = WinRtCacheCleaner.ReleaseDelegatesFrom(plugin.GetType().Assembly);
+            if (released > 0)
+                logger.LogDebug("已清理 WinRT 缓存中的 {Count} 个插件委托。", released);
         }
 
-        _handlers = null;
-        _plugin = null;
-        _pluginContext = null;
-
-        // 移除 CsWinRT 静态缓存中的插件委托，否则加载上下文无法回收。
-        // Removes the plugin delegates from the CsWinRT static cache; otherwise the load context cannot be collected.
-        var released = WinRtCacheCleaner.ReleaseDelegatesFrom(pluginAssembly);
-        if (released > 0)
+        WeakReference? reference = null;
+        if (context is not null)
         {
-            logger.LogDebug("已清理 WinRT 缓存中的 {Count} 个插件委托。", released);
+            var released = SharedEchoesCleanup.Release(context);
+            if (released > 0)
+                logger.LogDebug("已清理共享 Echoes 中的 {Count} 个插件本地化条目。", released);
+
+            reference = new WeakReference(context, trackResurrection: true);
+            context.Unload();
+            logger.LogInformation("插件卸载已请求，耗时 {Elapsed:0} 毫秒。", stopwatch.Elapsed.TotalMilliseconds);
         }
-
-        pluginAssembly = null;
-
-        PluginLoadContext? context = _context;
-        _context = null;
-        contextReference = null;
-
-        if (context is null)
-        {
-            stopwatch.Stop();
-            return new PluginUnloadReport
-            {
-                Success = true,
-                Message = Strings.host_not_loaded.CurrentValue,
-                Duration = stopwatch.Elapsed,
-            };
-        }
-
-        var releasedLocalization = SharedEchoesCleanup.Release(context);
-        if (releasedLocalization > 0)
-        {
-            logger.LogDebug("已清理共享 Echoes 中的 {Count} 个插件本地化条目。", releasedLocalization);
-        }
-
-        contextReference = UnloadContext(ref context);
-        stopwatch.Stop();
-
-        var message = notes.Count == 0
-            ? Strings.host_unload_requested.CurrentValue
-            : string.Join(LocalizationText.SentenceSeparator, notes);
-
-        logger.LogInformation("插件卸载已请求，耗时 {Elapsed:0} 毫秒。", stopwatch.Elapsed.TotalMilliseconds);
 
         return new PluginUnloadReport
         {
-            Success = true,
-            Message = message,
+            Success = warning is null,
+            Message = warning ?? (reference is null ? Strings.host_not_loaded.CurrentValue : Strings.host_unload_requested.CurrentValue),
             Duration = stopwatch.Elapsed,
+            ContextReference = reference,
         };
-    }
-
-    /// <summary>
-    /// 卸载加载上下文并返回弱引用。必须与 <see cref="WaitForCollection"/> 分开，
-    /// 否则本方法栈帧中的临时引用会让上下文在 GC 时仍然可达。
-    /// Unloads the load context and returns a weak reference. This must stay separate from <see cref="WaitForCollection"/>,
-    /// otherwise the temporary reference in this stack frame keeps the context reachable during GC.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference UnloadContext(ref PluginLoadContext? context)
-    {
-        var weak = new WeakReference(context, trackResurrection: true);
-        context!.Unload();
-        context = null;
-        return weak;
-    }
-
-    /// <summary>
-    /// 等待加载上下文被回收：每轮执行一次完整 GC 并等待终结器，最多 <paramref name="attempts"/> 轮。
-    /// 必须在调用 <see cref="Unload"/> 的方法返回之后再调用，否则卸载方法栈帧中的引用会阻止回收。
-    /// Waits for the load context to be collected: each round runs a full GC and waits for finalizers, for at most <paramref name="attempts"/> rounds.
-    /// It must be called after the method that called <see cref="Unload"/> has returned; otherwise references in that stack frame prevent collection.
-    /// </summary>
-    /// <param name="weak">
-    /// 加载上下文的弱引用。
-    /// Weak reference to the load context.
-    /// </param>
-    /// <returns>
-    /// 已回收时为 <see langword="true"/>。
-    /// <see langword="true"/> if the context has been collected.
-    /// </returns>
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    internal static bool WaitForCollection(WeakReference weak, int attempts = 10)
-    {
-        for (var i = 0; i < attempts; i++)
-        {
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
-
-            if (!weak.IsAlive)
-            {
-                return true;
-            }
-
-            Thread.Sleep(15);
-        }
-
-        return !weak.IsAlive;
     }
 }

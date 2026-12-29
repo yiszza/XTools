@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using XTools.Contracts;
 using XTools.Core.Plugins;
 using XTools.Core.Usage;
+using XTools.Localization;
 using Xunit;
 
 namespace XTools.Core.Tests;
@@ -122,6 +123,34 @@ public sealed class PluginLifecycleTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ThrowingHandlerLookupIsReportedAsAFailedUpdate()
+    {
+        await InstallAsync("1.0.0");
+        TestPackage.Write(Source, "2.0.0");
+        var manifest = Path.Combine(Source, "plugin.json");
+        File.WriteAllText(manifest, File.ReadAllText(manifest)
+            .Replace(typeof(PackagePlugin).FullName!, typeof(BrokenLookupPlugin).FullName!));
+
+        var result = await _manager.InstallLocalAsync(Source);
+        Assert.False(result.Success);
+        Assert.Contains("lookup failed", result.Message);
+        AssertActive(_manager, "1.0.0");
+    }
+
+    public sealed class BrokenLookupPlugin : IPlugin
+    {
+        public Task InitializeAsync(IPluginContext context, CancellationToken token) => Task.CompletedTask;
+        public IReadOnlyDictionary<string, ICommandHandler> GetHandlers() => new BrokenLookup();
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+        private sealed class BrokenLookup : Dictionary<string, ICommandHandler>, IReadOnlyDictionary<string, ICommandHandler>
+        {
+            bool IReadOnlyDictionary<string, ICommandHandler>.TryGetValue(string key, out ICommandHandler value) =>
+                throw new InvalidOperationException("lookup failed");
+        }
+    }
+
+    [Fact]
     public async Task ConcurrentStoreInstallsPublishOneVersionWithoutCreatingRollback()
     {
         TestPackage.Write(Source);
@@ -169,6 +198,72 @@ public sealed class PluginLifecycleTests : IAsyncLifetime
             _manager.ExecuteActionAsync(stale, input, _dispatcher, default));
         Assert.Equal(new CommandAction.CopyText("new query"),
             await _manager.ExecuteActionAsync(current, input, _dispatcher, default));
+    }
+
+    [Fact]
+    public void UnloadStatusTracksTheWeakReferenceWithoutPolling()
+    {
+        var context = new WeakReference(this);
+        var report = new PluginUnloadReport
+        {
+            ContextReference = context, Success = true, Message = Strings.host_unload_requested.CurrentValue,
+        };
+        Assert.Equal(Strings.plugin_unload_deferred.CurrentValue, report.Status);
+        context.Target = null;
+        Assert.Equal(Strings.plugin_unload_recycled.CurrentValue, report.Status);
+    }
+
+    [Fact]
+    public void CollectionDoesNotOverwriteDisposalFailure()
+    {
+        var report = new PluginUnloadReport
+        {
+            ContextReference = new WeakReference(this), Success = false, Message = Strings.host_dispose_timeout.CurrentValue,
+        };
+        Assert.Equal(report.Message, report.Status);
+        report.ContextReference.Target = null;
+        Assert.Equal(report.Message, report.Status);
+    }
+
+    [Fact]
+    public async Task DisableKeepsHandlersUntilSettingsAndLayoutHaveDetached()
+    {
+        await InstallAsync("1.0.0");
+        var entry = Assert.Single(_manager.Commands);
+        var closingSettings = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var settings = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var layout = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var closing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _manager.ClosingSettings += _ =>
+        {
+            closingSettings.SetResult();
+            return settings.Task;
+        };
+        _manager.CloseLayoutsAsync = _ =>
+        {
+            closing.SetResult();
+            return layout.Task;
+        };
+
+        var disable = _manager.DisableAsync("sample");
+        try
+        {
+            await closingSettings.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            Assert.False(closing.Task.IsCompleted);
+            Assert.NotNull(entry.Handler);
+            settings.SetResult();
+            await closing.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            Assert.False(disable.IsCompleted);
+            Assert.NotNull(entry.Handler);
+        }
+        finally
+        {
+            settings.TrySetResult();
+            layout.TrySetResult();
+            await disable.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        Assert.Null(entry.Handler);
+        Assert.Empty(_manager.Commands);
     }
 
     [Fact]

@@ -16,14 +16,11 @@ namespace XTools.Core.Plugins;
 /// </summary>
 public sealed partial class PluginManager : IAsyncDisposable
 {
-    private static readonly TimeSpan InitTimeout = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan DisposeTimeout = TimeSpan.FromSeconds(3);
-
     private readonly PluginInvocationService _invocations;
     private readonly AppPaths _paths;
     private readonly ILogger<PluginManager> _logger;
     private readonly UsageTracker _usage;
-    private readonly IUiDispatcher _dispatcher;
+    private readonly PluginRuntimeService _lifecycle;
     private readonly InstalledPluginsStore _store;
     private readonly CommandIndex _index = new();
     private readonly ConcurrentDictionary<string, PluginRuntime> _runtimes = new(StringComparer.Ordinal);
@@ -60,7 +57,7 @@ public sealed partial class PluginManager : IAsyncDisposable
         _paths = paths;
         _logger = logger;
         _usage = usage;
-        _dispatcher = dispatcher;
+        _lifecycle = new PluginRuntimeService(paths, logger, dispatcher);
         _invocations = new PluginInvocationService(logger, _runtimes, AutoDisableAsync);
         _store = new InstalledPluginsStore(paths.InstalledPluginsFile, paths.PluginsDirectory, logger);
     }
@@ -83,13 +80,21 @@ public sealed partial class PluginManager : IAsyncDisposable
     /// Closes all layouts of a plugin. Injected by the host and called by the manager before unloading the plugin.
     /// The callback must switch work to the UI thread and wait until the layouts are released.
     /// </summary>
-    public Func<string, Task>? CloseLayoutsAsync { get; set; }
+    public Func<string, Task>? CloseLayoutsAsync
+    {
+        get => _lifecycle.CloseLayoutsAsync;
+        set => _lifecycle.CloseLayoutsAsync = value;
+    }
 
     /// <summary>
     /// 卸载前等待所有设置页释放。
     /// Waits for all settings pages to close before unloading.
     /// </summary>
-    public event Func<string, Task>? ClosingSettings;
+    public event Func<string, Task>? ClosingSettings
+    {
+        add => _lifecycle.ClosingSettings += value;
+        remove => _lifecycle.ClosingSettings -= value;
+    }
 
     /// <summary>
     /// 在 UI 线程获取已加载插件的可选设置布局。
@@ -115,7 +120,7 @@ public sealed partial class PluginManager : IAsyncDisposable
     /// 最近一次卸载的加载上下文弱引用，供诊断使用。
     /// Weak reference to the most recently unloaded load context, for diagnostics.
     /// </summary>
-    public WeakReference? LastUnloadedContext { get; private set; }
+    public WeakReference? LastUnloadedContext => _lifecycle.LastUnloadedContext;
 
     /// <summary>
     /// 诊断：索引中仍持有处理器的命令数量。
@@ -127,7 +132,7 @@ public sealed partial class PluginManager : IAsyncDisposable
     /// 诊断：最近一次卸载的插件实例弱引用。
     /// Diagnostic: weak reference to the most recently unloaded plugin instance.
     /// </summary>
-    public WeakReference? LastUnloadedPluginReference { get; private set; }
+    public WeakReference? LastUnloadedPluginReference => _lifecycle.LastUnloadedPluginReference;
 
     /// <summary>
     /// 初始化：处理待删除目录，加载全部已启用扩展。
@@ -165,7 +170,7 @@ public sealed partial class PluginManager : IAsyncDisposable
                     continue;
                 }
 
-                await LoadRuntimeAsync(runtime, cancellationToken).ConfigureAwait(false);
+                await _lifecycle.LoadAsync(runtime).ConfigureAwait(false);
             }
 
             RebuildIndex();
@@ -238,10 +243,10 @@ public sealed partial class PluginManager : IAsyncDisposable
             // Enabling an already loaded plugin would create a second ALC and instance; unload before loading again.
             if (runtime.Host is not null || runtime.BuiltinPlugin is not null)
             {
-                await UnloadRuntimeAsync(runtime).ConfigureAwait(false);
+                await _lifecycle.UnloadAsync(runtime).ConfigureAwait(false);
             }
 
-            await LoadRuntimeAsync(runtime, CancellationToken.None).ConfigureAwait(false);
+            await _lifecycle.LoadAsync(runtime).ConfigureAwait(false);
             RebuildIndex();
         }
         finally
@@ -275,7 +280,7 @@ public sealed partial class PluginManager : IAsyncDisposable
             }
 
             await _store.SetEnabledAsync(runtime.Record, false).ConfigureAwait(false);
-            await UnloadRuntimeAsync(runtime).ConfigureAwait(false);
+            await _lifecycle.UnloadAsync(runtime).ConfigureAwait(false);
             RebuildIndex();
         }
         finally
@@ -308,10 +313,10 @@ public sealed partial class PluginManager : IAsyncDisposable
                 return;
             }
 
-            await UnloadRuntimeAsync(runtime).ConfigureAwait(false);
+            await _lifecycle.UnloadAsync(runtime).ConfigureAwait(false);
             if (runtime.Record.Enabled)
             {
-                await LoadRuntimeAsync(runtime, CancellationToken.None).ConfigureAwait(false);
+                await _lifecycle.LoadAsync(runtime).ConfigureAwait(false);
             }
 
             RebuildIndex();
@@ -478,7 +483,7 @@ public sealed partial class PluginManager : IAsyncDisposable
                     return;
                 }
 
-                await UnloadRuntimeAsync(runtime).ConfigureAwait(false);
+                await _lifecycle.UnloadAsync(runtime).ConfigureAwait(false);
                 runtime.Record.Enabled = false;
                 RebuildIndex();
                 try
@@ -508,52 +513,6 @@ public sealed partial class PluginManager : IAsyncDisposable
         {
             _logger.LogError(ex, "自动禁用扩展 {PluginId} 时发生错误。", runtime.Record.Id);
         }
-    }
-
-    /// <summary>
-    /// M1 诊断：不经过索引与运行时状态，直接加载并卸载一个插件目录。
-    /// M1 diagnostic: loads and unloads a plugin directory directly, bypassing the index and runtime state.
-    /// </summary>
-    /// <param name="pluginDirectory">
-    /// 插件目录。
-    /// Plugin directory.
-    /// </param>
-    /// <returns>
-    /// 卸载结果说明。
-    /// Unload result message.
-    /// </returns>
-    public async Task<string> RunRawUnloadProbeAsync(string pluginDirectory)
-    {
-        var loaded = ManifestLoader.Load(pluginDirectory, AppInfo.HostSemVer);
-        if (!loaded.IsValid || loaded.Descriptor is null)
-        {
-            return string.Format(
-                Strings.plugin_manifest_invalid.CurrentValue,
-                string.Join(LocalizationText.SentenceSeparator, loaded.Errors));
-        }
-
-        var host = new PluginHost();
-        var report = await host
-            .LoadAsync(loaded.Descriptor, _paths.GetPluginDataDirectory(loaded.Descriptor.Id), AppInfo.HostVersion, _dispatcher, _logger, InitTimeout)
-            .ConfigureAwait(false);
-
-        if (!report.Success)
-        {
-            return string.Format(Strings.plugin_load_failed.CurrentValue, report.Error);
-        }
-
-        report.ClearReferences();
-        report = null!;
-        var unload = host.Unload(_logger, DisposeTimeout, out var weak);
-        if (weak is null)
-        {
-            return unload.Message;
-        }
-
-        var collected = PluginHost.WaitForCollection(weak);
-        return collected
-            ? Strings.plugin_unload_recycled.CurrentValue
-            : Strings.plugin_unload_deferred.CurrentValue;
     }
 
     /// <summary>
@@ -634,7 +593,7 @@ public sealed partial class PluginManager : IAsyncDisposable
             State = runtime.State,
             Error = runtime.Error,
             LoadDurationMs = runtime.LoadDurationMs,
-            LastUnloadResult = runtime.LastUnloadResult,
+            LastUnloadResult = runtime.LastUnload?.Status,
             IntegrityWarning = runtime.IntegrityWarning,
             PreviousVersion = runtime.Record.PreviousVersion,
             FailureCount = runtime.FailureCount,
@@ -657,7 +616,7 @@ public sealed partial class PluginManager : IAsyncDisposable
         {
             foreach (var runtime in _runtimes.Values)
             {
-                await UnloadRuntimeAsync(runtime).ConfigureAwait(false);
+                await _lifecycle.UnloadAsync(runtime).ConfigureAwait(false);
             }
 
             _runtimes.Clear();
