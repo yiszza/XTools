@@ -1,0 +1,26 @@
+<div class="xt-grid-cell-9">
+    <div class="@TileClass" aria-label="@Title" @onclick="() => Activate(Item)" @onpointerenter="() => Hover(true)" @onpointerleave="() => Hover(false)">
+        <div class="@(Item.HasImage ? "xt-tile-icon" : "xt-tile-icon xt-tile-icon-well")">
+            @if (Item.Image is { } img)
+            {
+                <img src="@img" class="xt-tile-img" alt="" />
+            }
+            else if (FallbackIcon.Length > 0 && Item is HomeItemViewModel { Entry: not null })
+            {
+                <img src="@FallbackIcon" class="xt-tile-img" alt="" />
+            }
+            else
+            {
+                <text class="@(Item.HasEmoji ? "xt-tile-glyph emoji" : "xt-tile-glyph")">@(Item.HasEmoji ? Item.Emoji : Item.Glyph)</text>
+            }
+        </div>
+        <text class="xt-tile-label">@Title</text>
+    </div>
+</div>
+
+@code {
+    public IconCarrierViewModel Item { get; set; } = null!;
+    public string Title { get; set; } = "";
+    public string FallbackIcon { get; set; } = "";
+    public Action<IconCarrierViewModel> Activate { get; set; } = null!;
+}

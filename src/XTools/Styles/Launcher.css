@@ -1,0 +1,17 @@
+.xt-home-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; box-sizing: border-box; }
+.xt-home-stack { flex-shrink: 0; padding: 6px 18px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; }
+.xt-home-heading { margin: 4px 3px 0 3px; font-size: 12.5px; font-weight: 600; color: var(--xt-secondary); letter-spacing: 0.3px; }
+.xt-grid-row-9 { display: flex; flex-direction: row; flex-wrap: nowrap; width: 100%; }
+.xt-grid-cell-9 { width: 11.1111%; flex-shrink: 0; box-sizing: border-box; padding: 1px; }
+.xt-tile { height: 84px; padding: 7px 2px 3px 2px; border-radius: 8px; border: 1px solid transparent; background-color: transparent; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; box-sizing: border-box; }
+.xt-tile:hover, .xt-tile.is-hovered { background-color: var(--xt-hover); }
+.xt-tile.is-selected { background-color: var(--xt-accent-soft); border-color: var(--xt-accent-border); }
+.xt-tile-icon { width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
+.xt-tile-icon-well { border: 1px solid var(--xt-line); background-color: var(--xt-well); }
+.xt-tile-img { width: 40px; height: 40px; object-fit: contain; }
+.xt-tile-glyph { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 22px; color: var(--xt-secondary); }
+.xt-tile-glyph.emoji { font-family: "Segoe UI Emoji"; font-size: 26px; }
+.xt-tile-label { width: 72px; height: 28px; max-height: 28px; font-size: 11.5px; line-height: 14px; color: var(--xt-secondary); text-align: center; white-space: normal; overflow: hidden; text-overflow: ellipsis; }
+.xt-search-results { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.xt-command-strip { margin: 8px 10px 0 10px; flex-shrink: 0; }
+.xt-cmd-tile { height: 84px; width: 78px; max-width: 100%; margin: 0 auto; }

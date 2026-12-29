@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using XTools.Contracts;
 using XTools.Core.Apps;
 using XTools.Core.Search;
+using XTools.Core.Usage;
 using XTools.Localization;
 using XTools.Platform;
 
@@ -19,9 +20,6 @@ public sealed partial class MainViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSearchResultsVisible))]
     private bool _isHomeVisible = true;
-
-    [ObservableProperty]
-    private double _homeContentHeight = 220;
 
     /// <summary>
     /// 首页“最近使用”网格入口。
@@ -68,76 +66,62 @@ public sealed partial class MainViewModel
             return;
         }
 
-        var candidates = new List<HomeCandidate>();
+        var usage = _usage.Snapshot();
+        var used = new List<(HomeCandidate Item, UsageSnapshot Usage)>();
+        var unused = new List<HomeCandidate>(MaxRecentItems);
+
+        void Add(HomeCandidate candidate)
+        {
+            if (usage.TryGetValue(candidate.Key, out var stats) && stats.LastUsed.HasValue)
+                used.Add((candidate, stats));
+            else if (unused.Count < MaxRecentItems)
+                unused.Add(candidate);
+        }
+
         foreach (var entry in _plugins.Commands)
         {
             if (entry.ReturnType != CommandReturnType.Results)
             {
-                candidates.Add(new HomeCandidate(entry.Key, entry.Name, entry, null, entry.IconPath));
+                Add(new HomeCandidate(entry.Key, entry.Name, entry, null, entry.IconPath));
             }
         }
 
         foreach (var app in _appShortcuts.GetEntries())
         {
-            candidates.Add(new HomeCandidate(app.Key, app.Name, null, app.Path, app.IconPath));
+            Add(new HomeCandidate(app.Key, app.Name, null, app.Path, app.IconPath));
         }
 
-        var used = new List<HomeCandidate>();
-        var unused = new List<HomeCandidate>();
-        foreach (var candidate in candidates)
+        used.Sort(static (left, right) =>
         {
-            (_usage.GetLastUsed(candidate.Key) is not null ? used : unused).Add(candidate);
-        }
+            var byTime = Nullable.Compare(right.Usage.LastUsed, left.Usage.LastUsed);
+            if (byTime != 0) return byTime;
+            var byCount = right.Usage.Count.CompareTo(left.Usage.Count);
+            return byCount != 0 ? byCount : string.Compare(left.Item.Name, right.Item.Name, StringComparison.CurrentCulture);
+        });
 
-        used.Sort(CompareHomeCandidates);
-        var pool = used.Take(MaxRecentItems).ToList();
+        var pool = used.Take(MaxRecentItems).Select(candidate => candidate.Item).ToList();
         pool.AddRange(unused.Take(MaxRecentItems - pool.Count).OrderBy(item => item.Name, StringComparer.CurrentCulture));
-        Replace(RecentItems, pool.Select(CreateHomeItem).ToList());
+        SyncItems(RecentItems, pool.ConvertAll(GetOrCreateHomeItem));
 
         _homeIndex = Math.Clamp(_homeIndex, 0, Math.Max(0, RecentItems.Count - 1));
         SetHomeSelected(_homeIndex);
-
-        // 两行网格的实测高度：上下内边距 18 + 标题 19 + 间距 8 + 两行图标 172 + 余量 19。
-        // 少给十几像素会让 ScrollViewer 常驻滚动条，滚动条又挤掉一列，最终多出一行并裁掉标签。
-        // Measured two-row height: 18 padding + 19 header + 8 spacing + 172 for two icon rows + 19 slack.
-        // A few pixels short makes the scrollbar permanent, which steals a column, adds a row, and clips the labels.
-        HomeContentHeight = 236;
     }
 
-    private int CompareHomeCandidates(HomeCandidate left, HomeCandidate right)
+    private HomeItemViewModel GetOrCreateHomeItem(HomeCandidate candidate)
     {
-        var lastLeft = _usage.GetLastUsed(left.Key);
-        var lastRight = _usage.GetLastUsed(right.Key);
-        if (lastLeft.HasValue != lastRight.HasValue)
+        foreach (var item in RecentItems)
         {
-            return lastLeft.HasValue ? -1 : 1;
+            if (item.Entry == candidate.Entry && item.Key == candidate.Key && item.Title == candidate.Name &&
+                item.LaunchPath == candidate.LaunchPath && item.IconPath == candidate.IconPath)
+                return item;
         }
 
-        if (lastLeft.HasValue)
-        {
-            var byTime = lastRight!.Value.CompareTo(lastLeft.Value);
-            if (byTime != 0)
-            {
-                return byTime;
-            }
-        }
-
-        var byCount = _usage.GetCount(right.Key).CompareTo(_usage.GetCount(left.Key));
-        return byCount != 0
-            ? byCount
-            : string.Compare(left.Name, right.Name, StringComparison.CurrentCulture);
-    }
-
-    private HomeItemViewModel CreateHomeItem(HomeCandidate candidate) =>
-        candidate.Entry is { } entry
+        return candidate.Entry is { } entry
             ? HomeItemViewModel.FromCommand(entry, _icons)
             : HomeItemViewModel.FromApp(
-                new AppShortcut(
-                    candidate.Key,
-                    candidate.Name,
-                    candidate.LaunchPath!,
-                    candidate.IconPath ?? candidate.LaunchPath!),
+                new AppShortcut(candidate.Key, candidate.Name, candidate.LaunchPath!, candidate.IconPath!),
                 _icons);
+    }
 
     private void SetHomeSelected(int index)
     {
@@ -145,23 +129,6 @@ public sealed partial class MainViewModel
         for (var i = 0; i < RecentItems.Count; i++)
         {
             RecentItems[i].IsSelected = i == index;
-        }
-    }
-
-    /// <summary>
-    /// 把首页某个入口设为键盘选中项。
-    /// Sets a home page entry as the keyboard selection.
-    /// </summary>
-    /// <param name="item">
-    /// 首页入口。
-    /// Home page entry.
-    /// </param>
-    public void SelectHomeItem(HomeItemViewModel item)
-    {
-        var index = RecentItems.IndexOf(item);
-        if (index >= 0)
-        {
-            SetHomeSelected(index);
         }
     }
 

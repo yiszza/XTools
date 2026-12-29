@@ -152,7 +152,6 @@ public sealed partial class MainViewModel : ObservableObject
         _lastGroups = [];
         _expandedGroups.Clear();
         _rowCache.Clear();
-        _stripCache.Clear();
         _homeIndex = 0;
         _icons.Trim();
     }

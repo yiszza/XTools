@@ -1,4 +1,3 @@
-using Avalonia.Media;
 using XTools.Contracts;
 using XTools.Core.Search;
 using XTools.Platform;
@@ -23,6 +22,7 @@ public sealed class HomeItemViewModel : IconCarrierViewModel
         Title = title;
         Entry = entry;
         LaunchPath = launchPath;
+        IconPath = iconPath;
         Glyph = entry is null ? "\uE7C3" : entry.ReturnType switch
         {
             CommandReturnType.Ui => "\uE7C3",
@@ -103,4 +103,6 @@ public sealed class HomeItemViewModel : IconCarrierViewModel
     /// App shortcut path; <see langword="null"/> for a command entry.
     /// </summary>
     public string? LaunchPath { get; }
+
+    internal string? IconPath { get; }
 }

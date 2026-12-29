@@ -1,4 +1,3 @@
-using Avalonia.Headless.XUnit;
 using XTools.Contracts;
 using XTools.Core.Manifest;
 using XTools.Core.Settings;
@@ -74,7 +73,70 @@ public sealed class CommandActivationTests
         Assert.Equal(new CommandAction.CopyText(expected), Assert.Single(actions.Applied));
     }
 
-    [AvaloniaFact]
+    [Fact]
+    public async Task CommandStripOnlyMaterializesVisibleCommandsAndReusesThem()
+    {
+        await using var env = new UiTestEnvironment();
+        await RegisterManyCommandsAsync(env);
+        var vm = env.ViewModel;
+        await vm.AddPastedInputAsync(LauncherInput.FromText("query"));
+        var visible = vm.TopItems.ToArray();
+        Assert.Equal(9, visible.Length);
+        Assert.Equal(visible, vm.CommandItems);
+        await vm.RefreshAsync();
+        Assert.Equal(visible, vm.TopItems);
+        await vm.AddPastedInputAsync(LauncherInput.FromText("query 29"));
+        Assert.Equal("command-29", vm.TopItems[0].Entry.CommandId);
+    }
+
+    [Fact]
+    public async Task HomeRefreshKeepsUnchangedTilesAndSelection()
+    {
+        await using var env = new UiTestEnvironment();
+        await RegisterManyCommandsAsync(env);
+        var vm = env.ViewModel;
+        await vm.InitializeAsync();
+        vm.MoveHomeSelection(1, 0);
+        var tiles = vm.RecentItems.ToArray();
+        Assert.Equal(18, tiles.Length);
+        var changes = 0;
+        vm.RecentItems.CollectionChanged += (_, _) => changes++;
+
+        await vm.AddPastedInputAsync(LauncherInput.FromText("query"));
+        vm.ClearAll();
+        await vm.RefreshAsync();
+
+        Assert.True(vm.IsHomeVisible);
+        Assert.Equal(0, changes);
+        Assert.Equal(tiles, vm.RecentItems);
+        Assert.Same(tiles[1], Assert.Single(vm.RecentItems, item => item.IsSelected));
+    }
+
+    private static async Task RegisterManyCommandsAsync(UiTestEnvironment env)
+    {
+        var commands = Enumerable.Range(0, 30).Select(i => new CommandDefinition
+        {
+            Id = $"command-{i}", Name = $"query {i}", ReturnType = CommandReturnType.Action,
+            Match = new MatchRule { InputTypes = [InputType.Text], Keywords = ["query"] },
+        }).ToArray();
+        await env.Plugins.RegisterBuiltinAsync(new PluginDescriptor
+        {
+            Manifest = new PluginManifest { Id = "test", Name = "Test", Version = "1.0.0" },
+            Directory = env.Root, EntryAssemblyPath = string.Empty, Commands = commands,
+        }, new ManyCommandsPlugin(commands));
+    }
+
+    private sealed class ManyCommandsPlugin(CommandDefinition[] commands) : IPlugin, IActionCommandHandler
+    {
+        public Task InitializeAsync(IPluginContext context, CancellationToken token) => Task.CompletedTask;
+        public IReadOnlyDictionary<string, ICommandHandler> GetHandlers() =>
+            commands.ToDictionary(command => command.Id, _ => (ICommandHandler)this);
+        public Task<CommandAction> ExecuteAsync(CommandContext context, LauncherInput input) =>
+            Task.FromResult<CommandAction>(new CommandAction.Hide());
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    [Fact]
     public async Task 多行文本输入块把完整文本交给命令()
     {
         await using var env = new UiTestEnvironment();
@@ -106,7 +168,7 @@ public sealed class CommandActivationTests
         Assert.Equal(new CommandAction.CopyText(text), Assert.Single(actions.Applied));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task AnEditInvalidatesThePreviousResultBeforeDebounceRuns()
     {
         await using var env = new UiTestEnvironment();
@@ -136,7 +198,7 @@ public sealed class CommandActivationTests
         Assert.Equal(new CommandAction.CopyText("que/item"), Assert.Single(actions.Applied));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task RemovingAHotkeyPersistsUntilResetAndConflictsKeepThePreviousValue()
     {
         await using var env = new UiTestEnvironment();

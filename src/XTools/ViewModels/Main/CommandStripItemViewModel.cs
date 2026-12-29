@@ -39,6 +39,7 @@ public sealed class CommandStripItemViewModel : TopItemViewModel
             string.Equals(entry.CommandId, "websearch", StringComparison.Ordinal))
         {
             Emoji = "🔍";
+            return;
         }
 
         _ = LoadIconAsync(icons, null, entry.IconPath, 40);
