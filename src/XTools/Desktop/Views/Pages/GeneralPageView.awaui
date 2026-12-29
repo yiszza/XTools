@@ -1,0 +1,114 @@
+<div class="xt-page-body">
+    <div class="xt-card">
+        <SettingRow Title="@Strings.general_theme_title.CurrentValue" Desc="@Strings.general_theme_desc.CurrentValue">
+            <div class="xt-combo">
+                <ComboBox ItemsSource="@Vm.ThemeOptions" SelectedIndex="@Vm.ThemeIndex" SelectedIndexChanged="OnThemeSelected" />
+            </div>
+        </SettingRow>
+        <SettingRow Title="@Strings.general_accent_title.CurrentValue" Desc="@Strings.general_accent_desc.CurrentValue" Glyph="&#xE790;">
+            <div class="xt-palette-group">
+                <Button Id="custom-accent" class="@CustomAccentButtonClass" @onclick="OpenCustomAccent">
+                    <text class="xt-symbol">&#xE9E9;</text><text>@Strings.general_accent_custom.CurrentValue</text>
+                </Button>
+                <AccentWheel Accent="@DesktopTheme.Current.Accent" Surface="@DesktopTheme.Current.Card" Divider="@DesktopTheme.Current.Line" OnChoose="OnWheelColor" />
+            </div>
+        </SettingRow>
+        <SettingRow Title="@Strings.general_language_title.CurrentValue" Desc="@Strings.general_language_desc.CurrentValue" Last="true">
+            <div class="xt-combo">
+                <ComboBox ItemsSource="@Vm.LanguageOptions" SelectedIndex="@Vm.LanguageIndex" SelectedIndexChanged="OnLanguageSelected" />
+            </div>
+        </SettingRow>
+    </div>
+
+    <div class="xt-card">
+        <SettingRow Title="@Strings.general_opacity_title.CurrentValue" Desc="@Strings.general_opacity_desc.CurrentValue">
+            <div class="xt-row xt-shrink0">
+                <div class="xt-slider-slot">
+                    <Slider Minimum="55" Maximum="100" Value="@Vm.OpacityPercent" ValueChanged="OnOpacityChanged" />
+                </div>
+                <text class="xt-opacity-value">@Vm.OpacityText</text>
+            </div>
+        </SettingRow>
+        <SettingRow Title="@Strings.general_hide_title.CurrentValue" Desc="@Strings.general_hide_desc.CurrentValue">
+            <ToggleSwitch IsChecked="@Vm.HideOnDeactivate" IsCheckedChanged="OnHideChanged" />
+        </SettingRow>
+        <SettingRow Title="@Strings.general_startup_title.CurrentValue" Desc="@Strings.general_startup_desc.CurrentValue" Last="true">
+            <ToggleSwitch IsChecked="@Vm.RunAtStartup" IsCheckedChanged="OnStartupChanged" />
+        </SettingRow>
+    </div>
+
+    <div class="xt-card">
+        <SettingRow Title="@Strings.general_hotkey_title.CurrentValue" Desc="@Strings.general_hotkey_desc.CurrentValue">
+            <Button @onclick="OpenHotkey">@Vm.HotkeyDisplay</Button>
+        </SettingRow>
+        <SettingRow Title="@Strings.general_placeholder_title.CurrentValue" Desc="@Strings.general_placeholder_desc.CurrentValue">
+            <div class="xt-placeholder-input">
+                <input class="xt-input" value="@Vm.SearchPlaceholder" placeholder="@Strings.search_placeholder.CurrentValue" @oninput="e => Vm.SearchPlaceholder = e.Value" @onblur="e => Vm.ApplyPlaceholder()" @onsubmit="e => Vm.ApplyPlaceholder()" />
+            </div>
+        </SettingRow>
+        <SettingRow Title="@Strings.general_auto_paste_title.CurrentValue" Desc="@Strings.general_auto_paste_desc.CurrentValue" Last="true">
+            <div class="xt-combo">
+                <ComboBox ItemsSource="@Vm.AutoPasteOptions" SelectedIndex="@Vm.AutoPasteIndex" SelectedIndexChanged="OnAutoPasteSelected" />
+            </div>
+        </SettingRow>
+    </div>
+
+    <div class="xt-card">
+        <SettingRow Title="@Strings.general_clipboard_title.CurrentValue" Desc="@Strings.general_clipboard_desc.CurrentValue" Last="true">
+            <div class="xt-row xt-shrink0 xt-clipboard-controls">
+                <Button @onclick="ClearClipboard">@Strings.general_clipboard_clear.CurrentValue</Button>
+                <ToggleSwitch IsChecked="@Vm.ClipboardHistoryEnabled" IsCheckedChanged="OnClipboardChanged" />
+            </div>
+        </SettingRow>
+    </div>
+
+    <text class="xt-muted">@Strings.general_hint.CurrentValue</text>
+    @if (!string.IsNullOrEmpty(Vm.StatusMessage))
+    {
+        <text class="xt-accent-ink xt-muted">@Vm.StatusMessage</text>
+    }
+
+    @if (_picker)
+    {
+        <div class="xt-accent-popover-backdrop" @onclick="CloseCustomAccent">
+            <div class="xt-accent-popover-card" @onclick="StopBubble">
+                <div class="xt-accent-preview-wrap">
+                    <div class="xt-accent-preview" @ref="_previewRef"></div>
+                    <div class="xt-col xt-grow">
+                        <text class="xt-card-title-sm">@Strings.accent_custom_title.CurrentValue</text>
+                        <text class="xt-row-desc">@Strings.accent_custom_desc.CurrentValue</text>
+                    </div>
+                </div>
+                <div class="xt-slider-row">
+                    <text class="xt-slider-label">@Strings.accent_custom_hex.CurrentValue</text>
+                    <div class="xt-slider-grow">
+                        <input class="xt-input xt-input-mono" value="@_custom" placeholder="#RRGGBB" @oninput="OnHexInput" @onsubmit="e => CommitHex()" />
+                    </div>
+                </div>
+                <div class="xt-slider-row">
+                    <text class="xt-slider-label">@Strings.accent_custom_hue.CurrentValue</text>
+                    <div class="xt-slider-grow"><Slider Minimum="0" Maximum="360" Value="@(_hsv.Hue * 360)" ValueChanged="OnHueChanged" /></div>
+                    <text class="xt-slider-value">@($"{Math.Round(_hsv.Hue * 360):0}°")</text>
+                </div>
+                <div class="xt-slider-row">
+                    <text class="xt-slider-label">@Strings.accent_custom_saturation.CurrentValue</text>
+                    <div class="xt-slider-grow"><Slider Minimum="0" Maximum="100" Value="@(_hsv.Saturation * 100)" ValueChanged="OnSatChanged" /></div>
+                    <text class="xt-slider-value">@($"{Math.Round(_hsv.Saturation * 100):0}%")</text>
+                </div>
+                <div class="xt-slider-row">
+                    <text class="xt-slider-label">@Strings.accent_custom_value.CurrentValue</text>
+                    <div class="xt-slider-grow"><Slider Minimum="0" Maximum="100" Value="@(_hsv.Value * 100)" ValueChanged="OnValChanged" /></div>
+                    <text class="xt-slider-value">@($"{Math.Round(_hsv.Value * 100):0}%")</text>
+                </div>
+                <div class="xt-end">
+                    <Button IsAccent="true" @onclick="CloseCustomAccent">@Strings.common_close.CurrentValue</Button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    public object App { get; set; } = null!;
+    public Action<string>? Navigate { get; set; }
+}

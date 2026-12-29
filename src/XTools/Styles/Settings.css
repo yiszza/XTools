@@ -27,6 +27,18 @@
 .xt-page-heading { font-size: 26px; line-height: 36px; font-weight: 600; color: var(--xt-ink); white-space: normal; }
 .xt-page-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; scrollbar-width: thin; scrollbar-color: #8f8f8f transparent; }
 .xt-page-stack { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
+
+.xt-palette-group { display: flex; flex-direction: row; align-items: center; gap: 12px; flex-shrink: 0; }
+.aw-button.xt-custom-accent-btn { padding: 6px 12px; min-height: 32px; font-size: 13px; }
+.xt-accent-popover-backdrop { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 30; background-color: transparent; }
+.xt-accent-popover-card { position: absolute; width: 316px; right: 28px; top: 246px; background-color: var(--xt-card); border: 1px solid var(--xt-line); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16); box-sizing: border-box; z-index: 31; }
+.xt-accent-preview { width: 38px; height: 38px; border-radius: 7px; border: 1px solid var(--xt-line); flex-shrink: 0; }
+.xt-accent-preview-wrap { display: flex; align-items: center; gap: 12px; }
+.xt-slider-row { display: flex; flex-direction: row; align-items: center; gap: 10px; }
+.xt-slider-label { min-width: 52px; font-size: 12px; color: var(--xt-secondary); }
+.xt-slider-grow { flex: 1; min-width: 0; }
+.xt-slider-grow .aw-slider { width: 100%; }
+.xt-slider-value { min-width: 40px; font-size: 12px; text-align: right; color: var(--xt-secondary); }
 .xt-toolbar { display: flex; flex-direction: row; align-items: center; gap: 8px; flex-shrink: 0; }
 .xt-toolbar-grow { flex: 1; min-width: 110px; }
 .xt-status-row { display: flex; flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 16px; flex-shrink: 0; padding: 2px 0; }
@@ -40,6 +52,13 @@
 .xt-search-result-row:hover .xt-row-title { color: var(--xt-accent); }
 .xt-search-page { font-size: 12px; color: var(--xt-secondary); max-width: 130px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .xt-toast { position: absolute; right: 20px; bottom: 18px; padding: 11px 14px; background-color: var(--xt-card); border: 1px solid var(--xt-line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14); z-index: 50; max-width: 500px; }
+
+.xt-hotkey-value { min-width: 130px; justify-content: center; }
+.xt-opacity-value { margin-left: 12px; width: 42px; text-align: right; font-size: 13px; color: var(--xt-ink); flex-shrink: 0; }
+.xt-placeholder-input { width: 328px; flex-shrink: 0; overflow: hidden; }
+.xt-placeholder-input .xt-input { font-size: 12px; overflow: hidden; }
+.xt-clipboard-controls { gap: 10px; }
 .xt-card-title-sm { font-weight: 600; font-size: 14px; }
+.xt-accent-btn-custom { border-color: var(--xt-accent); }
 
 .xt-card-padded { padding: 14px 16px; }

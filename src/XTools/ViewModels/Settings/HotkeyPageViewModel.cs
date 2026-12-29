@@ -17,7 +17,6 @@ public sealed partial class HotkeyPageViewModel : ObservableObject
     private readonly Func<IReadOnlyList<CommandEntry>> _entries;
     private readonly Func<string, string, string?>? _bind;
     private readonly Func<string, bool>? _active;
-    private readonly Action? _sync;
     private CommandHotkeyRow? _target;
 
     [ObservableProperty]
@@ -35,13 +34,14 @@ public sealed partial class HotkeyPageViewModel : ObservableObject
         if (_target is not null && !entries.Any(e => e.Key == _target.Key))
             CancelRecording();
 
+        var filter = Filter.Trim();
         Rows = entries.Select(e =>
             {
                 var gesture = overrides.GetValueOrDefault(e.Key, e.Hotkey ?? "") ?? "";
                 return new CommandHotkeyRow(e.Key, e.Name, e.PluginName, gesture,
                     overrides.ContainsKey(e.Key), gesture.Length > 0 && _active?.Invoke(e.Key) == false);
             })
-            .Where(row => row.Matches(Filter.Trim()))
+            .Where(row => row.Matches(filter))
             .OrderByDescending(row => row.Conflict)
             .ThenByDescending(row => row.Bound)
             .ThenBy(row => row.Plugin)
@@ -73,7 +73,6 @@ public sealed partial class HotkeyPageViewModel : ObservableObject
                 settings.CommandHotkeys[row.Key] = gesture;
         });
         CancelRecording();
-        _sync?.Invoke();
         RefreshCommands();
         StatusMessage = Strings.hotkey_updated.CurrentValue;
     }
@@ -91,12 +90,6 @@ public sealed partial class HotkeyPageViewModel : ObservableObject
     private string? _statusMessage;
 
     /// <summary>
-    /// 是否有状态提示。
-    /// Whether a status message is present.
-    /// </summary>
-    public bool HasStatus => !string.IsNullOrWhiteSpace(StatusMessage);
-
-    /// <summary>
     /// 创建热键页视图模型。
     /// Creates the view model for the hotkey page.
     /// </summary>
@@ -110,12 +103,11 @@ public sealed partial class HotkeyPageViewModel : ObservableObject
     /// </param>
     public HotkeyPageViewModel(SettingsService settings, Func<string, string?> applyHotkey,
         Func<IReadOnlyList<CommandEntry>>? entries = null, Func<string, string, string?>? bind = null,
-        Func<string, bool>? active = null, Action? sync = null, string? activeGesture = null)
+        Func<string, bool>? active = null, string? activeGesture = null)
     {
         _entries = entries ?? (() => []);
         _bind = bind;
         _active = active;
-        _sync = sync;
         _settings = settings;
         _applyHotkey = applyHotkey;
         CurrentHotkey = activeGesture ?? settings.Snapshot().Hotkey;
@@ -211,8 +203,6 @@ public sealed partial class HotkeyPageViewModel : ObservableObject
         RecordingText = string.Empty;
         StatusMessage = Strings.hotkey_restored.CurrentValue;
     }
-
-    partial void OnStatusMessageChanged(string? value) => OnPropertyChanged(nameof(HasStatus));
 
     /// <summary>
     /// 语言切换后刷新录制提示。

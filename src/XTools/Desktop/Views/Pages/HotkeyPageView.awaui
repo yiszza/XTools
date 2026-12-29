@@ -1,0 +1,79 @@
+<div class="xt-page-body">
+    <div class="xt-card">
+        <SettingRow Title="@Strings.hotkey_title.CurrentValue" Desc="@Strings.hotkey_desc.CurrentValue" Last="true">
+            <div class="xt-row xt-shrink0 xt-clipboard-controls">
+                <div class="xt-keycap xt-hotkey-value"><text>@Vm.CurrentHotkey</text></div>
+                <Button IsAccent="true" @onclick="BeginMainRecording">@Strings.hotkey_change.CurrentValue</Button>
+                <Button @onclick="RestoreDefault">@Strings.hotkey_restore.CurrentValue</Button>
+            </div>
+        </SettingRow>
+    </div>
+
+    @if (Vm.IsRecording)
+    {
+        <div class="xt-banner">
+            <text class="xt-status-symbol">&#xE765;</text>
+            <text class="xt-row-title xt-grow">@(string.IsNullOrEmpty(Vm.RecordingText) ? Strings.hotkey_recording.CurrentValue : Vm.RecordingText)</text>
+            <Button class="xt-btn-small" @onclick="CancelRecording">@Strings.common_cancel.CurrentValue</Button>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(Vm.StatusMessage))
+    {
+        <text class="@(Vm.StatusMessage == Strings.hotkey_updated.CurrentValue || Vm.StatusMessage == Strings.hotkey_restored.CurrentValue ? "xt-accent-ink xt-muted" : "xt-warning-ink")">@Vm.StatusMessage</text>
+    }
+
+    <text class="xt-section-label">@Strings.hotkey_commands.CurrentValue</text>
+    <div class="xt-shrink0">
+        <input class="xt-input" value="@Vm.Filter" placeholder="@Strings.hotkey_search.CurrentValue" @oninput="OnFilterInput" />
+    </div>
+    <div class="xt-card">
+        @if (Vm.Rows.Count == 0)
+        {
+            <div class="xt-setting-row xt-setting-row-last"><text class="xt-muted">@Strings.plugins_none.CurrentValue</text></div>
+        }
+        else
+        {
+            @for (var i = 0; i < Vm.Rows.Count; i++)
+            {
+                var row = Vm.Rows[i];
+                <SettingRow @key="row.Key" Title="@row.Name" Desc="@(row.Conflict ? row.Plugin + "  ·  " + Strings.hotkey_busy.CurrentValue : row.Plugin)" Last="@(i == Vm.Rows.Count - 1)">
+                    <div class="xt-row xt-shrink0 xt-clipboard-controls">
+                        <text class="xt-muted xt-input-mono">@row.Display</text>
+                        <Button class="xt-btn-small" @onclick="() => BeginRowRecording(row)">@row.EditLabel</Button>
+                        @if (row.Bound)
+                        {
+                            <Button class="xt-btn-small" @onclick="() => RemoveRow(row)">@Strings.hotkey_remove.CurrentValue</Button>
+                        }
+                        @if (row.Modified)
+                        {
+                            <Button class="xt-btn-small" @onclick="() => ResetRow(row)">@Strings.hotkey_restore.CurrentValue</Button>
+                        }
+                    </div>
+                </SettingRow>
+            }
+        }
+    </div>
+
+    <text class="xt-section-label">@Strings.hotkey_section_keys.CurrentValue</text>
+    <div class="xt-card">
+        <SettingRow Title="@Strings.hotkey_toggle_title.CurrentValue" Desc="@Strings.hotkey_toggle_desc.CurrentValue">
+            <text class="xt-input-mono xt-row-title">@Vm.CurrentHotkey</text>
+        </SettingRow>
+        <SettingRow Title="@Strings.hotkey_focus_title.CurrentValue" Desc="@Strings.hotkey_focus_desc.CurrentValue">
+            <text class="xt-input-mono xt-row-title">Tab</text>
+        </SettingRow>
+        <SettingRow Title="@Strings.hotkey_move_title.CurrentValue" Desc="@Strings.hotkey_move_desc.CurrentValue">
+            <text class="xt-input-mono xt-row-title">↑ / ↓</text>
+        </SettingRow>
+        <SettingRow Title="@Strings.hotkey_run_title.CurrentValue" Desc="@Strings.hotkey_run_desc.CurrentValue">
+            <text class="xt-input-mono xt-row-title">Enter</text>
+        </SettingRow>
+        <SettingRow Title="@Strings.hotkey_escape_title.CurrentValue" Last="true">
+            <text class="xt-input-mono xt-row-title">Esc</text>
+        </SettingRow>
+    </div>
+</div>
+
+@code {
+    public object App { get; set; } = null!;
+}
