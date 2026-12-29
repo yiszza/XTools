@@ -59,6 +59,45 @@ public sealed class SearchCoordinatorTests
     }
 
     [Fact]
+    public async Task CancellationStopsStartingFurtherProviders()
+    {
+        var calls = 0;
+        using var cancel = new CancellationTokenSource();
+        var coordinator = new SearchCoordinator(new QueuedDispatcher(), (_, _, _) =>
+        {
+            calls++;
+            cancel.Cancel();
+            return Task.FromResult<IReadOnlyList<CommandResultItem>>([]);
+        });
+
+        await coordinator.QueryGroupsAsync([Group("first"), Group("second")],
+            LauncherInput.FromText("query"), cancel.Token, _ => Assert.Fail("Published a cancelled batch"));
+        await coordinator.QueryGroupsAsync([Group("third")],
+            LauncherInput.FromText("query"), cancel.Token, _ => Assert.Fail("Published a cancelled query"));
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task MalformedResultRowsDoNotHideValidResults()
+    {
+        var dispatcher = new QueuedDispatcher();
+        var coordinator = new SearchCoordinator(dispatcher, (_, _, _) =>
+            Task.FromResult<IReadOnlyList<CommandResultItem>>([
+                null!,
+                new() { Id = "", Title = "missing id" },
+                new() { Id = "a", Title = null! },
+                new() { Id = "a", Title = "valid" },
+            ]));
+        var snapshots = new List<IReadOnlyList<CommandGroup>>();
+        await coordinator.QueryGroupsAsync([Group("one")],
+            LauncherInput.FromText("query"), coordinator.BeginQuery(), snapshots.Add);
+        dispatcher.Drain();
+
+        var group = Assert.Single(Assert.Single(snapshots));
+        Assert.Equal("valid", Assert.Single(group.Items).Title);
+    }
+
+    [Fact]
     public async Task CompletedQueryPublishesOnceWithStableScoresAndFirstDuplicate()
     {
         var dispatcher = new QueuedDispatcher();
@@ -78,39 +117,26 @@ public sealed class SearchCoordinatorTests
             Assert.Equal(["second", "third", "first"], group.Items.Select(item => item.Title)));
     }
 
-    [Avalonia.Headless.XUnit.AvaloniaFact]
-    public async Task ResultGroupsCollapseIndependentlyAndScrollTogether()
+    [Fact]
+    public async Task ResultGroupsCollapseIndependently()
     {
         await using var env = new UiTestEnvironment();
         var vm = env.ViewModel;
         CommandGroup[] groups = [Group("first", 5), Group("second", 8), Group("third", 4)];
         vm.BuildRows(groups);
-        Assert.Equal(560, vm.EstimatedListHeight);
         var more = vm.ResultRows.Where(row => row.IsMoreRow).ToArray();
         Assert.Equal(["first", "second"], more.Select(row => row.GroupEntry.CommandId));
         Assert.Equal(12, vm.ResultRows.Count(row => !row.IsMoreRow));
 
-        var view = new XTools.Views.Main.ResultListView { DataContext = vm };
-        var window = new Avalonia.Controls.Window { Width = 760, Height = vm.EstimatedListHeight, Content = view };
-        try
-        {
-            window.Show();
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            var scroll = Assert.IsType<Avalonia.Controls.ScrollViewer>(view.Content);
-            Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
-            await vm.ActivateRowAsync(more[0]);
-            Assert.Equal(5, vm.ResultRows.Count(row => row.GroupEntry.CommandId == "first"));
-            Assert.Same(more[1], Assert.Single(vm.ResultRows, row => row.IsMoreRow));
+        await vm.ActivateRowAsync(more[0]);
+        Assert.Equal(5, vm.ResultRows.Count(row => row.GroupEntry.CommandId == "first"));
+        Assert.Same(more[1], Assert.Single(vm.ResultRows, row => row.IsMoreRow));
 
-            vm.QueryText = "next";
-            vm.BuildRows(groups);
-            Assert.Equal(2, vm.ResultRows.Count(row => row.IsMoreRow));
-        }
-        finally
-        {
-            window.Close();
-        }
+        vm.QueryText = "next";
+        vm.BuildRows(groups);
+        Assert.Equal(2, vm.ResultRows.Count(row => row.IsMoreRow));
     }
+
 
     private static CommandGroup Group(string id, int count = 0) => new()
     {

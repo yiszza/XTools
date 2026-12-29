@@ -33,6 +33,20 @@ internal sealed class SearchCoordinator(
         CancellationToken token,
         Action<IReadOnlyList<CommandGroup>> publish)
     {
+        if (token.IsCancellationRequested) return;
+        if (groups.Count == 0)
+        {
+            publish([]);
+            return;
+        }
+
+        if (groups.Count == 1)
+        {
+            var group = await QueryGroupAsync(groups[0], input, token).ConfigureAwait(true);
+            if (!token.IsCancellationRequested) publish([group]);
+            return;
+        }
+
         // 合并同一轮的 UI 更新。上一轮排队的回调不能阻塞下一轮的首批结果。
         // Coalesce updates within this query only. An older callback must never block a new query.
         var pending = new CommandGroup?[groups.Count];
@@ -52,6 +66,7 @@ internal sealed class SearchCoordinator(
 
         async Task CompleteGroupAsync(int index)
         {
+            if (token.IsCancellationRequested) return;
             pending[index] = await QueryGroupAsync(groups[index], input, token).ConfigureAwait(true);
             var left = Interlocked.Decrement(ref remaining);
             if (left <= 0 || token.IsCancellationRequested)
@@ -83,13 +98,15 @@ internal sealed class SearchCoordinator(
     {
         try
         {
-            var items = await query(group.Entry, input, token).ConfigureAwait(true);
+            // Normalize async provider results off the UI context. Only publication needs it.
+            var items = await query(group.Entry, input, token).ConfigureAwait(false);
+            if (token.IsCancellationRequested) return group;
 
             return new CommandGroup
             {
                 Entry = group.Entry,
                 Score = group.Score,
-                Items = SortItems(items),
+                Items = SortItems(items, token),
             };
         }
         catch (Exception)
@@ -101,26 +118,33 @@ internal sealed class SearchCoordinator(
     }
 
     private static IReadOnlyList<CommandResultItem> SortItems(
-        IReadOnlyList<CommandResultItem> items
+        IReadOnlyList<CommandResultItem> items, CancellationToken token
     )
     {
+        static bool IsUsable(CommandResultItem? item) =>
+            item is not null && !string.IsNullOrWhiteSpace(item.Id) && !string.IsNullOrWhiteSpace(item.Title);
+
+        if (items.Count == 0) return [];
+        if (items.Count == 1) return IsUsable(items[0]) ? [items[0]] : [];
+
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var unique = new List<CommandResultItem>(items.Count);
+        var lastScore = double.PositiveInfinity;
+        var needsSort = false;
         foreach (var item in items)
         {
-            if (string.IsNullOrEmpty(item.Id) || seen.Add(item.Id))
-            {
-                unique.Add(item);
-            }
+            token.ThrowIfCancellationRequested();
+            if (!IsUsable(item) || !seen.Add(item.Id)) continue;
+
+            unique.Add(item);
+            var score = item.Score ?? double.NegativeInfinity;
+            if (score.CompareTo(lastScore) > 0) needsSort = true;
+            lastScore = score;
         }
 
-        if (unique.Any(item => item.Score.HasValue))
-        {
-            // OrderByDescending 是稳定排序，没有提供 Score 的项保持插件返回顺序。
-            // OrderByDescending is a stable sort; items without a Score keep the order returned by the plugin.
-            return unique.OrderByDescending(item => item.Score ?? double.NegativeInfinity).ToList();
-        }
-
-        return unique;
+        // Preserve provider order for equal scores, including unscored items.
+        return needsSort
+            ? unique.OrderByDescending(item => item.Score ?? double.NegativeInfinity).ToList()
+            : unique;
     }
 }
