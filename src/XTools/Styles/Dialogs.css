@@ -1,3 +1,19 @@
+.xt-dialog-window { width: 100%; height: 100%; display: flex; flex-direction: column; background-color: var(--xt-card); color: var(--xt-ink); position: relative; }
+.xt-dialog-caption { display: flex; flex-direction: row; align-items: center; justify-content: space-between; flex-shrink: 0; padding: 10px 12px 6px 24px; }
+.xt-dialog-title { font-size: 20px; font-weight: 600; color: var(--xt-ink); white-space: normal; }
+.xt-dialog-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 24px; scrollbar-width: thin; box-sizing: border-box; }
+.xt-dialog-actions { background-color: var(--xt-bg); border-top: 1px solid var(--xt-line); padding: 16px 24px; display: flex; flex-direction: row; justify-content: flex-end; gap: 10px; flex-shrink: 0; box-sizing: border-box; }
+.xt-dialog-actions-split { display: flex; flex-direction: row; gap: 10px; flex-shrink: 0; }
+.xt-dialog-actions-split > .cell { flex: 1; }
+.xt-dialog-actions-split .aw-button { width: 100%; }
+
+.xt-confirm-message { font-size: 14px; line-height: 21px; color: var(--xt-ink); white-space: normal; margin: 12px 0 20px; }
+
+.xt-install-summary { background-color: var(--xt-bg); border: 1px solid var(--xt-line); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.xt-install-field { display: flex; flex-direction: row; gap: 14px; align-items: flex-start; }
+.xt-install-field-label { width: 70px; flex-shrink: 0; font-size: 13px; color: var(--xt-secondary); }
+.xt-install-field-value { flex: 1; min-width: 0; font-size: 13px; color: var(--xt-ink); white-space: normal; overflow-wrap: anywhere; word-break: break-all; }
+.xt-install-warning { display: flex; flex-direction: row; gap: 12px; align-items: flex-start; padding: 4px 0 14px; }
 /* Welcome */
 .xt-welcome-window { width: 100%; height: 100%; background-color: var(--xt-card); color: var(--xt-ink); position: relative; display: flex; flex-direction: column; overflow: hidden; }
 .xt-welcome-dismiss { position: absolute; right: 4px; top: 4px; z-index: 20; }
@@ -14,3 +30,19 @@
 .xt-welcome-tip-body { font-size: 13px; color: var(--xt-secondary); line-height: 19px; white-space: normal; margin-top: 2px; }
 .xt-welcome-actions { justify-content: space-between; gap: 8px; }
 .xt-welcome-footer { flex: 1; min-width: 0; font-size: 12px; color: var(--xt-secondary); white-space: normal; }
+
+.xt-install-head { padding: 22px 24px 12px 24px; flex-shrink: 0; }
+.xt-install-title { font-size: 21px; font-weight: 600; color: var(--xt-ink); white-space: normal; }
+.xt-install-icon-box { width: 44px; height: 44px; border-radius: 8px; background-color: var(--xt-card); border: 1px solid var(--xt-line); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 22px; color: var(--xt-accent); font-family: "Segoe Fluent Icons"; }
+.xt-summary-name { font-size: 17px; font-weight: 600; color: var(--xt-ink); white-space: normal; }
+.xt-field-block { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
+.xt-cmd-header { display: flex; flex-direction: row; align-items: center; padding: 4px 0 6px; font-size: 12px; color: var(--xt-secondary); }
+.xt-fw-semibold { font-weight: 600; }
+.xt-leading-22 { line-height: 22px; }
+.xt-wrap-flex { flex-wrap: wrap; }
+.xt-mb-md { margin-bottom: 12px; }
+.xt-mt-md { margin-top: 12px; }
+.xt-divider-spaced { margin: 10px 0 4px; }
+.xt-col-w80 { width: 80px; flex-shrink: 0; }
+.xt-col-w64 { width: 64px; flex-shrink: 0; text-align: right; }
+.xt-desc-gap { margin: 4px 0 8px; }

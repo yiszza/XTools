@@ -38,6 +38,7 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
     private DesktopShortcut _shortcut = null!;
     private CommandHotkeyController _commandHotkeys = null!;
     private LauncherLayoutController _layouts = null!;
+    internal DesktopDialogs Dialogs { get; private set; } = null!;
     private DesktopDispatcher _dispatcher = null!;
     private AwAUI.Graphics.Bitmap? _icon;
     private nint _previous;
@@ -143,6 +144,7 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
             {
                 if (!_exiting && !e.IsProgrammatic) { e.Cancel = true; Hide(); }
             };
+            Dialogs = new DesktopDialogs(this, _launcher, () => _preferences, _icon);
             _layouts = new LauncherLayoutController(Model, Plugins, _view, _dispatcher, this,
                 Loggers.CreateLogger<LauncherLayoutController>());
             _commandHotkeys = new CommandHotkeyController(Plugins, Model, _layouts,
@@ -395,6 +397,7 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
     {
         _exiting = true;
         Platform.Screens.Changed -= RequestLauncherResize;
+        Dialogs?.CloseAll();
         _tray?.Dispose();
         _shortcut?.Dispose();
         _commandHotkeys?.Dispose();

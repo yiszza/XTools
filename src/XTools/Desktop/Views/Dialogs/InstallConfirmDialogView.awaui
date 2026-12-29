@@ -1,0 +1,89 @@
+<AwAUI.UI.Div class="xt-dialog-window" OnKeyDownCapture="OnKeyDown">
+    <div class="xt-install-head" data-window-region="caption">
+        <text class="xt-install-title">@Heading</text>
+    </div>
+    <div class="xt-dialog-body">
+        @if (IsError)
+        {
+            <div class="xt-banner xt-banner-error">
+                <text class="xt-status-symbol">&#xE7BA;</text>
+                <text class="xt-row-title xt-grow">@ErrorText</text>
+            </div>
+            <text class="xt-data-path xt-mt-md">@Source</text>
+        }
+        else
+        {
+            <div class="xt-install-summary">
+                <div class="xt-plugin-top">
+                    <div class="xt-install-icon-box">
+                        @if (Icon is { } icon)
+                        {
+                            <img src="@icon" class="xt-icon-image" alt="" />
+                        }
+                        else
+                        {
+                            <text>&#xE8B7;</text>
+                        }
+                    </div>
+                    <div class="xt-col xt-grow">
+                        <text class="xt-summary-name">@Name</text>
+                        @if (!string.IsNullOrWhiteSpace(Author))
+                        {
+                            <text class="xt-row-desc">@Author</text>
+                        }
+                        @if (!string.IsNullOrEmpty(TagsText))
+                        {
+                            <text class="xt-row-desc">@TagsText</text>
+                        }
+                    </div>
+                </div>
+                <div class="xt-divider"></div>
+                <div class="xt-install-field">
+                    <text class="xt-install-field-label">@Strings.install_version.CurrentValue</text>
+                    <text class="xt-install-field-value xt-fw-semibold">@VersionText</text>
+                </div>
+            </div>
+
+            <div class="xt-field-block">
+                <div class="xt-install-field">
+                    <text class="xt-install-field-label">@Strings.install_source.CurrentValue</text>
+                    <text class="xt-install-field-value">@Source</text>
+                </div>
+            </div>
+
+            <div class="xt-install-warning">
+                <text class="xt-status-symbol xt-warning-ink">&#xE7BA;</text>
+                <div class="xt-col xt-grow">
+                    <text class="xt-row-title xt-fw-semibold">@Strings.install_trust_title.CurrentValue</text>
+                    <text class="xt-row-desc">@Strings.install_trust_body.CurrentValue</text>
+                </div>
+            </div>
+        }
+    </div>
+    <div class="xt-dialog-actions">
+        @if (IsError)
+        {
+            <Button class="xt-btn-action" @onclick="Cancel">@ConfirmText</Button>
+        }
+        else
+        {
+            <div class="xt-dialog-actions-split xt-grow">
+                <div class="cell"><Button class="xt-btn-action" IsAccent="true" @onclick="Confirm">@ConfirmText</Button></div>
+                <div class="cell"><Button class="xt-btn-action" @onclick="Cancel">@Strings.common_cancel.CurrentValue</Button></div>
+            </div>
+        }
+    </div>
+</AwAUI.UI.Div>
+
+@code {
+    public string Heading { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string VersionText { get; set; } = "";
+    public string? Author { get; set; }
+    public string TagsText { get; set; } = "";
+    public string Source { get; set; } = "";
+    public string ConfirmText { get; set; } = "";
+    public bool IsError { get; set; }
+    public string? ErrorText { get; set; }
+    public AwAUI.UI.ImageSource? Icon { get; set; }
+}

@@ -1,0 +1,23 @@
+<AwAUI.UI.Div class="xt-dialog-window" OnKeyDownCapture="OnKeyDown">
+    <div class="xt-dialog-caption" data-window-region="caption">
+        <text class="xt-dialog-title">@Title</text>
+        <Button class="xt-btn-titlebar" @onclick="Cancel">&#xE8BB;</Button>
+    </div>
+    <div class="xt-dialog-body">
+        <text class="xt-confirm-message">@Message</text>
+    </div>
+    <div class="xt-dialog-actions">
+        @if (CancelText is not null)
+        {
+            <Button IsEnabled="true" @onclick="Cancel">@CancelText</Button>
+        }
+        <Button IsAccent="true" @onclick="Confirm">@ConfirmText</Button>
+    </div>
+</AwAUI.UI.Div>
+
+@code {
+    public string Title { get; set; } = "";
+    public string Message { get; set; } = "";
+    public string ConfirmText { get; set; } = "";
+    public string? CancelText { get; set; }
+}
