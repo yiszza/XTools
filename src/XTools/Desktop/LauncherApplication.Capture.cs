@@ -18,6 +18,11 @@ internal sealed partial class LauncherApplication
     private async Task CaptureAsync(string output)
     {
         var query = Environment.GetEnvironmentVariable("XTOOLS_UI_QUERY") ?? "";
+        if (query.StartsWith("hotswap:", StringComparison.Ordinal))
+        {
+            await RunHotSwapSmokeAsync(query[8..], output);
+            return;
+        }
         var pluginFolder = Environment.GetEnvironmentVariable("XTOOLS_CAPTURE_PLUGIN");
         if (!string.IsNullOrWhiteSpace(pluginFolder))
         {
