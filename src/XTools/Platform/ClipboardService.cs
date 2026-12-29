@@ -3,11 +3,17 @@ using XTools.Contracts;
 
 namespace XTools.Platform;
 
+internal interface IPasteSource
+{
+    bool HasInterceptableContent();
+    Task<LauncherInput?> TryCreateInputAsync(string currentText);
+}
+
 /// <summary>
 /// 剪贴板读取与写入。所有方法都必须在 UI 线程调用。
 /// Clipboard reads and writes. Every method must be called on the UI thread.
 /// </summary>
-public sealed class ClipboardService
+public sealed class ClipboardService : IPasteSource
 {
     private readonly ILogger<ClipboardService> _logger;
 

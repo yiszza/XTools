@@ -1,7 +1,6 @@
-﻿using System.Buffers;
+using System.Buffers;
 using System.Security.Cryptography;
 using System.Text;
-using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using XTools.Contracts;
 using XTools.Core;
@@ -51,7 +50,8 @@ public sealed class ClipboardHistoryService : IClipboardHistoryAccessor, IDispos
     private readonly SettingsService _settings;
     private readonly AppPaths _paths;
     private readonly ILogger<ClipboardHistoryService> _logger;
-    private readonly DispatcherTimer _timer;
+    private readonly UiTimer _timer;
+    private readonly IUiDispatcher _dispatcher;
     private readonly System.Threading.Timer _saveTimer;
     private uint _lastSequence;
     private bool _capturing;
@@ -87,13 +87,15 @@ public sealed class ClipboardHistoryService : IClipboardHistoryAccessor, IDispos
         ClipboardService clipboard,
         SettingsService settings,
         AppPaths paths,
-        ILogger<ClipboardHistoryService> logger)
+        ILogger<ClipboardHistoryService> logger,
+        IUiDispatcher? dispatcher = null)
     {
         _clipboard = clipboard;
         _settings = settings;
         _paths = paths;
         _logger = logger;
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+        _dispatcher = dispatcher ?? ImmediateUiDispatcher.Instance;
+        _timer = new UiTimer(_dispatcher, 700);
         _timer.Tick += OnTimerTick;
         _saveTimer = new System.Threading.Timer(
             static state => _ = ((ClipboardHistoryService)state!).OnSaveTimerAsync(),
@@ -220,6 +222,7 @@ public sealed class ClipboardHistoryService : IClipboardHistoryAccessor, IDispos
         _settings.Changed -= OnSettingsChanged;
         _timer.Stop();
         _timer.Tick -= OnTimerTick;
+        _timer.Dispose();
         _saveTimer.Dispose();
         await FlushAsync().ConfigureAwait(false);
     }
@@ -308,13 +311,13 @@ public sealed class ClipboardHistoryService : IClipboardHistoryAccessor, IDispos
 
     private void OnSettingsChanged(object? sender, EventArgs e)
     {
-        if (Dispatcher.UIThread.CheckAccess())
+        if (_dispatcher.CheckAccess())
         {
             SyncEnabled();
         }
         else
         {
-            Dispatcher.UIThread.Post(SyncEnabled);
+            _dispatcher.Post(SyncEnabled);
         }
     }
 

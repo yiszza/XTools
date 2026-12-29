@@ -66,6 +66,7 @@ public static class AppHost
                 services.AddSingleton<StoreService>();
                 services.AddSingleton<IconService>();
                 services.AddSingleton<ClipboardService>();
+                services.AddSingleton<IPasteSource>(sp => sp.GetRequiredService<ClipboardService>());
                 services.AddSingleton<ClipboardHistoryService>();
                 services.AddSingleton<AppShortcutIndex>();
                 services.AddSingleton<IUiDispatcher>(dispatcher ?? ImmediateUiDispatcher.Instance);
