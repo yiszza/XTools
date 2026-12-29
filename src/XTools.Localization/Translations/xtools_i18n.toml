@@ -20,8 +20,6 @@ home_recent = "Recently used"
 search_placeholder = "Search apps and commands / paste files or images"
 search_label = "Search"
 search_settings = "Settings"
-search_empty_hint = "Type to start searching"
-search_enter_hint = "Press Enter to use the command above"
 search_no_match = "No commands or results match “{0}”"
 
 # 结果列表
@@ -29,7 +27,6 @@ result_show_all = "Show more ({0})"
 
 # 输入块
 chip_image_tip = "Clipboard image"
-chip_text_tip = "Pasted multi-line text"
 chip_input = "Input"
 chip_file = "File"
 chip_clipboard = "Clipboard item"

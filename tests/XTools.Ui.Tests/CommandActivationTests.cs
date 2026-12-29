@@ -8,7 +8,20 @@ namespace XTools.Ui.Tests;
 
 public sealed class CommandActivationTests
 {
-    [AvaloniaTheory]
+    [Fact]
+    public async Task UnmatchedQueryStillShowsTheEmptyHint()
+    {
+        await using var env = new UiTestEnvironment();
+        var vm = env.ViewModel;
+        vm.QueryText = "no-matching-command";
+        await vm.RefreshAsync();
+
+        Assert.Empty(vm.TopItems);
+        Assert.Empty(vm.ResultRows);
+        Assert.True(vm.IsEmptyHintVisible);
+    }
+
+    [Theory]
     [InlineData("action", CommandReturnType.Action, "query")]
     [InlineData("apps", CommandReturnType.Results, "query/item")]
     [InlineData("results", CommandReturnType.Results, "query/item")]
@@ -38,6 +51,11 @@ public sealed class CommandActivationTests
         }, commandId == "capture" ? new CapturePlugin() : new TestPlugin(commandId));
 
         await vm.AddPastedInputAsync(LauncherInput.FromText("query"));
+        if (commandId == "action")
+        {
+            Assert.False(vm.IsEmptyHintVisible);
+            Assert.Empty(vm.ResultRows);
+        }
         if (commandId == "apps")
         {
             var quickApp = Assert.Single(vm.QuickApps);

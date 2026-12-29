@@ -1,0 +1,98 @@
+<AwAUI.UI.Div class="xt-launcher-window" OnKeyDownCapture="OnKeyDown">
+    <div class="xt-launcher-surface" @onpointerdown="OnSurfacePointerDown">
+        <div class="xt-launcher-searchbar">
+            <div class="xt-search-inner">
+                <div class="xt-search-leading">
+                    @if (Model.SearchChips.Count == 0)
+                    {
+                        <text class="xt-lens">&#xE721;</text>
+                    }
+                    @foreach (var chip in Model.SearchChips.Take(4))
+                    {
+                        <div @key="chip" class="xt-chip">
+                            <div class="xt-chip-slot">
+                                @if (chip.IsTextChip)
+                                {
+                                    <svg class="xt-chip-lines" viewBox="0 0 17 14"><path d="M0,0 H17 V2 H0 Z M0,4 H12 V6 H0 Z M0,8 H17 V10 H0 Z M0,12 H10 V14 H0 Z" /></svg>
+                                }
+                                else
+                                {
+                                    <IconView Item="@chip" Class="xt-icon-sm" />
+                                }
+                            </div>
+                            @if (chip.HasDisplayName)
+                            {
+                                <text class="xt-chip-label">@chip.DisplayName</text>
+                            }
+                        </div>
+                    }
+                </div>
+                <AwAUI.UI.Input @ref="_inputRef" Id="search" class="xt-launcher-input"
+                    Value="@Model.QueryText" Placeholder="@Model.PlaceholderText" ReadOnly="@Model.IsSearchReadOnly"
+                    AriaLabel="@Strings.search_label.CurrentValue" OnInput="OnSearchInput" OnPaste="OnPaste" />
+                <Button class="xt-settings-btn" aria-label="@Strings.search_settings.CurrentValue" @onclick="OpenSettings">
+                    @if (AppCore.IconSource.Length > 0)
+                    {
+                        <img src="@AppCore.IconSource" class="xt-brand-32" alt="XTools" />
+                    }
+                </Button>
+            </div>
+            <div class="xt-search-divider"></div>
+        </div>
+
+        @if (Model.IsHomeVisible)
+        {
+            <div class="xt-home-scroll">
+                <div @ref="_homeInner" class="xt-home-stack">
+                    <text class="xt-home-heading">@Strings.home_recent.CurrentValue</text>
+                    @foreach (var row in Model.RecentItems.Chunk(9).Select((r, i) => (Items: r, Index: i)))
+                    {
+                        <div @key="row.Index" class="xt-grid-row-9">
+                            @foreach (var item in row.Items)
+                            {
+                                <LauncherTile @key="item" Item="@item" Title="@item.Title" FallbackIcon="@AppCore.IconSource" Activate="ActivateTile" />
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="xt-search-results">
+                @if (Model.TopItems.Count > 0)
+                {
+                    <div class="xt-command-strip">
+                        <div class="xt-grid-row-9">
+                            @foreach (var item in Model.TopItems)
+                            {
+                                <LauncherTile @key="item" Item="@item" Title="@item.Title" Activate="ActivateTile" />
+                            }
+                        </div>
+                    </div>
+                }
+                <AwAUI.UI.Div class="xt-results-scroll" ScrollController="@_resultScroll">
+                    <div @ref="_resultsInner" class="xt-results-stack">
+                        @foreach (var row in Model.ResultRows)
+                        {
+                            <LauncherResultRow @key="row" Row="@row" Activate="ActivateRow" />
+                        }
+                        @if (Model.IsEmptyHintVisible)
+                        {
+                            <text class="xt-empty-hint">@(string.Format(Strings.search_no_match.CurrentValue, Model.QueryText))</text>
+                        }
+                    </div>
+                </AwAUI.UI.Div>
+            </div>
+        }
+
+        @if (_message is not null)
+        {
+            <div class="xt-toast"><text class="xt-toast-text">@_message</text></div>
+        }
+    </div>
+</AwAUI.UI.Div>
+
+@code {
+    public object App { get; set; } = null!;
+}

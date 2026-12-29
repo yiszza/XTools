@@ -22,6 +22,52 @@ namespace XTools.Ui.Tests;
 public sealed class AwAUIHeadlessComponentTests
 {
     [Fact]
+    public async Task HomeAndResultHeightsFollowRenderedRows()
+    {
+        await using var env = new UiTestEnvironment();
+        using var services = CreateHost(env);
+        var vm = env.ViewModel;
+        var icons = new IconService(NullLogger<IconService>.Instance);
+        var view = new LauncherView { App = new LauncherApplication(services) };
+        WithHost(view, host =>
+        {
+            float Height()
+            {
+                view.RefreshFromHost();
+                host.RunFrame();
+                host.RunFrame();
+                return view.DesiredSize.Height;
+            }
+
+            var empty = Height();
+            for (var i = 0; i < MainViewModel.HomeColumns; i++)
+                vm.RecentItems.Add(HomeItemViewModel.FromCommand(UiTestEnvironment.CreateLayoutEntry(), icons));
+            var oneRow = Height();
+            Assert.True(oneRow > empty);
+            vm.RecentItems.Add(HomeItemViewModel.FromCommand(UiTestEnvironment.CreateLayoutEntry(), icons));
+            Assert.True(Height() > oneRow);
+            vm.RecentItems.RemoveAt(0);
+            Assert.Equal(oneRow, Height());
+
+            vm.IsHomeVisible = false;
+            vm.BuildRows([ResultNavigationTests.Group("short", 2)]);
+            var shortList = Height();
+            vm.BuildRows([ResultNavigationTests.Group("a", 4), ResultNavigationTests.Group("b", 4), ResultNavigationTests.Group("c", 4)]);
+            Assert.True(Height() > WindowService.MaxListHeight);
+            var scroll = Find(host.Root.RootElement, n => n.HasClass("xt-results-scroll"))!.ScrollController!;
+            Assert.True(scroll.MaxOffset.Y > 0);
+            vm.SelectFirstResult();
+            for (var i = 0; i < vm.ResultRows.Count - 1; i++)
+                Press(host, PhysicalKey.ArrowDown, "ArrowDown");
+            Assert.Same(vm.ResultRows[^1], vm.SelectedRow);
+            Assert.True(scroll.OffsetY > 0);
+            vm.BuildRows([ResultNavigationTests.Group("short", 2)]);
+            Assert.Equal(shortList, Height());
+            Assert.Equal(0, scroll.MaxOffset.Y);
+        });
+    }
+
+    [Fact]
     public async Task LauncherUpdatesMountedTilesAndRowsWithoutRebuildingTheList()
     {
         await using var env = new UiTestEnvironment();
@@ -95,6 +141,20 @@ public sealed class AwAUIHeadlessComponentTests
         });
     }
 
+    private sealed class PasteBoard(string? text, InputItem? item = null) : Clipboard, IPasteSource
+    {
+        public int Reads { get; private set; }
+        public override Task<string?> GetTextAsync() => Task.FromResult<string?>(text);
+        public override Task<bool> SetTextAsync(string value) => throw new NotSupportedException();
+        public bool HasInterceptableContent() => item is not null || text?.Contains('\n') == true;
+        public Task<LauncherInput?> TryCreateInputAsync(string currentText)
+        {
+            Reads++;
+            if (item is not null) return Task.FromResult<LauncherInput?>(LauncherInput.FromItems(currentText, [item]));
+            return Task.FromResult(text is not null && HasInterceptableContent() ? LauncherInput.FromPastedText(text) : null);
+        }
+    }
+
     private static IHost CreateHost(UiTestEnvironment env, IPasteSource? source = null)
     {
         var builder = Host.CreateEmptyApplicationBuilder(null);
@@ -112,6 +172,59 @@ public sealed class AwAUIHeadlessComponentTests
             host.Root.Input.DispatchKey(new RawKeyEvent(type, key, modifiers, false, 0, TimeSpan.Zero, logical), "");
         host.RunFrame();
         host.RunFrame();
+    }
+
+    [Theory]
+    [InlineData("sample123")]
+    [InlineData("第一行\n第二行")]
+    public async Task PasteReplacesSelectionOrCreatesOneChip(string text)
+    {
+        await using var env = new UiTestEnvironment();
+        var board = new PasteBoard(text);
+        using var services = CreateHost(env, board);
+        WithHost(new LauncherView { App = new LauncherApplication(services) }, host =>
+        {
+            host.Root.Input.Clipboard = board;
+            var field = Assert.IsType<InputElement>(Find(host.Root.RootElement, "search"));
+            field.Focus();
+            host.Root.Input.DispatchTextInput("old");
+            field.SelectAll();
+            Press(host, PhysicalKey.KeyV, "v", KeyModifiers.Control);
+            if (board.HasInterceptableContent())
+            {
+                Assert.Equal(1, board.Reads);
+                Assert.True(Assert.Single(env.ViewModel.SearchChips).IsTextChip);
+            }
+            else
+            {
+                Assert.Equal(text, env.ViewModel.QueryText);
+                Assert.Equal(0, board.Reads);
+                Assert.Empty(env.ViewModel.SearchChips);
+            }
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PasteWithoutTextPreservesQueryAndAddsOneAttachment(bool image)
+    {
+        await using var env = new UiTestEnvironment();
+        InputItem item = image
+            ? new ImageItem(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lYQ5WQAAAABJRU5ErkJggg=="))
+            : new FileItem(Path.Combine(env.Root, "demo.txt"), false);
+        var board = new PasteBoard(null, item);
+        using var services = CreateHost(env, board);
+        WithHost(new LauncherView { App = new LauncherApplication(services) }, host =>
+        {
+            host.Root.Input.Clipboard = board;
+            Find(host.Root.RootElement, "search")!.Focus();
+            host.Root.Input.DispatchTextInput("abc");
+            Press(host, PhysicalKey.KeyV, "v", KeyModifiers.Control);
+            Assert.Equal(1, board.Reads);
+            Assert.Equal("abc", env.ViewModel.QueryText);
+            Assert.Same(item, Assert.Single(env.ViewModel.InputChips).Item);
+        });
     }
 
     [Fact]

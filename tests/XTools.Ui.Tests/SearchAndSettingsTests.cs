@@ -1,69 +1,57 @@
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Input;
-using Microsoft.Extensions.Logging.Abstractions;
+﻿using Microsoft.Extensions.Logging.Abstractions;
 using XTools.Contracts;
 using XTools.Core.Manifest;
 using XTools.Platform;
+using XTools.Desktop.Views;
 using XTools.ViewModels;
-using XTools.Views.Main;
-using XTools.Views.Settings;
 using Xunit;
 
 namespace XTools.Ui.Tests;
 
 public sealed class SearchAndSettingsTests
 {
-    [AvaloniaFact]
-    public async Task LongSingleLineBecomesOneChipWithoutResizingOrLosingText()
+    [Fact]
+    public async Task LongSingleLineBecomesOneChipWithoutLosingText()
     {
         await using var env = new UiTestEnvironment();
         var vm = env.ViewModel;
-        var view = new SearchBarView { DataContext = vm };
-        var window = new Window { Width = 760, Height = 64, Content = view };
-        try
-        {
-            window.Show();
-            var box = view.SearchInput;
-            box.Text = "short";
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            Assert.Equal("short", vm.QueryText);
-            Assert.Empty(vm.InputChips);
+        vm.QueryText = "short";
+        Assert.Equal("short", vm.QueryText);
+        Assert.Empty(vm.InputChips);
 
-            var text = new string('宽', 45);
-            box.Text = text;
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            Assert.Equal(text, Assert.Single(vm.InputChips).DisplayName);
-            Assert.True(string.IsNullOrEmpty(box.Text));
-            Assert.Equal(760, window.Bounds.Width);
-            Assert.True(vm.RemoveLastInput());
+        Assert.False(LauncherView.ShouldCollapseOverflow("short", 40, 600));
+        Assert.True(LauncherView.ShouldCollapseOverflow("a", 601, 600));
+        Assert.True(LauncherView.ShouldCollapseOverflow(new string('x', 257), 10, 600));
+        Assert.False(LauncherView.ShouldCollapseOverflow(new string('x', 256), 10, 600));
 
-            var pasted = new string('x', 600);
-            box.Text = pasted;
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            Assert.Equal(pasted, Assert.Single(vm.InputChips).Text);
-            Assert.True(vm.RemoveLastInput());
+        var text = new string('宽', 45);
+        vm.QueryText = text;
+        Assert.Empty(vm.InputChips);
+        Assert.False(LauncherView.ShouldCollapseOverflow(text, 500, 600));
+        Assert.True(LauncherView.ShouldCollapseOverflow(text, 605, 600));
+        vm.CollapseQueryToChip();
+        Assert.Equal(text, Assert.Single(vm.InputChips).DisplayName);
+        Assert.True(string.IsNullOrEmpty(vm.QueryText));
+        Assert.True(vm.RemoveLastInput());
 
-            var path = Path.Combine(env.Root, new string('w', 70) + ".png");
-            using (var bitmap = new System.Drawing.Bitmap(2, 2))
-            {
-                bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
-            }
-            box.Text = path;
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            await vm.RefreshAsync();
-            var image = Assert.Single(vm.InputChips);
-            Assert.IsType<ImageItem>(image.Item);
-            Assert.Equal(Path.GetFileName(path), image.DisplayName);
-            Assert.Empty(vm.QueryText);
-        }
-        finally
-        {
-            window.Close();
-        }
+        var pasted = new string('x', 600);
+        vm.QueryText = pasted;
+        vm.CollapseQueryToChip();
+        Assert.Equal(pasted, Assert.Single(vm.InputChips).Text);
+        Assert.True(vm.RemoveLastInput());
+
+        var path = Path.Combine(env.Root, new string('w', 70) + ".png");
+        using (var bitmap = new System.Drawing.Bitmap(2, 2)) bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+        vm.QueryText = path;
+        await vm.RefreshAsync();
+        var image = Assert.Single(vm.InputChips);
+        Assert.IsType<ImageItem>(image.Item);
+        Assert.Equal(Path.GetFileName(path), image.DisplayName);
+        Assert.Empty(vm.QueryText);
     }
 
-    [AvaloniaFact]
+
+    [Fact]
     public async Task SearchConvertsImagePathsAndPreservesMixedInputOrder()
     {
         await using var env = new UiTestEnvironment();
@@ -94,7 +82,7 @@ public sealed class SearchAndSettingsTests
         Assert.Equal(fake, vm.QueryText);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task 多行文本粘贴成为保留完整内容的输入块()
     {
         await using var env = new UiTestEnvironment();
@@ -115,24 +103,21 @@ public sealed class SearchAndSettingsTests
         Assert.False(vm.HasInputItems);
         Assert.True(vm.IsHomeVisible);
     }
-
-    [AvaloniaFact]
-    public async Task 多行文本块可通过搜索框退格移除()
+    [Fact]
+    public async Task 多行文本块可通过退格移除()
     {
         await using var env = new UiTestEnvironment();
         var vm = env.ViewModel;
-        var view = new SearchBarView { DataContext = vm };
         await vm.AddPastedInputAsync(LauncherInput.FromText("第一行\n第二行"));
-
         Assert.Single(vm.SearchChips);
-        view.SearchInput.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Back });
-
+        Assert.True(vm.RemoveLastInput());
         Assert.Empty(vm.InputChips);
         Assert.Equal(string.Empty, vm.QueryText);
         Assert.True(vm.IsHomeVisible);
     }
 
-    [AvaloniaFact]
+
+    [Fact]
     public async Task 图片输入只接受一张且保留普通文件()
     {
         await using var env = new UiTestEnvironment();
@@ -155,7 +140,7 @@ public sealed class SearchAndSettingsTests
             chip => Assert.IsType<FileItem>(chip.Item));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task 粘贴多张图片文件时只保留第一张图片()
     {
         await using var env = new UiTestEnvironment();
@@ -175,32 +160,30 @@ public sealed class SearchAndSettingsTests
         Assert.Equal(first, image.ImagePath);
     }
 
-    [AvaloniaTheory]
+    [Theory]
     [InlineData("a\nb", true)]
     [InlineData("a\r\nb", true)]
     [InlineData("a\r\n", false)]
     [InlineData("single", false)]
     public void 多行文本判定(string text, bool expected) =>
         Assert.Equal(expected, MultilineText.IsMultiline(text));
-
-    [AvaloniaFact]
-    public async Task BackspaceOnEmptySearchRemovesOnlyTheLastInputChip()
+    [Fact]
+    public async Task RemoveLastInputRemovesOnlyTheLastChip()
     {
         await using var env = new UiTestEnvironment();
         var vm = env.ViewModel;
-        var view = new SearchBarView { DataContext = vm };
         await vm.AddPastedInputAsync(LauncherInput.FromFiles("",
             [new(Path.Combine(env.Root, "first.txt"), false), new(Path.Combine(env.Root, "last.txt"), false)]));
         var first = vm.InputChips[0].Item;
         Assert.Equal(2, vm.SearchChips.Count);
 
-        view.SearchInput.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Back });
-
+        Assert.True(vm.RemoveLastInput());
         Assert.Same(first, Assert.Single(vm.InputChips).Item);
         Assert.Same(vm.InputChips[0], Assert.Single(vm.SearchChips));
     }
 
-    [AvaloniaFact]
+
+    [Fact]
     public async Task ReadOnlyLayoutKeepsCommandNameOutOfSearchText()
     {
         await using var env = new UiTestEnvironment();
@@ -220,7 +203,7 @@ public sealed class SearchAndSettingsTests
         Assert.Same(original, Assert.Single(vm.SearchChips));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task LayoutReceivesTextAndRestoresTheOriginalInputChips()
     {
         await using var env = new UiTestEnvironment();
@@ -239,11 +222,8 @@ public sealed class SearchAndSettingsTests
         Assert.Equal("before", vm.QueryText);
         Assert.Same(original, Assert.Single(vm.SearchChips));
     }
-
-    [AvaloniaTheory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task SettingsDetachAndDisposeBeforeUnload(bool closeFirst)
+    [Fact]
+    public async Task SettingsLayoutDisposesBeforePluginUnload()
     {
         await using var env = new UiTestEnvironment();
         var plugin = new SettingsPlugin();
@@ -257,31 +237,18 @@ public sealed class SearchAndSettingsTests
         var row = new PluginRowViewModel(env.Plugins.GetPluginInfo("example")!,
             new IconService(NullLogger<IconService>.Instance));
         Assert.True(row.Info.HasSettings);
-        var details = new PluginDetailsWindow(row);
-        details.Show();
-        Assert.Null(details.FindControl<ContentControl>("SettingsPanel"));
         Assert.Equal(0, plugin.OpenCount);
-        details.Close();
 
-        var window = new PluginSettingsWindow(row, env.Plugins);
-        window.Show();
-        var panel = window.FindControl<ContentControl>("SettingsPanel")!;
-        Assert.Same(plugin.Page.Root, panel.Content);
-        if (closeFirst)
-        {
-            window.Close();
-        }
-
-        // Built-ins unload on host shutdown. Manual disable is reserved for installed plugins.
-        await env.Plugins.DisposeAsync();
-        Assert.Null(panel.Content);
-        Assert.False(panel.IsVisible);
-        Assert.True(plugin.ReleasedBeforeUnload);
-        Assert.False(window.IsVisible);
+        var layout = env.Plugins.GetSettingsPage("example");
+        Assert.Same(plugin.Page, layout);
         Assert.Equal(1, plugin.OpenCount);
+        await layout!.DisposeAsync();
+        await env.Plugins.DisposeAsync();
 
+        Assert.True(plugin.ReleasedBeforeUnload);
         Assert.Equal(1, plugin.Page.Disposals);
     }
+
 
     private sealed class SettingsPlugin : IPlugin
     {
@@ -305,7 +272,7 @@ public sealed class SearchAndSettingsTests
     private sealed class PageLayout : ILayout
     {
         public int Disposals { get; private set; }
-        public Control Root { get; } = new CheckBox();
+        public AwAUI.UI.Node Root { get; } = new AwAUI.UI.Div();
         public string? SearchBoxPlaceholder => null;
         public async ValueTask DisposeAsync()
         {

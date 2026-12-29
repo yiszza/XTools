@@ -1,4 +1,3 @@
-using Avalonia.Headless.XUnit;
 using XTools.Contracts;
 using XTools.ViewModels;
 using Xunit;
@@ -7,7 +6,7 @@ namespace XTools.Ui.Tests;
 
 public sealed class LauncherStateTests
 {
-    [AvaloniaFact]
+    [Fact]
     public async Task IdleReleaseRestoresMultilineTextAndFilesExactlyOnce()
     {
         await using var env = new UiTestEnvironment();
@@ -39,7 +38,7 @@ public sealed class LauncherStateTests
         Assert.Empty(vm.SearchChips);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task RestoringAnOldSearchDoesNotModifyPastedTextOrFiles()
     {
         await using var env = new UiTestEnvironment();
@@ -56,7 +55,7 @@ public sealed class LauncherStateTests
         vm.ClearAll();
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task FolderOnlyPasteLeavesPriorQueryIntactAndMixedPasteDropsFolders()
     {
         await using var env = new UiTestEnvironment();
@@ -79,7 +78,7 @@ public sealed class LauncherStateTests
         Assert.False(vm.IsSearchResultsVisible);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task LayoutHotkeySendsEmptyInputWithoutConsumingTheCurrentQuery()
     {
         await using var env = new UiTestEnvironment();
@@ -100,7 +99,7 @@ public sealed class LauncherStateTests
         Assert.Equal("before", vm.QueryText);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task OpenLayoutSurvivesIdleReleaseAndStopsReceivingInputAfterClose()
     {
         await using var env = new UiTestEnvironment();
@@ -127,7 +126,7 @@ public sealed class LauncherStateTests
         Assert.True(vm.IsHomeVisible);
     }
 
-    [AvaloniaTheory]
+    [Theory]
     [InlineData("missing.png", false)]
     [InlineData("broken.JPEG", true)]
     [InlineData("not-an-image.txt", true)]
