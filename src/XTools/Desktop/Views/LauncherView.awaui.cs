@@ -19,6 +19,8 @@ public partial class LauncherView
     private readonly Ref<Element> _layoutInner = new();
     private readonly ScrollController _resultScroll = new();
     private ComponentRefresh? _refresh;
+    internal Task LayoutDetached { get; private set; } = Task.CompletedTask;
+    private void TrackLayout(Task detached) => LayoutDetached = detached;
     private string? _message;
     private int _toastId;
     private bool _horizontalOverflow;
@@ -52,6 +54,13 @@ public partial class LauncherView
     }
 
     internal string? ThemeValue(string token) => Root?.RootElement.GetStyleOverride(token);
+
+    internal Task WaitForLayoutDetachAsync()
+    {
+        if (LayoutDetached.IsCompleted) return Task.CompletedTask;
+        Invalidate();
+        return PluginLayoutHost.WaitForDetachAsync(LayoutDetached, HostWindow);
+    }
 
     public void RefreshFromHost() => Invalidate();
 
@@ -243,6 +252,13 @@ public partial class LauncherView
 
         if (isBack)
         {
+            if (Model.IsLayoutOpen && string.IsNullOrEmpty(Model.QueryText) && IsEventFromLauncherInput(e))
+            {
+                e.PreventDefault();
+                e.StopPropagation();
+                await AppCore.CloseLayoutAsync(true, true);
+                return;
+            }
             if (!Model.IsLayoutOpen && string.IsNullOrEmpty(Model.QueryText) && Model.RemoveLastInput())
             {
                 e.PreventDefault();
@@ -300,6 +316,15 @@ public partial class LauncherView
                 break;
         }
         ScrollSelectedIntoView();
+    }
+
+    private bool IsEventFromLauncherInput(KeyEvent e)
+    {
+        for (Element? current = e.Target as Element; current is not null; current = current.Parent)
+        {
+            if (ReferenceEquals(current, _inputRef.Current)) return true;
+        }
+        return _inputRef.Current is InputElement launcherInput && launcherInput.IsFocused;
     }
 
     private static LauncherKey MapKey(string key) => key switch

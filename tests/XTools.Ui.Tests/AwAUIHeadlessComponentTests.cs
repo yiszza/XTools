@@ -21,6 +21,57 @@ namespace XTools.Ui.Tests;
 
 public sealed class AwAUIHeadlessComponentTests
 {
+    private sealed class ResizingContent : Component
+    {
+        private int _rows = 1;
+        private bool _horizontal;
+
+        public void ChangeSize(int count, bool horizontal = false)
+        {
+            _rows = count;
+            _horizontal = horizontal;
+            Invalidate();
+        }
+
+        protected override Node Build() => new Div
+        {
+            Class = _horizontal ? "xt-row" : "xt-col",
+            Children = [.. Enumerable.Range(0, _rows).Select(_ => new Div { Class = "xt-tile-icon" })],
+        };
+    }
+
+    [Fact]
+    public async Task PluginCanGrowAndShrinkWithoutLauncherModelChanges()
+    {
+        await using var env = new UiTestEnvironment();
+        using var services = CreateHost(env);
+        var content = new ResizingContent();
+        env.ViewModel.BeginLayout(UiTestEnvironment.CreateLayoutEntry(), new UiTestEnvironment.FakeLayout { Root = content });
+        var view = new LauncherView { App = new LauncherApplication(services) };
+        WithHost(view, host =>
+        {
+            var initial = view.DesiredSize;
+            Assert.True(initial.Height > 0);
+            content.ChangeSize(30);
+            host.RunFrame();
+            host.RunFrame();
+            Assert.True(view.DesiredSize.Height > WindowService.MaxPluginHeight, view.DesiredSize.ToString());
+            var scroll = Find(host.Root.RootElement, n => n.HasClass("xt-layout-scroll"))!.ScrollController!;
+            Assert.True(scroll.MaxOffset.Y > 0);
+            content.ChangeSize(30, horizontal: true);
+            host.RunFrame();
+            host.RunFrame();
+            Assert.True(view.DesiredSize.Width > WindowService.MaxWidth, view.DesiredSize.ToString());
+            Assert.True(scroll.MaxOffset.X > 0);
+            content.ChangeSize(1);
+            host.RunFrame();
+            host.RunFrame();
+            Assert.Equal(initial, view.DesiredSize);
+            Assert.Equal(0, scroll.MaxOffset.X);
+            Assert.Equal(0, scroll.MaxOffset.Y);
+        });
+    }
+
     [Fact]
     public async Task HomeAndResultHeightsFollowRenderedRows()
     {
@@ -126,6 +177,109 @@ public sealed class AwAUIHeadlessComponentTests
         });
     }
 
+    private sealed class ObservableLayout : ILayout
+    {
+        public Node Root => new Div();
+        public string? SearchBoxPlaceholder => null;
+        public event Action? LayoutInvalidated;
+        public int SubscriberCount => LayoutInvalidated?.GetInvocationList().Length ?? 0;
+        public List<int> SubscribersAtDisposal { get; } = [];
+        public ValueTask DisposeAsync()
+        {
+            SubscribersAtDisposal.Add(SubscriberCount);
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class LayoutPlugin : IPlugin, IUiCommandHandler
+    {
+        public ObservableLayout Page { get; } = new();
+        public ILayoutContext? Context { get; private set; }
+        public bool ReleasedBeforeUnload { get; private set; }
+        public ILayout GetSettingsPage() => Page;
+        public ILayout CreateLayout(ILayoutContext context, LauncherInput input)
+        {
+            Context = context;
+            return Page;
+        }
+        public Task InitializeAsync(IPluginContext context, CancellationToken token) => Task.CompletedTask;
+        public IReadOnlyDictionary<string, ICommandHandler> GetHandlers() =>
+            new Dictionary<string, ICommandHandler> { ["show"] = this };
+        public ValueTask DisposeAsync()
+        {
+            ReleasedBeforeUnload = Page.SubscribersAtDisposal.Count == 1;
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task LauncherReleaseWaitsForMountedLayoutAndIgnoresPreviousMounts()
+    {
+        await using var env = new UiTestEnvironment();
+        using var services = CreateHost(env);
+        var view = new LauncherView { App = new LauncherApplication(services) };
+        WithHost(view, host =>
+        {
+            Assert.True(view.LayoutDetached.IsCompletedSuccessfully);
+            for (var i = 0; i < 2; i++)
+            {
+                var layout = new ObservableLayout();
+                env.ViewModel.BeginLayout(UiTestEnvironment.CreateLayoutEntry(), layout);
+                host.RunFrame();
+                Assert.Equal(1, layout.SubscriberCount);
+                env.ViewModel.EndLayout(true, false);
+                var detached = view.LayoutDetached;
+                Assert.False(detached.IsCompleted);
+                host.RunFrame();
+                Assert.True(detached.IsCompletedSuccessfully);
+                Assert.Equal(0, layout.SubscriberCount);
+            }
+        });
+    }
+
+    private sealed class FaultingLayout(string failure) : ILayout
+    {
+        public Node Root => new Div { Id = "plugin-content" };
+        public string? SearchBoxPlaceholder => null;
+        public event Action? LayoutInvalidated
+        {
+            add { if (failure == "subscribe") throw new InvalidOperationException(failure); }
+            remove { if (failure == "unsubscribe") throw new InvalidOperationException(failure); }
+        }
+        public Node BuildNode() => failure == "render" ? throw new InvalidOperationException(failure) : Root;
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    [Theory]
+    [InlineData("subscribe")]
+    [InlineData("unsubscribe")]
+    [InlineData("render")]
+    public void LayoutFailureDoesNotPreventUnmount(string failure)
+    {
+        Task? detached = null;
+        var errors = new List<(string Operation, string Message)>();
+        var view = new PluginLayoutHost
+        {
+            OnFailure = (_, stage, error) => errors.Add((stage, error.Message)),
+            Layout = new FaultingLayout(failure),
+            TrackDetach = task => detached = task,
+        };
+        WithHost(view, host =>
+        {
+            if (failure != "render") Assert.NotNull(Find(host.Root.RootElement, "plugin-content"));
+        });
+        Assert.True(detached?.IsCompletedSuccessfully);
+        Assert.Equal((failure, failure), Assert.Single(errors));
+    }
+
+    [Fact]
+    public void PluginLayoutHostReleasesItsSubscriptionOnUnmount()
+    {
+        var layout = new ObservableLayout();
+        WithHost(new PluginLayoutHost { Layout = layout }, _ => Assert.Equal(1, layout.SubscriberCount));
+        Assert.Equal(0, layout.SubscriberCount);
+    }
+
     [Fact]
     public void LayoutBuilder按钮在AwAUI宿主中通过Input系统触发回调()
     {
@@ -224,6 +378,29 @@ public sealed class AwAUIHeadlessComponentTests
             Assert.Equal(1, board.Reads);
             Assert.Equal("abc", env.ViewModel.QueryText);
             Assert.Same(item, Assert.Single(env.ViewModel.InputChips).Item);
+        });
+    }
+
+    [Theory]
+    [InlineData(PhysicalKey.ArrowLeft)]
+    [InlineData(PhysicalKey.ArrowRight)]
+    [InlineData(PhysicalKey.ArrowUp)]
+    [InlineData(PhysicalKey.ArrowDown)]
+    [InlineData(PhysicalKey.Enter)]
+    [InlineData(PhysicalKey.Backspace)]
+    public async Task PluginInputRetainsFocus(PhysicalKey key)
+    {
+        await using var env = new UiTestEnvironment();
+        using var services = CreateHost(env);
+        var layout = new UiTestEnvironment.FakeLayout { Root = new Input { Id = "plugin-input" } };
+        env.ViewModel.BeginLayout(UiTestEnvironment.CreateLayoutEntry(), layout);
+        WithHost(new LauncherView { App = new LauncherApplication(services) }, host =>
+        {
+            var field = Assert.IsType<InputElement>(Find(host.Root.RootElement, "plugin-input"));
+            field.Focus();
+            Press(host, key, key.ToString());
+            Assert.True(field.IsFocused);
+            Assert.True(env.ViewModel.IsLayoutOpen);
         });
     }
 

@@ -37,6 +37,7 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
     private AwAUI.Platform.TrayIcon? _tray;
     private DesktopShortcut _shortcut = null!;
     private CommandHotkeyController _commandHotkeys = null!;
+    private LauncherLayoutController _layouts = null!;
     private DesktopDispatcher _dispatcher = null!;
     private AwAUI.Graphics.Bitmap? _icon;
     private nint _previous;
@@ -142,6 +143,8 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
             {
                 if (!_exiting && !e.IsProgrammatic) { e.Cancel = true; Hide(); }
             };
+            _layouts = new LauncherLayoutController(Model, Plugins, _view, _dispatcher, this,
+                Loggers.CreateLogger<LauncherLayoutController>());
             _commandHotkeys = new CommandHotkeyController(Plugins, Model, _layouts,
                 () => Show(false), Loggers.CreateLogger<HotkeyService>());
             _commandHotkeys.Start(TryCaptureHotkey);
@@ -193,6 +196,9 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
             }
         };
     }
+
+    internal Task CloseLayoutAsync(bool restoreText, bool refresh) =>
+        _layouts.CloseAsync(restoreText, refresh);
 
     private void SyncCommandHotkeys() => _commandHotkeys.Synchronize(Settings.Snapshot());
 
@@ -322,6 +328,10 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
         else _launcher.EnsureOnScreen(screen);
     }
 
+    internal void LogLayoutFailure(ILayout layout, string operation, Exception error) =>
+        Service<ILogger<LauncherApplication>>().LogWarning(error,
+            "Plugin layout {Layout} failed during {Operation}", layout.GetType().FullName, operation);
+
     public void ShowToast(string message) => _view.Toast(message);
 
     public Task ApplyActionAsync(CommandAction? action) =>
@@ -334,6 +344,7 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
         _exiting = true;
         try
         {
+            if (_layouts is not null) await _layouts.StopAsync();
             // Keep the UI loop alive for ClosingSettings, including asynchronous page disposal.
             if (_host is not null) await Plugins.DisposeAsync();
         }
@@ -355,6 +366,7 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
         {
             Plugins.CommandsChanged -= OnPluginCommandsChanged;
             // OnExit can also be entered directly by the platform after the UI loop has stopped.
+            if (_layouts is not null) _ = _layouts.StopAsync();
             Settings.Changed -= PreferencesChanged;
             if (_host is IAsyncDisposable asyncHost) asyncHost.DisposeAsync().AsTask().GetAwaiter().GetResult();
             else _host.Dispose();

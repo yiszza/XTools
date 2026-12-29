@@ -1,0 +1,7 @@
+<div class="xt-plugin-layout-host">@RenderCurrentNode()</div>
+
+@code {
+    public Action<ILayout, string, Exception>? OnFailure { get; set; }
+    public Action<Task>? TrackDetach { get; set; }
+    public ILayout? Layout { get; set; }
+}

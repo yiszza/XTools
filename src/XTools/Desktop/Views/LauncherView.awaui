@@ -40,7 +40,11 @@
             <div class="xt-search-divider"></div>
         </div>
 
-        @if (Model.IsHomeVisible)
+        @if (Model.IsLayoutOpen && Model.ActiveLayout is { } layout)
+        {
+            <AwAUI.UI.Div class="@(_horizontalOverflow ? "xt-layout-scroll xt-layout-wide" : "xt-layout-scroll")"><div @ref="_layoutInner" class="xt-layout-inner"><PluginLayoutHost Layout="@layout" TrackDetach="TrackLayout" OnFailure="AppCore.LogLayoutFailure" /></div></AwAUI.UI.Div>
+        }
+        else if (Model.IsHomeVisible)
         {
             <div class="xt-home-scroll">
                 <div @ref="_homeInner" class="xt-home-stack">
