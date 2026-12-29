@@ -1,20 +1,17 @@
-﻿<Project>
-
+<Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
 
   <ItemGroup Label="UI 与运行时">
+    <PackageVersion Include="AwAUI.Desktop.App" Version="0.3.25" />
+    <PackageVersion Include="AwAUI.Arc" Version="0.3.11" />
+    <PackageVersion Include="AwAUI.UI" Version="0.3.25" />
+    <PackageVersion Include="AwAUI.Headless" Version="0.3.25" />
+    <PackageVersion Include="AwAUI.Markup" Version="0.3.25" />
+    <PackageVersion Include="AwAUI.Themes.Fluent" Version="0.3.25" />
     <PackageVersion Include="Velopack" Version="1.2.161" />
-    <PackageVersion Include="Avalonia" Version="12.2.1" />
-    <PackageVersion Include="Avalonia.Desktop" Version="12.2.1" />
-    <PackageVersion Include="Avalonia.Skia" Version="12.2.1" />
-    <PackageVersion Include="ProMarkdown" Version="0.3.0" />
-    <PackageVersion Include="Svg.Skia" Version="5.1.1" />
-    <PackageVersion Include="Avalonia.Headless" Version="12.2.1" />
-    <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.2.1" />
-    <PackageVersion Include="FluentAvaloniaUI" Version="3.1.0" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="System.Drawing.Common" Version="11.0.1" />
   </ItemGroup>
@@ -31,7 +28,6 @@
   <ItemGroup Label="领域依赖">
     <PackageVersion Include="LibGit2Sharp" Version="0.32.0" />
     <PackageVersion Include="Echoes" Version="0.5.0" />
-    <PackageVersion Include="Echoes.Avalonia" Version="0.5.0" />
     <PackageVersion Include="Echoes.Generator" Version="0.5.0" />
   </ItemGroup>
 
@@ -41,6 +37,4 @@
     <PackageVersion Include="xunit.v3" Version="3.2.2" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
-
 </Project>
-
