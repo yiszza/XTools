@@ -390,6 +390,95 @@ public sealed class PluginInvocationTests
     }
 
     [Fact]
+    public async Task QueryReturnsSnapshotBeforePluginReusesItsList()
+    {
+        using var profile = new TestProfile();
+        var dispatcher = new TestDispatcher();
+        await using var usage = new UsageTracker(profile.Paths.UsageFile);
+        await using var manager = new PluginManager(profile.Paths, NullLogger<PluginManager>.Instance, usage, dispatcher);
+        var buffer = new List<CommandResultItem> { new() { Id = "one", Title = "first" } };
+        var plugin = new TestPlugin { Results = buffer };
+        await manager.RegisterBuiltinAsync(Descriptor(profile.Paths), plugin);
+        var entry = manager.Commands.Single(command => command.CommandId == "results");
+
+        var results = await manager.QueryAsync(entry, LauncherInput.FromText("q"), dispatcher, default);
+        buffer.Clear();
+        Assert.Equal("one", Assert.Single(results).Id);
+    }
+
+    [Fact]
+    public async Task InvocationTokenCallbackCannotThrowIntoTheCallersCancellation()
+    {
+        using var profile = new TestProfile();
+        var dispatcher = new TestDispatcher();
+        await using var usage = new UsageTracker(profile.Paths.UsageFile);
+        await using var manager = new PluginManager(profile.Paths, NullLogger<PluginManager>.Instance, usage, dispatcher);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var plugin = new TestPlugin
+        {
+            OnInvoke = context =>
+            {
+                context.CancellationToken.Register(() =>
+                {
+                    finished.TrySetResult();
+                    throw new InvalidOperationException("test callback");
+                });
+                started.TrySetResult();
+                context.CancellationToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(5));
+            },
+        };
+        await manager.RegisterBuiltinAsync(Descriptor(profile.Paths), plugin);
+
+        var action = manager.Commands.Single(entry => entry.CommandId == "action");
+        using var caller = new CancellationTokenSource();
+        var task = manager.ExecuteActionAsync(action, LauncherInput.FromText(""), dispatcher, caller.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        caller.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.Equal(0, manager.GetPluginInfo("test")!.FailureCount);
+    }
+
+    [Fact]
+    public async Task InvocationTokenExpiresOnCompletionEvenWhenCleanupThrows()
+    {
+        using var profile = new TestProfile();
+        var dispatcher = new TestDispatcher();
+        await using var usage = new UsageTracker(profile.Paths.UsageFile);
+        await using var manager = new PluginManager(profile.Paths, NullLogger<PluginManager>.Instance, usage, dispatcher);
+        var plugin = new TestPlugin();
+        await manager.RegisterBuiltinAsync(Descriptor(profile.Paths), plugin);
+        var input = LauncherInput.FromText("query");
+        var results = manager.Commands.Single(entry => entry.CommandId == "results");
+        var action = manager.Commands.Single(entry => entry.CommandId == "action");
+        using var caller = new CancellationTokenSource();
+        plugin.OnInvoke = context => plugin.LastToken = context.CancellationToken;
+
+        Assert.Empty(await manager.QueryAsync(results, input, dispatcher, caller.Token));
+        Assert.True(plugin.LastToken.IsCancellationRequested);
+        plugin.LastToken = default;
+        await manager.ActivateResultAsync(results, input, "id", dispatcher, caller.Token);
+        Assert.True(plugin.LastToken.IsCancellationRequested);
+
+        var cleanup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        plugin.OnInvoke = context =>
+        {
+            plugin.LastToken = context.CancellationToken;
+            context.CancellationToken.Register(() =>
+            {
+                cleanup.TrySetResult();
+                throw new InvalidOperationException("test callback");
+            });
+        };
+        Assert.IsType<CommandAction.Hide>(await manager.ExecuteActionAsync(action, input, dispatcher, caller.Token));
+        Assert.True(plugin.LastToken.IsCancellationRequested);
+        await cleanup.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.False(caller.IsCancellationRequested);
+        Assert.Equal(0, manager.GetPluginInfo("test")!.FailureCount);
+    }
+
+    [Fact]
     public void HostOwnedAssembliesResolveFromDefaultContextWhenNotPackaged()
     {
         var context = new PluginLoadContext(Path.Combine(Path.GetTempPath(), "xtools-plugin-probe.dll"));
@@ -545,12 +634,24 @@ public sealed class PluginInvocationTests
         public Task InitializeAsync(IPluginContext context, CancellationToken token) => Task.CompletedTask;
         public IReadOnlyDictionary<string, ICommandHandler> GetHandlers() =>
             new Dictionary<string, ICommandHandler> { ["action"] = this, ["results"] = this };
-        public Task<CommandAction> ExecuteAsync(CommandContext context, LauncherInput input) =>
-            Task.FromResult<CommandAction>(null!);
-        public Task<IReadOnlyList<CommandResultItem>> QueryAsync(CommandContext context, LauncherInput input) =>
-            throw new InvalidOperationException("Test query failure");
-        public Task<CommandAction> ActivateAsync(CommandContext context, LauncherInput input, string itemId) =>
-            Task.FromResult<CommandAction>(new CommandAction.CopyText($"{context.CommandId}:{itemId}"));
+        public IReadOnlyList<CommandResultItem>? Results { get; init; }
+        public Action<CommandContext>? OnInvoke { get; set; }
+        public CancellationToken LastToken { get; set; }
+        public Task<CommandAction> ExecuteAsync(CommandContext context, LauncherInput input)
+        {
+            OnInvoke?.Invoke(context);
+            return Task.FromResult<CommandAction>(null!);
+        }
+        public Task<IReadOnlyList<CommandResultItem>> QueryAsync(CommandContext context, LauncherInput input)
+        {
+            OnInvoke?.Invoke(context);
+            return Task.FromResult(Results ?? throw new InvalidOperationException("Test query failure"));
+        }
+        public Task<CommandAction> ActivateAsync(CommandContext context, LauncherInput input, string itemId)
+        {
+            OnInvoke?.Invoke(context);
+            return Task.FromResult<CommandAction>(new CommandAction.CopyText($"{context.CommandId}:{itemId}"));
+        }
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 

@@ -147,11 +147,16 @@ internal sealed class PluginInvocationService(
 
         try
         {
-            var items = await RunAsync(context => handler.QueryAsync(context, input),
-                entry.CommandId, pluginContext, dispatcher, cancellationToken, lifetime, QueryTimeout, isQuery: true)
+            var items = await RunAsync(async context =>
+            {
+                // Materialize plugin-owned collections inside the timeout, before signalling completion.
+                var results = await handler.QueryAsync(context, input).ConfigureAwait(false);
+                context.CancellationToken.ThrowIfCancellationRequested();
+                return results?.ToArray() ?? [];
+            }, entry.CommandId, pluginContext, dispatcher, cancellationToken, lifetime, QueryTimeout, isQuery: true)
                 .ConfigureAwait(false);
             Interlocked.Exchange(ref lifetime.FailureCount, 0);
-            return items ?? [];
+            return items;
         }
         catch (OperationCanceledException)
         {
@@ -169,59 +174,46 @@ internal sealed class PluginInvocationService(
         IUiDispatcher dispatcher, CancellationToken cancellationToken, PluginLifetime lifetime,
         TimeSpan timeout, bool isQuery = false)
     {
-        CancellationTokenSource? linked = null;
+        // Plugin callbacks must never run synchronously on a caller cancelling a search or unloading.
+        var invocation = new CancellationTokenSource();
         Task<T>? task = null;
-        Task? cancellation = null;
         try
         {
-            linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime.Token);
-            var token = linked.Token;
+            using var wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime.Token);
             var context = new CommandContext
             {
-                CommandId = commandId, Plugin = plugin, Dispatcher = dispatcher, CancellationToken = token,
+                CommandId = commandId, Plugin = plugin, Dispatcher = dispatcher, CancellationToken = invocation.Token,
             };
-            task = Task.Run(() => invoke(context), token);
-            try
-            {
-                return await task.WaitAsync(timeout, token).ConfigureAwait(false);
-            }
-            catch (TimeoutException) when (!task.IsCompleted)
-            {
-                // 保留超时异常用于失败计数，避免慢取消回调延长宿主等待时间。
-                // Preserve timeout accounting without waiting for slow plugin callbacks.
-                cancellation = linked.CancelAsync();
-                throw;
-            }
+            task = Task.Run(() => invoke(context), wait.Token);
+            return await task.WaitAsync(timeout, wait.Token).ConfigureAwait(false);
         }
         finally
         {
-            if (task is not null && (!task.IsCompleted || cancellation is not null))
-                _ = FinishCallAsync(task, cancellation, linked!, isQuery ? lifetime : null);
+            // Mark the invocation cancelled before returning, including on success and failure.
+            var callbacks = invocation.CancelAsync();
+            if (task is not null && (!task.IsCompleted || !callbacks.IsCompletedSuccessfully))
+            {
+                _ = FinishCallAsync(task, callbacks, invocation, isQuery ? lifetime : null);
+            }
             else
             {
-                if (task is not null)
-                    _ = task.Exception;
-                linked?.Dispose();
-                if (isQuery)
-                    lifetime.ExitCall();
+                _ = task?.Exception;
+                invocation.Dispose();
+                if (isQuery) lifetime.ExitCall();
             }
         }
     }
 
-    private async Task FinishCallAsync(Task task, Task? cancellation, CancellationTokenSource linked,
+    private async Task FinishCallAsync(Task task, Task callbacks, CancellationTokenSource invocation,
         PluginLifetime? query)
     {
-        // 等待插件真正结束再归还名额，插件运行期间令牌仍可用。
-        // Keep the token and query slot alive until the plugin finishes.
+        // A timed-out handler still owns its original query slot until its work actually ends.
         await task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         query?.ExitCall();
-        if (cancellation is not null)
-        {
-            await cancellation.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            if (cancellation.Exception is { } error)
-                logger.LogWarning(error, "插件取消回调失败。");
-        }
-        linked.Dispose();
+        await callbacks.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (callbacks.Exception is { } error)
+            logger.LogWarning(error, "插件取消回调失败。");
+        invocation.Dispose();
     }
 
     public void ReportFailure(string pluginId, string commandKey, Exception exception)

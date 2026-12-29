@@ -178,8 +178,9 @@ public sealed class CommandContext
     public required string CommandId { get; init; }
 
     /// <summary>
-    /// 本次调用结束时取消；插件开始卸载时同样会取消。
-    /// Cancelled when this invocation ends, and also when the plugin starts uninstalling.
+    /// 调用完成（含成功、失败）、超时、调用方取消或插件卸载时取消。回调可能异步完成。
+    /// Cancelled on completion (including success or failure), timeout, caller cancellation or unload.
+    /// Cancellation callbacks may finish asynchronously.
     /// </summary>
     public required CancellationToken CancellationToken { get; init; }
 
@@ -335,8 +336,8 @@ public interface IResultsCommandHandler : ICommandHandler
     /// The current input.
     /// </param>
     /// <returns>
-    /// 结果项列表。
-    /// The list of result items.
+    /// 本次查询的结果快照。返回后请勿修改，后续查询应使用独立的结果列表。
+    /// A snapshot for this query. Leave it unchanged after returning and use a separate list for later queries.
     /// </returns>
     Task<IReadOnlyList<CommandResultItem>> QueryAsync(CommandContext context, LauncherInput input);
 
