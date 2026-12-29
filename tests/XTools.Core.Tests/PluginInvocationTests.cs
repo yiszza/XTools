@@ -288,6 +288,24 @@ public sealed class PluginInvocationTests
         }
     }
 
+    [Theory]
+    [InlineData("1.0.0.0")]
+    [InlineData("2.1.0.0")]
+    [InlineData("3.0.0.0")]
+    public void IncompatibleContractBindingFailsEvenWithoutAManifest(string requested)
+    {
+        var context = new PluginLoadContext(Path.Combine(Path.GetTempPath(), "probe.dll"));
+        try
+        {
+            var name = new AssemblyName("XTools.Contracts") { Version = Version.Parse(requested) };
+            Assert.Throws<FileLoadException>(() => context.LoadFromAssemblyName(name));
+        }
+        finally
+        {
+            context.Unload();
+        }
+    }
+
     [Fact]
     public void HostOwnedAssembliesResolveFromDefaultContextWhenNotPackaged()
     {

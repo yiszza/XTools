@@ -1,5 +1,7 @@
 using System.Reflection;
 using System.Runtime.Loader;
+using XTools.Contracts;
+using XTools.Localization;
 
 namespace XTools.Core.Plugins;
 
@@ -50,6 +52,15 @@ public sealed class PluginLoadContext : AssemblyLoadContext
             return null;
         }
 
+        if (assemblyName.Version is { } requested && CheckReference(assemblyName.Name, requested) is { } error)
+            throw new FileLoadException(error);
+
+        if (IsHostSharedAssembly(assemblyName.Name))
+        {
+            try { return AssemblyLoadContext.Default.LoadFromAssemblyName(assemblyName); }
+            catch (FileNotFoundException) { return null; }
+        }
+
         var path = _resolver?.ResolveAssemblyToPath(assemblyName);
         if (path is not null && File.Exists(path))
         {
@@ -59,6 +70,31 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         var local = Path.Combine(_pluginDirectory, assemblyName.Name + ".dll");
         return File.Exists(local) ? LoadManagedAssemblyFromPath(local) : null;
     }
+
+    private static readonly Version ContractAssemblyVersion = typeof(IPlugin).Assembly.GetName().Version!;
+    private static readonly Version UiAssemblyVersion = typeof(AwAUI.UI.Node).Assembly.GetName().Version!;
+
+    // Both types appear in public signatures. Validate the actual assembly references independently
+    // of plugin.json, including references requested later by private dependencies.
+    internal static string? CheckReference(string name, Version requested)
+    {
+        if (name.Equals("XTools.Contracts", StringComparison.OrdinalIgnoreCase))
+        {
+            if (requested.Major != ContractAssemblyVersion.Major || requested > ContractAssemblyVersion)
+                return string.Format(Strings.plugin_reference_mismatch.CurrentValue, name, requested, ContractAssemblyVersion);
+        }
+        else if (name.Equals("AwAUI.UI", StringComparison.OrdinalIgnoreCase) && requested > UiAssemblyVersion)
+        {
+            return string.Format(Strings.plugin_reference_mismatch.CurrentValue, name, requested, UiAssemblyVersion);
+        }
+
+        return null;
+    }
+
+    internal static bool IsHostSharedAssembly(string? name) =>
+        name is not null && (name.Equals("XTools.Contracts", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("AwAUI", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("AwA.Arc", StringComparison.OrdinalIgnoreCase));
 
     // 托管依赖也必须从内存加载：LoadFromAssemblyPath 会映射并锁定 DLL，
     // 即使加载上下文可回收，卸载后也要等 GC 完成才能删除插件目录。

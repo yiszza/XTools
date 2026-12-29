@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
 using XTools.Core.Manifest;
 using XTools.Localization;
@@ -45,7 +44,7 @@ public sealed partial class PluginManager
                 return Strings.rollback_dir_missing.CurrentValue;
             }
 
-            var loaded = ManifestLoader.Load(targetDirectory, AppInfo.HostSemVer);
+            var loaded = PluginPackage.ReadInstallCandidate(targetDirectory);
             if (!loaded.IsValid || loaded.Descriptor is null)
             {
                 return string.Format(
@@ -63,7 +62,7 @@ public sealed partial class PluginManager
                 Enabled = record.Enabled,
                 Directory = record.PreviousDirectory,
                 InstalledAt = record.InstalledAt,
-                EntryHash = ComputeFileHash(loaded.Descriptor.EntryAssemblyPath),
+                EntryHash = PluginPackage.ComputeFileHash(loaded.Descriptor.EntryAssemblyPath),
                 PreviousVersion = record.Version,
                 PreviousDirectory = record.Directory,
             };
@@ -125,8 +124,8 @@ public sealed partial class PluginManager
     }
 
     /// <summary>
-    /// 只读取清单，返回安装前预览；不复制、不加载。
-    /// Reads only the manifest and returns a pre-install preview; nothing is copied or loaded.
+    /// 读取清单和入口程序集元数据，预览时不执行插件代码。
+    /// Reads the manifest and entry assembly metadata without executing plugin code.
     /// </summary>
     /// <param name="sourceFolder">
     /// 插件文件夹。
@@ -161,7 +160,7 @@ public sealed partial class PluginManager
             };
         }
 
-        var loaded = ManifestLoader.Load(source, AppInfo.HostSemVer);
+        var loaded = PluginPackage.ReadInstallCandidate(source);
         if (!loaded.IsValid || loaded.Descriptor is null)
         {
             return new PluginInstallPreview
@@ -223,7 +222,7 @@ public sealed partial class PluginManager
             return new InstallResult { Success = false, Message = Strings.install_folder_missing.CurrentValue };
         }
 
-        var loaded = ManifestLoader.Load(source, AppInfo.HostSemVer);
+        var loaded = PluginPackage.ReadInstallCandidate(source);
         if (!loaded.IsValid || loaded.Descriptor is null)
         {
             return new InstallResult
@@ -328,7 +327,7 @@ public sealed partial class PluginManager
                     throw new IOException("安装目录仍在使用中。");
             }
 
-            CopyDirectory(source, targetDirectory);
+            PluginPackage.CopyDirectory(source, targetDirectory);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -344,7 +343,7 @@ public sealed partial class PluginManager
             recordDirectory = fallbackName;
             try
             {
-                CopyDirectory(source, targetDirectory);
+                PluginPackage.CopyDirectory(source, targetDirectory);
                 TryDeleteDirectory(failedTarget);
             }
             catch (Exception fallbackEx) when (fallbackEx is IOException or UnauthorizedAccessException)
@@ -365,7 +364,7 @@ public sealed partial class PluginManager
             }
         }
 
-        var verify = ManifestLoader.Load(targetDirectory, AppInfo.HostSemVer);
+        var verify = PluginPackage.ReadInstallCandidate(targetDirectory);
         if (!verify.IsValid || verify.Descriptor is null || verify.Descriptor.Id != descriptor.Id ||
             verify.Descriptor.Version != descriptor.Version || !File.Exists(verify.Descriptor.EntryAssemblyPath))
         {
@@ -390,7 +389,7 @@ public sealed partial class PluginManager
             Enabled = existing?.Enabled ?? true,
             Directory = recordDirectory,
             InstalledAt = existing?.InstalledAt ?? DateTimeOffset.Now,
-            EntryHash = ComputeFileHash(verify.Descriptor.EntryAssemblyPath),
+            EntryHash = PluginPackage.ComputeFileHash(verify.Descriptor.EntryAssemblyPath),
             PreviousVersion = sameVersion ? existing?.PreviousVersion : existing?.Version,
             PreviousDirectory = sameVersion ? existing?.PreviousDirectory : existing?.Directory,
         };
@@ -574,30 +573,6 @@ public sealed partial class PluginManager
         }
     }
 
-    private static void CopyDirectory(string source, string target)
-    {
-        Directory.CreateDirectory(target);
-
-        foreach (var directory in Directory.EnumerateDirectories(source, "*", SearchOption.AllDirectories))
-        {
-            var relative = Path.GetRelativePath(source, directory);
-            Directory.CreateDirectory(Path.Combine(target, relative));
-        }
-
-        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
-        {
-            var relative = Path.GetRelativePath(source, file);
-            var destination = Path.Combine(target, relative);
-            var destinationDirectory = Path.GetDirectoryName(destination);
-            if (!string.IsNullOrEmpty(destinationDirectory))
-            {
-                Directory.CreateDirectory(destinationDirectory);
-            }
-
-            File.Copy(file, destination, overwrite: true);
-        }
-    }
-
     internal static bool DirectoriesOverlap(string left, string right) =>
         PathsEqual(left, right) || InstalledPluginsStore.IsDescendant(left, right) ||
         InstalledPluginsStore.IsDescendant(right, left);
@@ -607,24 +582,6 @@ public sealed partial class PluginManager
             Path.GetFullPath(left).TrimEnd(Path.DirectorySeparatorChar),
             Path.GetFullPath(right).TrimEnd(Path.DirectorySeparatorChar),
             StringComparison.OrdinalIgnoreCase);
-
-    private static string? ComputeFileHash(string path)
-    {
-        try
-        {
-            if (!File.Exists(path))
-            {
-                return null;
-            }
-
-            using var stream = File.OpenRead(path);
-            return Convert.ToHexString(SHA256.HashData(stream));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
 
     private sealed class PendingDeleteFile
     {

@@ -1,3 +1,7 @@
+using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
 using Microsoft.Extensions.Logging.Abstractions;
 using XTools.Contracts;
 using XTools.Core.Plugins;
@@ -72,6 +76,49 @@ public sealed class PluginLifecycleTests : IAsyncLifetime
         Assert.False((await _manager.InstallLocalAsync(Source)).Success);
         Assert.Empty(_manager.GetPluginInfos());
         Assert.Equal(0, changed);
+    }
+
+    [Theory]
+    [InlineData("XTools.Contracts", "1.0.0.0")]
+    [InlineData("XTools.Contracts", "2.1.0.0")]
+    [InlineData("XTools.Contracts", "3.0.0.0")]
+    [InlineData("AwAUI.UI", "99.0.0.0")]
+    public async Task BinaryMismatchFailsBeforeReplacingTheLoadedPlugin(string dependency, string requested)
+    {
+        await InstallAsync("1.0.0");
+        var original = Assert.Single(_manager.Commands);
+        TestPackage.Write(Source, "2.0.0");
+
+        // A valid managed PE with a reference that disagrees with the v2 manifest.
+        var metadata = new MetadataBuilder();
+        metadata.AddModule(0, metadata.GetOrAddString("sample.dll"), metadata.GetOrAddGuid(Guid.NewGuid()), default, default);
+        metadata.AddAssembly(metadata.GetOrAddString("sample"), new Version(2, 0, 0, 0), default, default,
+            (AssemblyFlags)0, AssemblyHashAlgorithm.None);
+        metadata.AddAssemblyReference(metadata.GetOrAddString(dependency), Version.Parse(requested),
+            default, default, (AssemblyFlags)0, default);
+        var pe = new ManagedPEBuilder(PEHeaderBuilder.CreateLibraryHeader(), new MetadataRootBuilder(metadata), new BlobBuilder());
+        var bytes = new BlobBuilder();
+        pe.Serialize(bytes);
+        File.WriteAllBytes(Path.Combine(Source, "sample.dll"), bytes.ToArray());
+
+        var preview = _manager.InspectLocalInstall(Source);
+        Assert.False(preview.IsValid);
+        Assert.Contains(dependency, Assert.Single(preview.Errors));
+        Assert.False((await _manager.InstallLocalAsync(Source)).Success);
+        Assert.Same(original, Assert.Single(_manager.Commands));
+        AssertActive(_manager, "1.0.0");
+    }
+
+    [Fact]
+    public void NativeEntryAssemblyIsRejectedDuringPreview()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        TestPackage.Write(Source);
+        File.Copy(Path.Combine(Environment.SystemDirectory, "kernel32.dll"), Path.Combine(Source, "sample.dll"), true);
+
+        var preview = _manager.InspectLocalInstall(Source);
+        Assert.False(preview.IsValid);
+        Assert.NotEmpty(preview.Errors);
     }
 
     [Fact]
