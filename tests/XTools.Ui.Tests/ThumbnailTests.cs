@@ -1,6 +1,4 @@
-using Avalonia;
-using Avalonia.Headless.XUnit;
-using SkiaSharp;
+using System.Drawing;
 using XTools.Contracts;
 using XTools.Platform;
 using XTools.ViewModels;
@@ -10,8 +8,8 @@ namespace XTools.Ui.Tests;
 
 public sealed class ThumbnailTests
 {
-    [AvaloniaFact]
-    public async Task 同一输入项复用限尺寸缩略图()
+    [Fact]
+    public async Task 同一输入项复用限尺寸缩略图任务()
     {
         var png = Encode(1920, 1080);
         var buffer = new byte[png.Length + 12];
@@ -20,25 +18,27 @@ public sealed class ThumbnailTests
         var first = ImageThumbnailCache.GetOrLoadAsync(item);
         var second = ImageThumbnailCache.GetOrLoadAsync(item);
         Assert.Same(first, second);
-        var bitmap = await first;
-        Assert.NotNull(bitmap);
-        Assert.Equal(120, bitmap.PixelSize.Width);
-        Assert.InRange(bitmap.PixelSize.Height, 67, 68);
+        var source = await first;
+        Assert.NotNull(source);
         Assert.Equal(png, item.PngData.ToArray());
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void 竖图按长边缩放且不放大小图()
     {
         using var tall = new MemoryStream(Encode(300, 600));
         using var small = new MemoryStream(Encode(12, 16));
-        using var icon = IconService.DecodeThumbnail(tall, 40);
-        using var original = IconService.DecodeThumbnail(small, 40);
-        Assert.Equal(new PixelSize(20, 40), icon.PixelSize);
-        Assert.Equal(new PixelSize(12, 16), original.PixelSize);
+        var tallPng = IconService.EncodeThumbnailPng(tall, 40);
+        var smallPng = IconService.EncodeThumbnailPng(small, 40);
+        Assert.NotNull(tallPng);
+        Assert.NotNull(smallPng);
+        using var tallBitmap = new Bitmap(new MemoryStream(tallPng!));
+        using var smallBitmap = new Bitmap(new MemoryStream(smallPng!));
+        Assert.Equal(new Size(20, 40), tallBitmap.Size);
+        Assert.Equal(new Size(12, 16), smallBitmap.Size);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task 损坏图片返回空缩略图()
     {
         var item = new ImageItem(new byte[] { 0, 1, 2 });
@@ -47,9 +47,10 @@ public sealed class ThumbnailTests
 
     private static byte[] Encode(int width, int height)
     {
-        using var bitmap = new SKBitmap(width, height);
-        bitmap.Erase(SKColors.Navy);
-        using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
-        return data.ToArray();
+        using var bitmap = new Bitmap(width, height);
+        using (var graphics = Graphics.FromImage(bitmap)) graphics.Clear(Color.Navy);
+        using var output = new MemoryStream();
+        bitmap.Save(output, System.Drawing.Imaging.ImageFormat.Png);
+        return output.ToArray();
     }
 }

@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using Avalonia.Media.Imaging;
+using AwAUI.UI;
 using XTools.Contracts;
 using XTools.Platform;
 
@@ -13,13 +13,13 @@ namespace XTools.ViewModels;
 internal static class ImageThumbnailCache
 {
     private const int MaxEdge = 120;
-    private static readonly ConditionalWeakTable<ImageItem, Lazy<Task<Bitmap?>>> Entries = new();
+    private static readonly ConditionalWeakTable<ImageItem, Lazy<Task<ImageSource?>>> Entries = new();
 
-    public static Task<Bitmap?> GetOrLoadAsync(ImageItem item) =>
-        Entries.GetValue(item, static image => new Lazy<Task<Bitmap?>>(
+    public static Task<ImageSource?> GetOrLoadAsync(ImageItem item) =>
+        Entries.GetValue(item, static image => new Lazy<Task<ImageSource?>>(
             () => Task.Run(() => Decode(image)))).Value;
 
-    private static Bitmap? Decode(ImageItem item)
+    private static ImageSource? Decode(ImageItem item)
     {
         try
         {

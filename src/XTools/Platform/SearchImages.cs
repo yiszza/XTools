@@ -1,4 +1,4 @@
-using SkiaSharp;
+using AwAUI.Imaging;
 using XTools.Contracts;
 
 namespace XTools.Platform;
@@ -48,8 +48,9 @@ internal static class SearchImages
             }
 
             using var stream = File.OpenRead(fullPath);
-            using var codec = SKCodec.Create(new SKManagedStream(stream, disposeManagedStream: false));
-            return codec is null ? null : new ImageItem(fullPath);
+            var header = new byte[32];
+            var read = stream.Read(header, 0, header.Length);
+            return ImageDecoder.DetectFormat(header.AsSpan(0, read)) == ImageFormat.Unknown ? null : new ImageItem(fullPath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
