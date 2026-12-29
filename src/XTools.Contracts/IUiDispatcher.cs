@@ -2,9 +2,9 @@ namespace XTools.Contracts;
 
 /// <summary>
 /// 宿主 UI 线程调度器。插件在后台线程完成工作后，通过它把界面操作切回 UI 线程。
-/// 契约只暴露这三个能力，宿主可以用 Avalonia、WPF 或测试用的同步实现。
+/// 契约只暴露这三个能力，宿主可以用 AwAUI、WPF 或测试用的同步实现。
 /// Host UI thread dispatcher. Plugins marshal UI work back to the UI thread through it after finishing background work.
-/// The contract exposes only these three members; the host may implement it with Avalonia, WPF, or a synchronous implementation for tests.
+/// The contract exposes only these three members; the host may implement it with AwAUI, WPF, or a synchronous implementation for tests.
 /// </summary>
 public interface IUiDispatcher
 {

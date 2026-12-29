@@ -6,11 +6,46 @@ namespace XTools.Contracts.Tests;
 public sealed class ContractTests
 {
     [Fact]
-    public void 契约主版本为一()
+    public void 契约主版本为二()
     {
-        Assert.Equal(1, ContractVersion.Major);
-        Assert.Equal("1.0.1", ContractVersion.Current);
-        Assert.Equal(ContractVersion.Current, typeof(ContractVersion).Assembly.GetName().Version!.ToString(3));
+        Assert.Equal(2, ContractVersion.Major);
+        Assert.Equal("2.0.0", ContractVersion.Current);
+        Assert.Equal(new Version(ContractVersion.Major, 0, 0, 0), typeof(ContractVersion).Assembly.GetName().Version);
+    }
+
+    [Fact]
+    public async Task MinimalV2PluginCanOmitOptionalMembers()
+    {
+        var plugin = new MinimalPlugin();
+        IPlugin entry = plugin;
+        IActionCommandHandler action = plugin;
+        IInputMatcher matcher = plugin;
+        ILayout layout = plugin;
+        Assert.Null(entry.GetSettingsPage());
+        Assert.False(matcher.IsFallback);
+        Assert.False(action.PreserveLauncherOnHotkey);
+        Assert.Same(layout.Root, layout.BuildNode());
+        layout.OnSearchTextChanged("optional");
+        Action notify = () => Assert.Fail("The default layout has no notifications.");
+        layout.LayoutInvalidated += notify;
+        layout.LayoutInvalidated -= notify;
+        var result = await action.ExecuteHotkeyAsync(null!, LauncherInput.FromText("fallback"));
+        Assert.Equal(new CommandAction.CopyText("fallback"), result);
+        await entry.DisposeAsync();
+    }
+
+    // Keep this implementation minimal. New mandatory interface members would break existing binaries.
+    private sealed class MinimalPlugin : IPlugin, IActionCommandHandler, IInputMatcher, ILayout
+    {
+        public Task InitializeAsync(IPluginContext context, CancellationToken cancellationToken) => Task.CompletedTask;
+        public IReadOnlyDictionary<string, ICommandHandler> GetHandlers() =>
+            new Dictionary<string, ICommandHandler> { ["run"] = this };
+        public bool CanMatch(LauncherInput input) => true;
+        public Task<CommandAction> ExecuteAsync(CommandContext context, LauncherInput input) =>
+            Task.FromResult<CommandAction>(new CommandAction.CopyText(input.Text));
+        public AwAUI.UI.Node Root { get; } = LayoutBuilder.CreatePanel();
+        public string? SearchBoxPlaceholder => null;
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     [Fact]

@@ -10,13 +10,13 @@ public static class ContractVersion
     /// 契约主版本号。
     /// Major version of the contract.
     /// </summary>
-    public const int Major = 1;
+    public const int Major = 2;
 
     /// <summary>
-    /// 当前契约的完整语义化版本。
-    /// Full semantic version of the current contract.
+    /// 编译时的契约版本。此常量会内联到插件中。
+    /// Contract version at compile time. This constant is inlined into plugins.
     /// </summary>
-    public const string Current = "1.0.1";
+    public const string Current = "2.0.0";
 }
 
 /// <summary>

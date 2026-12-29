@@ -1,8 +1,4 @@
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Interactivity;
-using Avalonia.Media;
+using AwAUI.UI;
 using XTools.Contracts;
 using Xunit;
 
@@ -10,54 +6,48 @@ namespace XTools.Ui.Tests;
 
 public sealed class LayoutBuilderTests
 {
-    [AvaloniaFact]
-    public void PluginCardKeepsContentAndWrapsLongLocalizedText()
+    [Fact]
+    public void 插件面板与卡片使用共享Css类而不是内联样式()
     {
         var title = LayoutBuilder.CreateTitle("扩展设置");
-        var body = LayoutBuilder.CreateBody("A long description that should wrap inside a narrow panel.");
+        var body = LayoutBuilder.CreateBody("说明文本");
         var panel = LayoutBuilder.CreatePanel();
         panel.Children.Add(title);
         panel.Children.Add(body);
         var card = LayoutBuilder.CreateCard(panel);
 
-        Assert.Same(panel, card.Child);
-        Assert.Equal(new Thickness(16), card.Padding);
-        Assert.NotNull(card.Background);
-        Assert.NotNull(card.BorderBrush);
-        Assert.Equal(12, panel.Spacing);
-        Assert.Equal("扩展设置", title.Text);
-        Assert.Equal(24, title.FontSize);
-        Assert.Equal(TextWrapping.Wrap, title.TextWrapping);
-        Assert.Equal(TextWrapping.Wrap, body.TextWrapping);
-        Assert.NotNull(body.Foreground);
+        Assert.Contains("xt-contract-panel", panel.Class.ToString());
+        Assert.Contains("xt-contract-card", card.Class.ToString());
+        Assert.True(string.IsNullOrEmpty(card.Style.Text));
+        Assert.Equal("扩展设置", title.Content);
+        Assert.Equal("xt-contract-title", title.Class.ToString());
+        Assert.Equal("xt-contract-body", body.Class.ToString());
+        Assert.Same(panel, Assert.Single(card.Children));
     }
 
-    [AvaloniaFact]
-    public void ExplicitSpacingInsetsAndTitleSizeOverrideDefaults()
+    [Fact]
+    public void 非默认间距和内边距仅写入覆盖项()
     {
-        var panel = LayoutBuilder.CreatePanel(4, new Thickness(1, 2, 3, 4));
-        var title = LayoutBuilder.CreateTitle("Compact", 18);
-        panel.Children.Add(title);
-        var card = LayoutBuilder.CreateCard(panel, new Thickness(8));
-        Assert.Equal(4, panel.Spacing);
-        Assert.Equal(new Thickness(1, 2, 3, 4), panel.Margin);
-        Assert.Equal(18, title.FontSize);
-        Assert.Equal(new Thickness(8), card.Padding);
+        var panel = LayoutBuilder.CreatePanel(4, "8px");
+        Assert.Contains("gap:4px", panel.Style.Text);
+        Assert.Contains("padding:8px", panel.Style.Text);
+        var card = LayoutBuilder.CreateCard(panel, "6px");
+        Assert.Contains("padding:6px", card.Style.Text);
     }
 
-    [AvaloniaFact]
-    public void ButtonsDispatchOnlyTheirOwnCallbacksAndRespectAccentOptOut()
+    [Fact]
+    public void 按钮通过AwAUI事件回调触发自己的回调并支持非强调样式()
     {
         var clicks = new List<string>();
-        var save = LayoutBuilder.CreateButton("Save", () => clicks.Add("save"));
-        var cancel = LayoutBuilder.CreateButton("Cancel", () => clicks.Add("cancel"), accent: false);
-        Assert.Equal("Save", save.Content);
-        Assert.Contains("accent", save.Classes);
-        Assert.DoesNotContain("accent", cancel.Classes);
+        var save = LayoutBuilder.CreateButton("保存", () => clicks.Add("save"));
+        var cancel = LayoutBuilder.CreateButton("取消", () => clicks.Add("cancel"), accent: false);
+
+        Assert.Contains("xt-contract-button-accent", save.Class.ToString());
+        Assert.DoesNotContain("xt-contract-button-accent", cancel.Class.ToString());
         Assert.Empty(clicks);
-        save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        save.OnClick?.Invoke(null!);
+        cancel.OnClick?.Invoke(null!);
         Assert.Equal(["save", "cancel"], clicks);
-        Assert.Throws<ArgumentNullException>(() => LayoutBuilder.CreateButton("Invalid", null!));
+        Assert.Throws<ArgumentNullException>(() => LayoutBuilder.CreateButton("无效", null!));
     }
 }

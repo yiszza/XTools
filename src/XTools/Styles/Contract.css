@@ -1,0 +1,10 @@
+.xt-contract-panel { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
+.xt-contract-card { box-sizing: border-box; padding: 16px; border-radius: 8px; border: 1px solid var(--xt-line); background-color: var(--xt-card); color: var(--xt-ink); }
+.xt-contract-title { font-size: 24px; font-weight: 600; line-height: 32px; color: var(--xt-ink); white-space: normal; }
+.xt-contract-body { font-size: 13px; line-height: 20px; color: var(--xt-secondary); white-space: normal; }
+.xt-contract-button { align-self: flex-start; cursor: pointer; min-height: 32px; padding: 5px 14px; border-radius: 4px; border: 1px solid var(--xt-line); background-color: var(--xt-control); color: var(--xt-ink); font-size: 13px; box-sizing: border-box; }
+.xt-contract-button:hover { background-color: var(--xt-hover); }
+.xt-contract-button-accent { background-color: var(--xt-accent); border-color: var(--xt-accent); color: var(--xt-accent-text); }
+.xt-contract-button-accent:hover { background-color: var(--xt-accent-hover); border-color: var(--xt-accent-hover); }
+
+.xt-probe-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 20px; }

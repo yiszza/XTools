@@ -9,10 +9,12 @@
     <Authors>yiszza</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/yiszza/XTools</PackageProjectUrl>
-    <Version>1.0.1</Version>
+    <Version>2.0.0</Version>
+    <!-- Keep the CLR identity stable within the v2 contract line. -->
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
   </PropertyGroup>
   <ItemGroup>
     <None Update="README.md" Pack="true" PackagePath="/" />
-    <PackageReference Include="Avalonia" ExcludeAssets="runtime" />
+    <PackageReference Include="AwAUI.UI" />
   </ItemGroup>
 </Project>

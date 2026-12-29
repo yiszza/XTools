@@ -1,101 +1,201 @@
 {
+
   "schemaVersion": 1,
-  "contractVersion": "1.0.1",
+
+  "contractVersion": "2.0.0",
+
   "id": "builtin",
+
   "name": "内置工具",
+
   "description": "XTools 自带的应用启动、计算器、网页搜索、剪贴板历史与设置入口",
+
   "version": "1.0.0",
+
   "author": "XTools",
+
   "entryAssembly": "XTools.Builtin.dll",
+
   "entryType": "XTools.Builtin.BuiltinPlugin",
+
   "tags": ["内置", "系统"],
+
   "locales": {
+
     "en": {
+
       "name": "Built-in tools",
+
       "description": "Apps, calculator, web search, clipboard history, and settings shipped with XTools",
+
       "tags": ["Built-in", "System"]
+
     }
+
   },
+
   "commands": [
+
     {
+
       "id": "apps",
+
       "name": "应用",
+
       "description": "搜索并启动本机已安装的应用",
+
       "returnType": "results",
+
       "match": {
+
         "inputTypes": ["text"],
+
         "keywords": ["应用", "打开", "open"]
+
       },
+
       "locales": {
+
         "en": {
+
           "name": "Apps",
+
           "description": "Search and launch installed apps"
+
         }
+
       }
+
     },
+
     {
+
       "id": "calc",
+
       "name": "计算器",
+
       "description": "计算四则运算，选中结果后复制",
+
       "returnType": "results",
+
       "match": {
+
         "inputTypes": ["text"],
+
         "keywords": ["calc", "计算器"]
+
       },
+
       "locales": {
+
         "en": {
+
           "name": "Calculator",
+
           "description": "Evaluate arithmetic; press Enter on a result to copy it"
+
         }
+
       }
+
     },
+
     {
+
       "id": "websearch",
+
       "name": "网页搜索",
+
       "description": "在默认浏览器中搜索输入内容",
+
       "returnType": "action",
+
       "match": {
+
         "inputTypes": ["text"],
+
         "keywords": ["搜索", "search"]
+
       },
+
       "locales": {
+
         "en": {
+
           "name": "Web search",
+
           "description": "Search the input in your default browser"
+
         }
+
       }
+
     },
+
     {
+
       "id": "clipboard",
+
       "name": "剪贴板历史",
+
       "description": "搜索并复制最近的文本、图片与文件",
+
       "returnType": "results",
+
       "match": {
+
         "inputTypes": ["text"],
+
         "keywords": ["剪贴板", "历史", "clipboard", "cb", "粘贴板"]
+
       },
+
       "locales": {
+
         "en": {
+
           "name": "Clipboard history",
+
           "description": "Search and copy recent text, images, and files"
+
         }
+
       }
+
     },
+
     {
+
       "id": "settings",
+
       "name": "设置",
+
       "description": "打开 XTools 设置窗口",
+
       "returnType": "action",
+
       "match": {
+
         "inputTypes": ["text"],
+
         "keywords": ["设置", "settings"]
+
       },
+
       "locales": {
+
         "en": {
+
           "name": "Settings",
+
           "description": "Open the XTools settings window"
+
         }
+
       }
+
     }
+
   ]
+
 }
