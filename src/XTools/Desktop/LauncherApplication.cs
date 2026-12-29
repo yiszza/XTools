@@ -161,9 +161,10 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
             _shortcut.TryApply(Settings.Snapshot().Hotkey, out var error);
             ShortcutError = error;
             SyncCommandHotkeys();
-            if (error is not null) OpenSettings();
             CreateTray();
             instance?.StartListening(() => _dispatcher.Post(() => Show(false)));
+            if (!Settings.Snapshot().WelcomeShown) Welcome();
+            else if (error is not null) OpenSettings();
         }
         catch (Exception ex)
         {
@@ -358,6 +359,19 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
         if (page is not null) (_preferences.Content as Views.SettingsView)?.Navigate(page);
         _preferences.BringToFront();
         _preferences.Activate();
+    }
+
+    private void Welcome()
+    {
+        _welcome = new Window(new WindowOptions
+        {
+            Title = Strings.welcome_title.CurrentValue, ShowInTaskbar = false, Icon = _icon, Size = new Size(556, 580), Resizable = false, Decorations = WindowDecorations.ExtendClientArea, Backdrop = WindowBackdrop.None,
+            StartupLocation = WindowStartupLocation.CenterScreen
+        }) { Content = new Views.WelcomeView { App = this, Start = () => Show(false) } };
+        _welcome.Closed += _ => _welcome = null;
+        _welcome.Show();
+        DesktopTheme.Apply(_welcome, Settings.Snapshot());
+        if (capture is null) Settings.Update(s => s.WelcomeShown = true);
     }
 
     internal async void Quit()
