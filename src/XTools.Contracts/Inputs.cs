@@ -197,6 +197,8 @@ public abstract record InputItem;
 /// </summary>
 public sealed record ImageItem : InputItem
 {
+    private readonly byte[]? _png;
+
     /// <summary>
     /// 从磁盘图片创建输入项。
     /// Creates an input item from an image on disk.
@@ -213,7 +215,6 @@ public sealed record ImageItem : InputItem
         }
 
         ImagePath = imagePath;
-        PngData = default;
     }
 
     /// <summary>
@@ -232,7 +233,7 @@ public sealed record ImageItem : InputItem
         }
 
         ImagePath = string.Empty;
-        PngData = pngData;
+        _png = pngData.ToArray();
     }
 
     /// <summary>
@@ -242,10 +243,10 @@ public sealed record ImageItem : InputItem
     public string ImagePath { get; }
 
     /// <summary>
-    /// 内存中的 PNG 数据；磁盘图片时为空。
-    /// In-memory PNG data; empty for an on-disk image.
+    /// 构造时复制的 PNG 数据，只读共享。磁盘图片时为空。
+    /// Shared read-only PNG bytes copied at construction. Empty for an on-disk image.
     /// </summary>
-    public ReadOnlyMemory<byte> PngData { get; }
+    public ReadOnlyMemory<byte> PngData => _png;
 
     /// <summary>
     /// 是否为内存图片。
@@ -267,8 +268,8 @@ public sealed record ImageItem : InputItem
     /// 可读取的流，由调用方释放。
     /// A readable stream, to be disposed by the caller.
     /// </returns>
-    public Stream OpenRead() => HasInMemoryData
-        ? new MemoryStream(PngData.ToArray(), writable: false)
+    public Stream OpenRead() => _png is not null
+        ? new MemoryStream(_png, writable: false)
         : File.OpenRead(ImagePath);
 }
 
@@ -294,10 +295,10 @@ public sealed class LauncherInput
 {
     private static readonly InputItem[] EmptyItems = [];
 
-    private LauncherInput(string text, IReadOnlyList<InputItem> items)
+    private LauncherInput(string text, InputItem[] items)
     {
         Text = text;
-        Items = items;
+        Items = items.Length == 0 ? EmptyItems : Array.AsReadOnly(items);
     }
 
     /// <summary>
@@ -307,8 +308,8 @@ public sealed class LauncherInput
     public string Text { get; }
 
     /// <summary>
-    /// 非文本输入项，可能为空集合。
-    /// The non-text input items; may be an empty collection.
+    /// 当前输入的非文本项只读快照，供多个处理器共享，可能为空。
+    /// Read-only snapshot shared by handlers for this input. May be empty.
     /// </summary>
     public IReadOnlyList<InputItem> Items { get; }
 

@@ -5,6 +5,38 @@ namespace XTools.Contracts.Tests;
 public sealed class LauncherInputTests
 {
     [Fact]
+    public void InputCollectionsCannotBeRewrittenByAnotherHandler()
+    {
+        var file = new FileItem("one.txt", false);
+        var inputs = new[]
+        {
+            LauncherInput.FromFiles("", [file]),
+            LauncherInput.FromImage("", "one.png"),
+            LauncherInput.FromImage("", new byte[] { 1 }),
+            LauncherInput.FromPastedText("", [file]),
+        };
+        foreach (var input in inputs)
+        {
+            var first = input.Items[0];
+            if (input.Items is IList<InputItem> list)
+                Assert.Throws<NotSupportedException>(() => list[0] = new FileItem("other", false));
+            Assert.Same(first, input.Items[0]);
+        }
+    }
+
+    [Fact]
+    public void ImageSnapshotsOnlyTheSuppliedSliceBeforeTheProducerReusesItsBuffer()
+    {
+        byte[] buffer = [0, 1, 2, 3, 4];
+        var image = new ImageItem(buffer.AsMemory(1, 3));
+        Array.Clear(buffer);
+        Assert.Equal(new byte[] { 1, 2, 3 }, image.PngData.ToArray());
+        using var stream = image.OpenRead();
+        Assert.Equal(1, stream.ReadByte());
+        Assert.False(Assert.IsType<MemoryStream>(stream).TryGetBuffer(out _));
+    }
+
+    [Fact]
     public void MixedInputSnapshotsOrderAndPreservesInternalWhitespace()
     {
         var file = new FileItem("notes.txt", false);
