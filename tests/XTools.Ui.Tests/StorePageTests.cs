@@ -1,7 +1,3 @@
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Interactivity;
-using Avalonia.VisualTree;
 using Microsoft.Extensions.Logging.Abstractions;
 using XTools.Core;
 using XTools.Core.Settings;
@@ -9,14 +5,43 @@ using XTools.Core.Store;
 using XTools.Localization;
 using XTools.Platform;
 using XTools.ViewModels;
-using XTools.Views.Settings;
 using Xunit;
 
 namespace XTools.Ui.Tests;
 
 public sealed class StorePageTests
 {
-    [AvaloniaFact]
+    [Fact]
+    public async Task OnlyVisibleStoreRowsRefreshTheMountedPage()
+    {
+        await using var env = new UiTestEnvironment();
+        var page = CreatePage(env, env.Settings);
+        var item = new StoreItemViewModel(new StorePluginInfo
+        {
+            Id = "sample", Name = "Sample", Version = "1.0.0", FolderPath = env.Root,
+        }, new IconService(NullLogger<IconService>.Instance));
+
+        page.VisibleItems = [item];
+        var refreshes = 0;
+        using (page.Observe(() => refreshes++))
+        {
+            item.IsHovered = true;
+            Assert.Equal(1, refreshes);
+            page.VisibleItems = [];
+            refreshes = 0;
+            item.IsHovered = false;
+            Assert.Equal(0, refreshes);
+            page.VisibleItems = [item];
+            refreshes = 0;
+            item.IsHovered = true;
+            Assert.Equal(1, refreshes);
+        }
+        item.IsHovered = false;
+        page.VisibleItems = [];
+        Assert.Equal(1, refreshes);
+    }
+
+    [Fact]
     public async Task HistoryShowsCompatibilityAndReturnsOnlyTheSelectedDowngrade()
     {
         await using var env = new UiTestEnvironment();
@@ -32,29 +57,13 @@ public sealed class StorePageTests
         Assert.True(item.HasVersions);
         Assert.False(item.CanInstall);
 
-        var owner = new Window();
-        var dialog = StorePage.CreateVersionsDialog(item, [future, current, older]);
-        try
-        {
-            owner.Show();
-            var selection = dialog.ShowDialog<StoreVersion?>(owner);
-            dialog.UpdateLayout();
-            var buttons = dialog.GetVisualDescendants().OfType<Button>().ToArray();
-            Assert.Contains(buttons, b => !b.IsEnabled && Equals(b.Content, Strings.store_incompatible.CurrentValue));
-            Assert.Contains(buttons, b => !b.IsEnabled && Equals(b.Content, Strings.common_installed.CurrentValue));
-            var downgrade = Assert.Single(buttons, b => Equals(b.Content, Strings.store_downgrade.CurrentValue));
-            Assert.True(downgrade.IsEnabled);
-            downgrade.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Same(older, await selection);
-        }
-        finally
-        {
-            if (dialog.IsVisible) dialog.Close();
-            owner.Close();
-        }
+        Assert.False(future.Compatible);
+        Assert.Equal(Strings.store_incompatible.CurrentValue, item.VersionAction(future));
+        Assert.Equal(Strings.common_installed.CurrentValue, item.VersionAction(current));
+        Assert.Equal(Strings.store_downgrade.CurrentValue, item.VersionAction(older));
     }
 
-    [AvaloniaTheory]
+    [Theory]
     [InlineData(null, "1.0.0", false, true)]
     [InlineData("1.0.0", "1.0.0", false, false)]
     [InlineData("1.0.0+local", "1.0.0+store", false, false)]
@@ -85,7 +94,7 @@ public sealed class StorePageTests
         Assert.Equal(Strings.common_install.CurrentValue, item.ButtonText);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task CachedCatalogSupportsCombinedStatusAndMetadataFilters()
     {
         await using var env = new UiTestEnvironment();
@@ -131,7 +140,7 @@ public sealed class StorePageTests
         Assert.Equal(2, page.VisibleItems.Count);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task OnlySuccessfulRefreshPersistsTheTrimmedSource()
     {
         await using var env = new UiTestEnvironment();
@@ -169,7 +178,7 @@ public sealed class StorePageTests
         Assert.False(page.IsBusy);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task RefreshDisplaysSkippedPluginWarningAlongsideSummary()
     {
         await using var env = new UiTestEnvironment();

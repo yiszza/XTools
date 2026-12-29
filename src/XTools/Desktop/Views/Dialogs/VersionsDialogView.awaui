@@ -1,0 +1,42 @@
+<AwAUI.UI.Div class="xt-dialog-window" OnKeyDownCapture="OnKeyDown">
+    <div class="xt-dialog-caption" data-window-region="caption">
+        <div class="xt-row xt-grow xt-gap-md">
+            <IconView Item="@Item" Class="xt-icon-md" />
+            <div class="xt-col xt-grow">
+                <text class="xt-card-heading">@Strings.store_versions.CurrentValue</text>
+                <text class="xt-row-desc xt-trim">@Item.Name</text>
+            </div>
+        </div>
+        <Button class="xt-btn-titlebar" @onclick="CloseWindow">&#xE8BB;</Button>
+    </div>
+    <div class="xt-dialog-body">
+        @foreach (var row in Rows)
+        {
+            <div @key="row.Release.Version" class="xt-version-row">
+                <div class="xt-version-head">
+                    <text class="xt-version-num">@row.VersionText</text>
+                    @if (row.Recommended)
+                    {
+                        <text class="xt-accent-ink xt-row-desc">@Strings.store_recommended.CurrentValue</text>
+                    }
+                    <div class="xt-grow"></div>
+                    @if (row.Date is { } date)
+                    {
+                        <text class="xt-muted">@date</text>
+                    }
+                    <Button class="xt-btn-small" IsAccent="@row.Primary" IsEnabled="@row.Selectable" @onclick="() => Select(row)">@row.Action</Button>
+                </div>
+                @if (row.HasRequirement)
+                {
+                    <text class="xt-warning-ink">@row.Requirement</text>
+                }
+                <MarkdownView Markdown="@row.Notes" />
+            </div>
+        }
+    </div>
+</AwAUI.UI.Div>
+
+@code {
+    public StoreItemViewModel Item { get; set; } = null!;
+    public IReadOnlyList<StoreVersion> Versions { get; set; } = [];
+}

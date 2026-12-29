@@ -14,6 +14,9 @@
 .xt-install-field-label { width: 70px; flex-shrink: 0; font-size: 13px; color: var(--xt-secondary); }
 .xt-install-field-value { flex: 1; min-width: 0; font-size: 13px; color: var(--xt-ink); white-space: normal; overflow-wrap: anywhere; word-break: break-all; }
 .xt-install-warning { display: flex; flex-direction: row; gap: 12px; align-items: flex-start; padding: 4px 0 14px; }
+
+.xt-version-row { background-color: var(--xt-card); border: 1px solid var(--xt-line); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
+.xt-version-head { display: flex; flex-direction: row; align-items: center; gap: 10px; }
 /* Welcome */
 .xt-welcome-window { width: 100%; height: 100%; background-color: var(--xt-card); color: var(--xt-ink); position: relative; display: flex; flex-direction: column; overflow: hidden; }
 .xt-welcome-dismiss { position: absolute; right: 4px; top: 4px; z-index: 20; }
@@ -37,6 +40,8 @@
 .xt-summary-name { font-size: 17px; font-weight: 600; color: var(--xt-ink); white-space: normal; }
 .xt-field-block { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
 .xt-cmd-header { display: flex; flex-direction: row; align-items: center; padding: 4px 0 6px; font-size: 12px; color: var(--xt-secondary); }
+
+.xt-version-num { font-size: 16px; font-weight: 600; color: var(--xt-ink); }
 .xt-fw-semibold { font-weight: 600; }
 .xt-leading-22 { line-height: 22px; }
 .xt-wrap-flex { flex-wrap: wrap; }
