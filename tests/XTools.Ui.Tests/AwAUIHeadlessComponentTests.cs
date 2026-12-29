@@ -281,6 +281,26 @@ public sealed class AwAUIHeadlessComponentTests
     }
 
     [Fact]
+    public void SettingRow生成的AwAUI组件挂载插槽并派发真实点击()
+    {
+        var clicked = 0;
+        var button = new Button("执行") { Id = "slot-action", OnClick = _ => clicked++ };
+        var row = new SettingRow
+        {
+            Title = "测试标题", Desc = "测试说明", Last = true,
+            Children = [button],
+        };
+
+        WithHost(row, host =>
+        {
+            var element = Find(host.Root.RootElement, "slot-action");
+            Assert.NotNull(element);
+            host.Root.Input.DispatchClick(element!);
+            Assert.Equal(1, clicked);
+        });
+    }
+
+    [Fact]
     public void LayoutBuilder按钮在AwAUI宿主中通过Input系统触发回调()
     {
         var clicks = 0;
@@ -401,6 +421,30 @@ public sealed class AwAUIHeadlessComponentTests
             Press(host, key, key.ToString());
             Assert.True(field.IsFocused);
             Assert.True(env.ViewModel.IsLayoutOpen);
+        });
+    }
+
+    [Fact]
+    public async Task SettingsEnterOpensTheFirstSearchResult()
+    {
+        await using var env = new UiTestEnvironment();
+        using var services = CreateHost(env);
+        WithHost(new SettingsView { App = new LauncherApplication(services) }, host =>
+        {
+            var root = host.Root.RootElement;
+            var field = Assert.IsType<InputElement>(Find(root, "settings-search"));
+            Press(host, PhysicalKey.KeyF, "f", KeyModifiers.Control);
+            Assert.True(field.IsFocused);
+            host.Root.Input.DispatchTextInput("no-match-404");
+            Press(host, PhysicalKey.Enter, "Enter");
+            Assert.Equal("no-match-404", field.Value);
+            field.SelectAll();
+            host.Root.Input.DispatchTextInput(Strings.settings_nav_data.CurrentValue);
+            host.RunFrame();
+            Assert.NotNull(Find(root, "search-result-0"));
+            Press(host, PhysicalKey.Enter, "Enter");
+            Assert.True(Find(root, "nav-data")!.HasClass("is-active"));
+            Assert.Empty(field.Value);
         });
     }
 

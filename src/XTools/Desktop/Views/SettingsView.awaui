@@ -1,0 +1,118 @@
+<AwAUI.UI.Div class="xt-settings-window">
+    <div class="xt-settings-titlebar">
+        <div class="xt-titlebar-brand" data-window-region="caption">
+            @if (AppCore.IconSource.Length > 0)
+            {
+                <img src="@AppCore.IconSource" class="xt-brand-20" alt="XTools" />
+            }
+            <text class="xt-settings-brand-title">@Strings.settings_title.CurrentValue</text>
+        </div>
+        <div class="xt-titlebar-spacer" data-window-region="caption"></div>
+        <AwAUI.UI.Input @ref="_searchRef" Id="settings-search" class="xt-input xt-settings-search"
+            Value="@_query" Placeholder="@Strings.settings_search_placeholder.CurrentValue"
+            OnInput="OnSearchInput" OnKeyDownCapture="OnSearchKeyDown" />
+        <div class="xt-titlebar-close" aria-label="@Strings.settings_close.CurrentValue" @onclick="CloseWindow">&#xE8BB;</div>
+    </div>
+
+    <div class="xt-settings-body">
+        <div class="xt-settings-nav">
+            @foreach (var item in NavItems)
+            {
+                <div @key="item.Id" id="@("nav-" + item.Id)" class="@NavItemClass(item)" @onclick="() => SelectNav(item)">
+                    <div class="xt-nav-bar"></div>
+                    <text class="xt-nav-glyph">@item.Glyph</text>
+                    <text class="xt-nav-label">@item.Name</text>
+                    @if (item.Expandable)
+                    {
+                        @if (_extensionsExpanded)
+                        {
+                            <text class="xt-nav-chevron" @onclick="ToggleNavExpand">&#xE70D;</text>
+                        }
+                        else
+                        {
+                            <text class="xt-nav-chevron" @onclick="ToggleNavExpand">&#xE76C;</text>
+                        }
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="xt-settings-main">
+            <div class="xt-page-heading-row">
+                <text class="xt-page-heading">@PageHeading</text>
+                @if (IsSearching)
+                {
+                    <text class="xt-muted">@SearchSummary</text>
+                }
+            </div>
+            @if (AppCore.ShortcutError is { } shortcutError)
+            {
+                <div class="xt-banner"><text class="xt-row-desc">@shortcutError</text></div>
+            }
+            @if (IsSearching)
+            {
+                <div class="xt-page-body">
+                    <div class="xt-search-results-card">
+                        @if (SearchResults.Count == 0)
+                        {
+                            <div class="xt-setting-row xt-setting-row-last"><text class="xt-muted">@Strings.settings_no_results.CurrentValue</text></div>
+                        }
+                        else
+                        {
+                            @foreach (var entry in SearchResults.Select((s, i) => (Item: s, Index: i)))
+                            {
+                                <div @key="entry.Index" id="@("search-result-" + entry.Index)" class="@(entry.Index == SearchResults.Count - 1 ? "xt-search-result-row last" : "xt-search-result-row")" @onclick="() => Navigate(entry.Item.PageId)">
+                                    <text class="xt-status-symbol">@entry.Item.Glyph</text>
+                                    <div class="xt-setting-text">
+                                        <text class="xt-row-title">@entry.Item.Title</text>
+                                        @if (!string.IsNullOrEmpty(entry.Item.Desc))
+                                        {
+                                            <text class="xt-row-desc">@entry.Item.Desc</text>
+                                        }
+                                    </div>
+                                    <text class="xt-search-page">@entry.Item.PageName</text>
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+            }
+            else
+            {
+                @if (_section == "general")
+                {
+                    <GeneralPageView App="@App" Navigate="Navigate" />
+                }
+                else if (_section == "hotkey")
+                {
+                    <HotkeyPageView App="@App" />
+                }
+                else if (_section == "extensions")
+                {
+                    <ExtensionsPageView App="@App" Navigate="Navigate" />
+                }
+                else if (_section == "store")
+                {
+                    <StorePageView App="@App" />
+                }
+                else if (_section == "data")
+                {
+                    <DataPageView App="@App" />
+                }
+                else if (_section == "about")
+                {
+                    <AboutPageView App="@App" />
+                }
+                else if (_section.StartsWith("plugin/", StringComparison.Ordinal))
+                {
+                    <PluginDetailPageView @key="_section + ':' + _detailTab" App="@App" PluginId="@_section.Substring(7)" InitialTab="@_detailTab" Navigate="Navigate" />
+                }
+            }
+        </div>
+    </div>
+
+</AwAUI.UI.Div>
+
+@code {
+    public object App { get; set; } = null!;
+}

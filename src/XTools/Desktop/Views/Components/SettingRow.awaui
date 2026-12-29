@@ -1,0 +1,23 @@
+<div class="@RowClass">
+    @if (!string.IsNullOrEmpty(Glyph))
+    {
+        <text class="xt-setting-glyph">@Glyph</text>
+    }
+    <div class="xt-setting-text">
+        <text class="xt-row-title">@Title</text>
+        @if (!string.IsNullOrEmpty(Desc))
+        {
+            <text class="xt-row-desc">@Desc</text>
+        }
+    </div>
+    <div class="xt-setting-control">@Children</div>
+</div>
+
+@code {
+    public string Title { get; set; } = "";
+    public string? Desc { get; set; }
+    public string? Glyph { get; set; }
+    public bool Last { get; set; }
+    public AwAUI.UI.NodeList? Children { get; set; }
+    private string RowClass => Last ? "xt-setting-row xt-setting-row-last" : "xt-setting-row";
+}

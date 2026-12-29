@@ -1,0 +1,45 @@
+.xt-settings-window { width: 100%; height: 100%; display: flex; flex-direction: column; background-color: var(--xt-bg); color: var(--xt-ink); position: relative; overflow: hidden; }
+.xt-settings-titlebar { height: 56px; position: relative; flex-shrink: 0; display: flex; flex-direction: row; align-items: center; }
+.xt-titlebar-brand { flex: 1; height: 100%; display: flex; flex-direction: row; align-items: center; gap: 10px; padding-left: 24px; box-sizing: border-box; }
+.xt-brand-20 { width: 20px; height: 20px; object-fit: contain; }
+.xt-settings-brand-title { font-size: 12px; color: var(--xt-secondary); white-space: nowrap; }
+.xt-titlebar-spacer { flex: 1; height: 100%; }
+.xt-titlebar-close { position: absolute; right: 16px; top: 12px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 4px; cursor: pointer; font-family: "Segoe Fluent Icons"; font-size: 12px; color: var(--xt-secondary); }
+.xt-titlebar-close:hover { background-color: var(--xt-hover); color: var(--xt-ink); }
+.xt-settings-search { position: absolute; left: 50%; margin-left: -160px; top: 10px; width: 320px; }
+
+.xt-settings-body { flex: 1; min-height: 0; display: flex; flex-direction: row; align-items: stretch; }
+.xt-settings-nav { width: 232px; flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; padding: 16px 15px; box-sizing: border-box; overflow-y: auto; scrollbar-width: thin; }
+.xt-nav-item { height: 36px; border-radius: 4px; cursor: pointer; flex-shrink: 0; display: flex; flex-direction: row; align-items: center; gap: 7px; padding-right: 5px; background-color: transparent; box-sizing: border-box; }
+.xt-nav-item:hover { background-color: var(--xt-hover); }
+.xt-nav-item.is-active { background-color: var(--xt-selection); }
+.xt-nav-bar { width: 3px; height: 18px; border-radius: 2px; background-color: transparent; flex-shrink: 0; }
+.xt-nav-item.is-active .xt-nav-bar { background-color: var(--xt-accent); }
+.xt-nav-glyph { width: 18px; flex-shrink: 0; font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 14px; text-align: center; color: var(--xt-secondary); }
+.xt-nav-item.is-active .xt-nav-glyph { color: var(--xt-ink); }
+.xt-nav-label { flex: 1; min-width: 0; font-size: 13px; color: var(--xt-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xt-nav-chevron { width: 22px; flex-shrink: 0; font-family: "Segoe Fluent Icons"; font-size: 12px; color: var(--xt-secondary); text-align: center; }
+.xt-nav-child { padding-left: 20px; height: 32px; }
+.xt-nav-child .xt-nav-glyph { font-size: 12px; }
+
+.xt-settings-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px 28px 20px 14px; box-sizing: border-box; }
+.xt-page-heading-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; }
+.xt-page-heading { font-size: 26px; line-height: 36px; font-weight: 600; color: var(--xt-ink); white-space: normal; }
+.xt-page-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; scrollbar-width: thin; scrollbar-color: #8f8f8f transparent; }
+.xt-page-stack { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
+.xt-toolbar { display: flex; flex-direction: row; align-items: center; gap: 8px; flex-shrink: 0; }
+.xt-toolbar-grow { flex: 1; min-width: 110px; }
+.xt-status-row { display: flex; flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 16px; flex-shrink: 0; padding: 2px 0; }
+.xt-empty-card { background-color: var(--xt-card); border: 1px solid var(--xt-line); border-radius: 8px; padding: 34px 20px; display: flex; flex-direction: column; align-items: center; gap: 10px; flex-shrink: 0; }
+.xt-empty-icon { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 32px; color: var(--xt-secondary); }
+.xt-right-text { font-size: 12px; color: var(--xt-secondary); max-width: 260px; text-align: right; white-space: normal; }
+
+.xt-search-results-card { background-color: var(--xt-card); border: 1px solid var(--xt-line); border-radius: 8px; padding: 0 16px; flex-shrink: 0; }
+.xt-search-result-row { display: flex; flex-direction: row; align-items: center; gap: 14px; padding: 11px 0; min-height: 56px; border-bottom: 1px solid var(--xt-divider); cursor: pointer; flex-shrink: 0; }
+.xt-search-result-row.last { border-bottom-width: 0; }
+.xt-search-result-row:hover .xt-row-title { color: var(--xt-accent); }
+.xt-search-page { font-size: 12px; color: var(--xt-secondary); max-width: 130px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xt-toast { position: absolute; right: 20px; bottom: 18px; padding: 11px 14px; background-color: var(--xt-card); border: 1px solid var(--xt-line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14); z-index: 50; max-width: 500px; }
+.xt-card-title-sm { font-weight: 600; font-size: 14px; }
+
+.xt-card-padded { padding: 14px 16px; }

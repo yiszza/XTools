@@ -338,6 +338,28 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
         WindowService.DispatchAsync(action, () => { Hide(); Model.ClearAll(); }, ShowToast,
             _previous, () => !_exiting && !_launcher.IsVisible, Service<ILogger<LauncherApplication>>());
 
+    internal void OpenSettings() => OpenSettings(null);
+
+    internal void OpenSettings(string? page)
+    {
+        Hide(false);
+        if (_preferences is null)
+        {
+            _preferences = new Window(new WindowOptions
+            {
+                Title = Strings.settings_title.CurrentValue, Icon = _icon, Size = new Size(1000, 780),
+                MinWidth = 800, MinHeight = 500, Backdrop = WindowBackdrop.Mica,
+                Decorations = WindowDecorations.ExtendClientArea, StartupLocation = WindowStartupLocation.CenterScreen
+            }) { Content = new Views.SettingsView { App = this } };
+            _preferences.Closed += _ => _preferences = null;
+            _preferences.Show();
+            DesktopTheme.Apply(_preferences, Settings.Snapshot());
+        }
+        if (page is not null) (_preferences.Content as Views.SettingsView)?.Navigate(page);
+        _preferences.BringToFront();
+        _preferences.Activate();
+    }
+
     internal async void Quit()
     {
         if (_exiting) return;
