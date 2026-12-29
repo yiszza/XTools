@@ -14,9 +14,8 @@ public static class LocalizationHost
     private static CultureInfo _culture = CultureInfo.CurrentUICulture;
 
     /// <summary>
-    /// 界面语言变化后触发；XAML 绑定的翻译由 Echoes 自动更新，代码里的文字需要监听此事件刷新。
-    /// Raised after the UI language changes; XAML translations update through Echoes automatically,
-    /// while strings produced in code need to listen and refresh.
+    /// 界面语言变化后触发；.awaui 视图监听此事件并调用 Invalidate() 刷新文字。
+    /// AwAUI views invalidate their content when the UI language changes.
     /// </summary>
     public static event EventHandler? CultureChanged;
 

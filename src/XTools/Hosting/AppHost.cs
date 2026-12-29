@@ -33,7 +33,7 @@ public static class AppHost
     /// 已构建的宿主。
     /// The constructed host.
     /// </returns>
-    public static IHost Create(AppPaths paths)
+    public static IHost Create(AppPaths paths, IUiDispatcher? dispatcher = null)
     {
         return Host.CreateDefaultBuilder()
             .ConfigureLogging((_, logging) =>
@@ -68,7 +68,7 @@ public static class AppHost
                 services.AddSingleton<ClipboardService>();
                 services.AddSingleton<ClipboardHistoryService>();
                 services.AddSingleton<AppShortcutIndex>();
-                services.AddSingleton<IUiDispatcher>(AvaloniaUiDispatcher.Instance);
+                services.AddSingleton<IUiDispatcher>(dispatcher ?? ImmediateUiDispatcher.Instance);
                 services.AddSingleton<MemoryOptimizer>();
                 services.AddSingleton(sp => new MainViewModel(
                     sp.GetRequiredService<PluginManager>(),

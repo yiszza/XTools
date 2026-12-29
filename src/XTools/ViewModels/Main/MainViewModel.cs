@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using XTools.Contracts;
 using XTools.Core.Plugins;
@@ -26,7 +25,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly SettingsService _settings;
     private readonly AppShortcutIndex _appShortcuts;
     private readonly IUiDispatcher _dispatcher;
-    private readonly DispatcherTimer _debounceTimer;
+    private readonly UiTimer _debounceTimer;
     private readonly SearchCoordinator _queries;
     private string _defaultPlaceholder = DefaultPlaceholder;
     private bool _idleReleased;
@@ -95,7 +94,7 @@ public sealed partial class MainViewModel : ObservableObject
         _defaultPlaceholder = ResolvePlaceholder(_settings.Snapshot());
         PlaceholderText = _defaultPlaceholder;
 
-        _debounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
+        _debounceTimer = new UiTimer(dispatcher, 60);
         _debounceTimer.Tick += (_, _) =>
         {
             _debounceTimer.Stop();
