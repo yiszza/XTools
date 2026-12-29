@@ -158,6 +158,11 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
                 if (!TryCaptureHotkey(CurrentHotkey)) Toggle();
             }));
             Hotkey = new(_shortcut, Settings, _ => ShortcutError = null);
+            if (capture is not null)
+            {
+                await CaptureAsync(capture);
+                return;
+            }
             _sequence = Win32.GetClipboardSequenceNumber();
             History.Start();
             _shortcut.TryApply(Settings.Snapshot().Hotkey, out var error);
