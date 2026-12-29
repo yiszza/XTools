@@ -1,0 +1,82 @@
+using AwAUI.Headless;
+using AwAUI.Platform;
+using AwAUI.Render;
+using AwAUI.Text;
+using AwAUI.Themes.Fluent;
+using AwAUI.UI;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using XTools.Contracts;
+using XTools.Core.Manifest;
+using XTools.Desktop;
+using XTools.Desktop.Views;
+using XTools.Desktop.Views.Components;
+using XTools.Localization;
+using XTools.Platform;
+using XTools.ViewModels;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace XTools.Ui.Tests;
+
+public sealed class AwAUIHeadlessComponentTests
+{
+    [Fact]
+    public void LayoutBuilder按钮在AwAUI宿主中通过Input系统触发回调()
+    {
+        var clicks = 0;
+        var card = LayoutBuilder.CreateCard(LayoutBuilder.CreateButton("运行", () => clicks++));
+        // Locate generated button through child hierarchy.
+        WithHost(card, host =>
+        {
+            var buttonElement = Find(host.Root.RootElement, node => node.Tag == "button");
+            Assert.NotNull(buttonElement);
+            host.Root.Input.DispatchClick(buttonElement!);
+            Assert.Equal(1, clicks);
+        });
+    }
+
+    private static IHost CreateHost(UiTestEnvironment env, IPasteSource? source = null)
+    {
+        var builder = Host.CreateEmptyApplicationBuilder(null);
+        builder.Services.AddSingleton(env.ViewModel);
+        builder.Services.AddSingleton(env.Plugins);
+        builder.Services.AddSingleton(env.Settings);
+        builder.Services.AddSingleton(env.Paths);
+        if (source is not null) builder.Services.AddSingleton(source);
+        return builder.Build();
+    }
+
+    private static void Press(UIHost host, PhysicalKey key, string logical, KeyModifiers modifiers = KeyModifiers.None)
+    {
+        foreach (var type in new[] { RawKeyEventType.Down, RawKeyEventType.Up })
+            host.Root.Input.DispatchKey(new RawKeyEvent(type, key, modifiers, false, 0, TimeSpan.Zero, logical), "");
+        host.RunFrame();
+        host.RunFrame();
+    }
+
+    private static Element? Find(Element node, string id) => Find(node, element => element.Id == id);
+
+    private static Element? Find(Element node, Predicate<Element> match)
+    {
+        if (match(node)) return node;
+        foreach (var child in node.Children)
+            if (Find(child, match) is { } found) return found;
+        return null;
+    }
+
+    private static void WithHost(Node root, Action<UIHost> verify)
+    {
+        var platform = new HeadlessPlatform();
+        var options = new WindowOptions { Size = new AwAUI.Size(800, 600) };
+        var window = (HeadlessWindow)platform.CreateWindow(options);
+        using var host = new UIHost(window, new SoftwareRenderBackend(), new DefaultTextEngine(new FontCollection()), platform.Dispatcher, platform.HeadlessSettings, options);
+        host.UseFluentTheme();
+        window.Show();
+        host.Mount(root);
+        host.RunFrame();
+        host.RunFrame();
+        try { verify(host); }
+        finally { host.Unmount(); }
+    }
+}
