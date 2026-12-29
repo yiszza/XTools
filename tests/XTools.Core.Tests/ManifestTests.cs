@@ -3,6 +3,7 @@ using System.Text.Json;
 using XTools.Contracts;
 using XTools.Core;
 using XTools.Core.Manifest;
+using XTools.Core.Store;
 using Xunit;
 
 namespace XTools.Core.Tests;
@@ -73,6 +74,45 @@ public sealed class ManifestTests : IDisposable
         File.WriteAllText(Path.Combine(_directory, ManifestLoader.ManifestFileName), json);
 
     private ManifestLoadResult Load() => ManifestLoader.Load(_directory, AppInfo.HostSemVer);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NullManifestElementsProduceIndexedValidationErrors(bool nullCommand)
+    {
+        WriteManifest(ValidJson(nullCommand ? null! : Command(match: new
+        {
+            inputTypes = new[] { "file" },
+            fileExtensions = new string?[] { null },
+        }), Command("other")));
+
+        var result = Load();
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("commands[0]", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("1.0.1", null, false)]
+    [InlineData("2.0.0", null, true)]
+    [InlineData("2.7.3", "0.0.1", true)]
+    [InlineData("2.0.0", "99.0.0", false)]
+    [InlineData("2.0.0", "invalid", false)]
+    [InlineData("3.0.0", null, false)]
+    [InlineData("bad", null, false)]
+    public void ContractCompatibilityAgreesBetweenStoreAndManifest(string contract, string? minimumHost, bool compatible)
+    {
+        var manifest = JsonSerializer.Deserialize<PluginManifest>(ValidJson())!;
+        manifest.ContractVersion = contract;
+        manifest.MinHostVersion = minimumHost;
+        var release = new StoreVersion
+        {
+            Id = manifest.Id!, Name = manifest.Name!, Version = manifest.Version!,
+            FilesSha256 = new string('0', 64), ContractVersion = contract, MinHostVersion = minimumHost,
+        };
+
+        Assert.Equal(compatible, ManifestValidator.Validate(manifest, _directory, AppInfo.HostSemVer).IsValid);
+        Assert.Equal(compatible, release.Compatible);
+    }
 
     [Fact]
     public void CommandHotkeysAreOptionalAndNormalized()

@@ -174,13 +174,13 @@ public static partial class ManifestValidator
         {
             var command = manifest.Commands[index];
             var prefix = $"commands[{index}]";
-            command.Locales = SanitizeLocales(command.Locales, $"{prefix}.locales", errors, warnings, isCommand: true);
-
-            if (string.IsNullOrWhiteSpace(command.Id))
+            if (command is null || string.IsNullOrWhiteSpace(command.Id))
             {
                 errors.Add(string.Format(Strings.manifest_command_id_missing.CurrentValue, prefix));
                 continue;
             }
+
+            command.Locales = SanitizeLocales(command.Locales, $"{prefix}.locales", errors, warnings, isCommand: true);
 
             if (!CommandIdRegex().IsMatch(command.Id))
             {
@@ -515,7 +515,7 @@ public static partial class ManifestValidator
             {
                 foreach (var extension in match.FileExtensions)
                 {
-                    if (!FileExtensionRegex().IsMatch(extension))
+                    if (extension is null || !FileExtensionRegex().IsMatch(extension))
                     {
                         errors.Add(string.Format(Strings.manifest_fileext_invalid.CurrentValue, extension, prefix));
                         continue;
