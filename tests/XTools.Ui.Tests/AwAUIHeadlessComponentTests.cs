@@ -22,6 +22,23 @@ namespace XTools.Ui.Tests;
 public sealed class AwAUIHeadlessComponentTests
 {
     [Fact]
+    public void MountedIconTracksImageAndEmojiChanges()
+    {
+        var icons = new IconService(NullLogger<IconService>.Instance);
+        var item = HomeItemViewModel.FromCommand(UiTestEnvironment.CreateLayoutEntry(), icons);
+        WithHost(new IconView { Item = item }, host =>
+        {
+            var root = host.Root.RootElement;
+            Assert.NotNull(Find(root, node => node.HasClass("xt-icon-image")));
+            item.Image = null;
+            item.Emoji = "B";
+            host.RunFrame();
+            Assert.Null(Find(root, node => node.HasClass("xt-icon-image")));
+            Assert.NotNull(Find(root, node => node.HasClass("emoji")));
+        });
+    }
+
+    [Fact]
     public void LayoutBuilder按钮在AwAUI宿主中通过Input系统触发回调()
     {
         var clicks = 0;
