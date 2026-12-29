@@ -36,6 +36,7 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
     private Views.LauncherView _view = null!;
     private AwAUI.Platform.TrayIcon? _tray;
     private DesktopShortcut _shortcut = null!;
+    private CommandHotkeyController _commandHotkeys = null!;
     private DesktopDispatcher _dispatcher = null!;
     private AwAUI.Graphics.Bitmap? _icon;
     private nint _previous;
@@ -53,6 +54,7 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
     internal ClipboardService Clipboard => Service<ClipboardService>();
     internal ClipboardHistoryService History => Service<ClipboardHistoryService>();
     internal HotkeyPreferenceSync Hotkey { get; private set; } = null!;
+    internal HotkeyService CommandHotkeys => _commandHotkeys.Service;
     internal PluginManager Plugins => Service<PluginManager>();
     internal StoreService Store => Service<StoreService>();
     internal IconService Icons => Service<IconService>();
@@ -140,6 +142,9 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
             {
                 if (!_exiting && !e.IsProgrammatic) { e.Cancel = true; Hide(); }
             };
+            _commandHotkeys = new CommandHotkeyController(Plugins, Model, _layouts,
+                () => Show(false), Loggers.CreateLogger<HotkeyService>());
+            _commandHotkeys.Start(TryCaptureHotkey);
             Plugins.CommandsChanged += OnPluginCommandsChanged;
             _appliedSettings = Settings.Snapshot();
             Settings.Changed += PreferencesChanged;
@@ -152,6 +157,7 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
             History.Start();
             _shortcut.TryApply(Settings.Snapshot().Hotkey, out var error);
             ShortcutError = error;
+            SyncCommandHotkeys();
             if (error is not null) OpenSettings();
             CreateTray();
             instance?.StartListening(() => _dispatcher.Post(() => Show(false)));
@@ -188,10 +194,13 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
         };
     }
 
+    private void SyncCommandHotkeys() => _commandHotkeys.Synchronize(Settings.Snapshot());
+
     private void OnPluginCommandsChanged(object? sender, EventArgs e)
     {
         if (_exiting) return;
         if (!_dispatcher.CheckAccess()) { _dispatcher.Post(() => OnPluginCommandsChanged(sender, e)); return; }
+        SyncCommandHotkeys();
         Model.RefreshLocalization();
     }
 
@@ -211,6 +220,10 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
             if (_preferences is not null) _preferences.Title = Strings.settings_title.CurrentValue;
         }
         if (languageChanged || previous.Hotkey != options.Hotkey) RefreshTray();
+        if (previous.CommandHotkeys.Count != options.CommandHotkeys.Count ||
+            previous.CommandHotkeys.Any(pair => options.CommandHotkeys.GetValueOrDefault(pair.Key) != pair.Value))
+            SyncCommandHotkeys();
+
         var themeChanged = previous.Theme != options.Theme || previous.ThemeColor != options.ThemeColor;
         if (_launcher.IsVisible && (themeChanged || previous.LauncherOpacity != options.LauncherOpacity))
             DesktopTheme.Apply(_launcher, options);
@@ -337,6 +350,7 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
         Platform.Screens.Changed -= RequestLauncherResize;
         _tray?.Dispose();
         _shortcut?.Dispose();
+        _commandHotkeys?.Dispose();
         if (_host is not null)
         {
             Plugins.CommandsChanged -= OnPluginCommandsChanged;

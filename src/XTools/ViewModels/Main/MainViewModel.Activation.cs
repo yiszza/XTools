@@ -102,6 +102,9 @@ public sealed partial class MainViewModel
         await ActivateResultAsync(item.Entry, item.ItemId).ConfigureAwait(true);
     }
 
+    /// <summary>按命令入口直接激活命令（供快捷键、外部入口与诊断调用）。</summary>
+    public Task ActivateCommandAsync(CommandEntry entry) => ActivateEntryAsync(entry);
+
     internal Task ActivateHotkeyAsync(CommandEntry entry)
     {
         if (entry.ReturnType == CommandReturnType.Results)

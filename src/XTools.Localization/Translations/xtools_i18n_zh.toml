@@ -53,8 +53,6 @@ install_builtin_id = "此 ID 已由内置扩展使用。"
 toast_invalid_web_url = "请输入有效的 HTTP 或 HTTPS 地址。"
 toast_invalid_path = "路径不存在，或不是有效的本地文件/文件夹。"
 toast_open_failed = "打开失败：{0}"
-toast_hotkey_replaced = "{0} 本次已改用 {1}。"
-toast_hotkey_failed = "全局热键注册失败。"
 toast_plugin_error = "扩展“{0}”出错"
 toast_app_launch_failed = "启动“{0}”失败"
 

@@ -66,8 +66,6 @@ install_builtin_id = "A built-in extension already uses this ID."
 toast_invalid_web_url = "Enter a valid HTTP or HTTPS address."
 toast_invalid_path = "The path does not exist or is not a valid local file or folder."
 toast_open_failed = "Could not open: {0}"
-toast_hotkey_replaced = "{0} Using {1} this time."
-toast_hotkey_failed = "Global hotkey registration failed."
 toast_plugin_error = "Extension “{0}” failed"
 toast_app_launch_failed = "Could not start “{0}”."
 
