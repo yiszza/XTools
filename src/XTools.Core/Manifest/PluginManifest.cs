@@ -392,12 +392,6 @@ public sealed class PluginDescriptor
     public string? Description => ManifestLocalization.ResolveDescription(Manifest.Description, Manifest.Locales);
 
     /// <summary>
-    /// 展示标签，按当前界面语言解析。
-    /// Display tags resolved for the current UI language.
-    /// </summary>
-    public IReadOnlyList<string> LocalizedTags => ManifestLocalization.ResolveTags(Tags, Manifest.Locales);
-
-    /// <summary>
     /// 版本字符串。
     /// Version string.
     /// </summary>

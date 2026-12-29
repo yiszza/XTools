@@ -1,0 +1,55 @@
+<div class="xt-page-body">
+    <div class="xt-shrink0">
+        <Button class="xt-btn-text xt-detail-back" @onclick="Back">←  @Strings.settings_nav_extensions.CurrentValue</Button>
+    </div>
+
+    <div class="xt-tabs">
+        <div class="@TabClass(0)" @onclick="() => SelectTab(0)">
+            <text>@Strings.extensions_readme.CurrentValue</text>
+            <div class="xt-tab-line"></div>
+        </div>
+        @if (HasSettings)
+        {
+            <div class="@TabClass(1)" @onclick="() => SelectTab(1)">
+                <text>@Strings.plugins_settings.CurrentValue</text>
+                <div class="xt-tab-line"></div>
+            </div>
+        }
+    </div>
+
+    @if (Tab == 0)
+    {
+        @if (HasReadme)
+        {
+            <div class="xt-card xt-readme-card">
+                <MarkdownView Markdown="@ReadmeText" BaseDirectory="@Info.InstallDirectory" />
+            </div>
+        }
+        else
+        {
+            <div class="xt-card xt-layout-card">
+                <div class="xt-plugin-top">
+                    <IconView Item="@Row" Class="xt-icon-hero" />
+                    <div class="xt-col xt-grow">
+                        <text class="xt-row-title">@Row.DescriptionText</text>
+                        <text class="xt-row-desc">@Row.AuthorText  ·  @Row.VersionText</text>
+                    </div>
+                    <Button @onclick="OpenDetails">@Strings.plugins_details.CurrentValue</Button>
+                </div>
+            </div>
+        }
+    }
+    else
+    {
+        <div class="xt-card xt-layout-card">
+            <PluginSettingsPanel App="@App" PluginId="@PluginId" />
+        </div>
+    }
+</div>
+
+@code {
+    public object App { get; set; } = null!;
+    public string PluginId { get; set; } = "";
+    public int InitialTab { get; set; }
+    public Action<string>? Navigate { get; set; }
+}

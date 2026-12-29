@@ -1,0 +1,117 @@
+<div class="xt-page-body">
+    <div class="xt-toolbar">
+        <div class="xt-toolbar-grow">
+            <input class="xt-input" value="@Vm.Query" placeholder="@Strings.store_search_short.CurrentValue" @oninput="e => Vm.Query = e.Value" />
+        </div>
+        <div class="xt-combo">
+            <ComboBox ItemsSource="@FilterOptions" SelectedIndex="@Vm.FilterIndex" SelectedIndexChanged="OnFilterSelected" />
+        </div>
+        <Button class="xt-refresh-btn" aria-label="@Strings.extensions_refresh.CurrentValue" @onclick="RefreshNow">
+            <text class="xt-symbol">&#xE72C;</text>
+        </Button>
+        <Button IsAccent="true" IsEnabled="@(!Vm.IsBusy)" @onclick="InstallLocalAsync">
+            <text class="xt-symbol">&#xE8B7;</text><text>@Strings.extensions_install_local.CurrentValue</text>
+        </Button>
+    </div>
+
+    @if (_initialLoad || Vm.IsBusy)
+    {
+        <div class="xt-busy-bar"></div>
+    }
+
+    @if (!_initialLoad && !Vm.HasPlugins)
+    {
+        <div class="xt-empty-card">
+            <text class="xt-empty-icon xt-accent-ink">&#xE74C;</text>
+            <text class="xt-card-heading">@Strings.extensions_empty.CurrentValue</text>
+            <text class="xt-muted">@Strings.extensions_empty_hint.CurrentValue</text>
+            <Button @onclick="BrowseStore">@Strings.extensions_browse_store.CurrentValue</Button>
+        </div>
+    }
+    else if (Vm.NoMatches)
+    {
+        <div class="xt-empty-card">
+            <text class="xt-card-heading">@Strings.plugins_none.CurrentValue</text>
+            <Button @onclick="ClearFilters">@Strings.plugins_clear.CurrentValue</Button>
+        </div>
+    }
+    else
+    {
+        <div class="xt-page-stack">
+            @foreach (var row in Vm.VisibleItems)
+            {
+                <div @key="row.Info.Id" class="xt-plugin-card">
+                    <div class="xt-plugin-top">
+                        <IconView Item="@row" Class="xt-icon-lg" />
+                        <div class="xt-plugin-meta">
+                            <div class="xt-plugin-title-row">
+                                <text class="xt-plugin-name">@row.Name</text>
+                                <text class="xt-badge">@row.VersionText</text>
+                            </div>
+                            <text class="xt-plugin-desc">@row.DescriptionText</text>
+                            <div class="xt-row xt-trim xt-gap-md">
+                                <text class="xt-row-desc">@row.AuthorText</text>
+                                @if (row.HasTags)
+                                {
+                                    <text class="xt-row-desc">@row.TagsText</text>
+                                }
+                                <text class="xt-row-desc">@row.StateText</text>
+                            </div>
+                        </div>
+                        <div class="xt-plugin-side">
+                            <div class="xt-row xt-gap-sm">
+                                @if (row.HasReadme)
+                                {
+                                    <Button class="xt-btn-text" @onclick="() => OpenReadme(row)">@Strings.extensions_readme.CurrentValue</Button>
+                                }
+                                <ToggleSwitch IsChecked="@row.IsEnabled" IsCheckedChanged="v => ToggleRow(row, v)" />
+                            </div>
+                            <div class="xt-row xt-gap-sm">
+                                @if (row.Info.HasSettings)
+                                {
+                                    <Button class="xt-btn-small" @onclick="() => OpenPluginPage(row)">@Strings.plugins_settings.CurrentValue</Button>
+                                }
+                                <Button class="xt-btn-small" @onclick="() => AppCore.Dialogs.OpenPluginDetailsWindow(row)">@Strings.plugins_details.CurrentValue</Button>
+                                <Button class="xt-refresh-btn xt-btn-small" aria-label="@Strings.extensions_menu.CurrentValue" @onclick="() => ToggleMenu(row.Info.Id)">
+                                    <text class="xt-symbol">&#xE712;</text>
+                                </Button>
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (row.HasLoadError)
+                    {
+                        <text class="xt-banner-error xt-row-desc">@row.LoadErrorMessage</text>
+                    }
+
+                    @if (_menuPluginId == row.Info.Id)
+                    {
+                        <div class="xt-more-menu">
+                            <Button class="xt-menu-btn" @onclick="() => ReloadRow(row)">@Strings.extensions_menu_reload.CurrentValue</Button>
+                            @if (row.CanRollback)
+                            {
+                                <Button class="xt-menu-btn" @onclick="() => RollbackRow(row)">@row.RollbackText</Button>
+                            }
+                            @if (row.HasReadme)
+                            {
+                                <Button class="xt-menu-btn" @onclick="() => OpenReadme(row)">@Strings.extensions_menu_readme.CurrentValue</Button>
+                            }
+                            <Button class="xt-menu-btn" @onclick="() => OpenFolder(row)">@Strings.extensions_menu_folder.CurrentValue</Button>
+                            <Button class="xt-menu-btn" @onclick="() => UninstallRow(row)">@Strings.extensions_menu_uninstall.CurrentValue</Button>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    <div class="xt-status-row">
+        <text class="xt-muted">@Vm.ResultCount</text>
+        <text class="xt-muted xt-trim">@Vm.StatusMessage</text>
+    </div>
+</div>
+
+@code {
+    public object App { get; set; } = null!;
+    public Action<string>? Navigate { get; set; }
+}

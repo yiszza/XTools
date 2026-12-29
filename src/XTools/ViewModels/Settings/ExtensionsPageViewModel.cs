@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -16,7 +17,6 @@ namespace XTools.ViewModels;
 public sealed partial class ExtensionsPageViewModel : PluginListViewModel<PluginRowViewModel>
 {
     private readonly PluginManager _plugins;
-    internal PluginManager PluginsManager => _plugins;
     private readonly IconService _icons;
     private readonly ILogger<ExtensionsPageViewModel> _logger;
 
@@ -120,38 +120,20 @@ public sealed partial class ExtensionsPageViewModel : PluginListViewModel<Plugin
     /// A task that represents the operation.
     /// </returns>
     [RelayCommand]
-    private async Task ToggleAsync(PluginRowViewModel? row)
+    private Task ToggleAsync(PluginRowViewModel? row)
     {
-        if (row is null || IsBusy)
-        {
-            return;
-        }
+        if (row is null) return Task.CompletedTask;
 
-        IsBusy = true;
-        try
+        return RunOperationAsync(async () =>
         {
             var id = row.Info.Id;
-            if (row.Info.Enabled)
-            {
-                await Task.Run(() => _plugins.DisableAsync(id)).ConfigureAwait(true);
-                await RefreshWithMessageAsync(string.Format(Strings.extensions_disabled.CurrentValue, row.Name)).ConfigureAwait(true);
-            }
-            else
-            {
-                await Task.Run(() => _plugins.EnableAsync(id)).ConfigureAwait(true);
-                await RefreshWithMessageAsync(string.Format(Strings.extensions_enabled.CurrentValue, row.Name)).ConfigureAwait(true);
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "切换扩展状态失败。");
-            StatusMessage = string.Format(Strings.extensions_failed.CurrentValue, ex.Message);
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            var disable = row.Info.Enabled;
+            await Task.Run(() => disable ? _plugins.DisableAsync(id) : _plugins.EnableAsync(id)).ConfigureAwait(true);
+            var message = disable ? Strings.extensions_disabled.CurrentValue : Strings.extensions_enabled.CurrentValue;
+            return string.Format(message, row.Name);
+        }, Strings.extensions_failed.CurrentValue);
     }
+
 
     /// <summary>
     /// 重新加载扩展。
@@ -166,29 +148,17 @@ public sealed partial class ExtensionsPageViewModel : PluginListViewModel<Plugin
     /// A task that represents the operation.
     /// </returns>
     [RelayCommand]
-    private async Task ReloadAsync(PluginRowViewModel? row)
+    private Task ReloadAsync(PluginRowViewModel? row)
     {
-        if (row is null || IsBusy)
-        {
-            return;
-        }
+        if (row is null) return Task.CompletedTask;
 
-        IsBusy = true;
-        try
+        return RunOperationAsync(async () =>
         {
             await Task.Run(() => _plugins.ReloadAsync(row.Info.Id)).ConfigureAwait(true);
-            await RefreshWithMessageAsync(string.Format(Strings.extensions_reloaded.CurrentValue, row.Name)).ConfigureAwait(true);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "重新加载扩展失败。");
-            StatusMessage = string.Format(Strings.extensions_reload_failed.CurrentValue, ex.Message);
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            return string.Format(Strings.extensions_reloaded.CurrentValue, row.Name);
+        }, Strings.extensions_reload_failed.CurrentValue);
     }
+
 
     /// <summary>
     /// 回滚到上一个版本。
@@ -202,37 +172,19 @@ public sealed partial class ExtensionsPageViewModel : PluginListViewModel<Plugin
     /// 表示操作完成的任务。
     /// A task that represents the operation.
     /// </returns>
-    public async Task RollbackAsync(PluginRowViewModel row)
+    public Task RollbackAsync(PluginRowViewModel row)
     {
-        if (IsBusy || !row.CanRollback)
-        {
-            return;
-        }
+        if (!row.CanRollback) return Task.CompletedTask;
 
-        IsBusy = true;
-        try
+        return RunOperationAsync(async () =>
         {
             var error = await Task.Run(() => _plugins.RollbackAsync(row.Info.Id)).ConfigureAwait(true);
-            if (error is null)
-            {
-                await RefreshWithMessageAsync(string.Format(Strings.extensions_rolled_back.CurrentValue, row.Name, row.Info.PreviousVersion))
-                    .ConfigureAwait(true);
-            }
-            else
-            {
-                await RefreshWithMessageAsync(string.Format(Strings.extensions_rollback_failed.CurrentValue, error)).ConfigureAwait(true);
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "回滚扩展失败。");
-            StatusMessage = string.Format(Strings.extensions_rollback_failed.CurrentValue, ex.Message);
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            return error is null
+                ? string.Format(Strings.extensions_rolled_back.CurrentValue, row.Name, row.Info.PreviousVersion)
+                : string.Format(Strings.extensions_rollback_failed.CurrentValue, error);
+        }, Strings.extensions_rollback_failed.CurrentValue);
     }
+
 
     /// <summary>
     /// 卸载扩展。
@@ -246,29 +198,13 @@ public sealed partial class ExtensionsPageViewModel : PluginListViewModel<Plugin
     /// 表示操作完成的任务。
     /// A task that represents the operation.
     /// </returns>
-    public async Task UninstallAsync(PluginRowViewModel row)
-    {
-        if (IsBusy)
-        {
-            return;
-        }
-
-        IsBusy = true;
-        try
+    public Task UninstallAsync(PluginRowViewModel row) =>
+        RunOperationAsync(async () =>
         {
             await Task.Run(() => _plugins.UninstallAsync(row.Info.Id)).ConfigureAwait(true);
-            await RefreshWithMessageAsync(string.Format(Strings.extensions_uninstalled.CurrentValue, row.Name)).ConfigureAwait(true);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "卸载扩展失败。");
-            StatusMessage = string.Format(Strings.extensions_uninstall_failed.CurrentValue, ex.Message);
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
+            return string.Format(Strings.extensions_uninstalled.CurrentValue, row.Name);
+        }, Strings.extensions_uninstall_failed.CurrentValue);
+
 
     /// <summary>
     /// 语言切换后刷新扩展行与状态文字。
@@ -311,30 +247,36 @@ public sealed partial class ExtensionsPageViewModel : PluginListViewModel<Plugin
     /// 表示安装完成的任务。
     /// A task that represents the installation.
     /// </returns>
-    public async Task InstallFromFolderAsync(string folder)
-    {
-        if (IsBusy)
+    public Task InstallFromFolderAsync(string folder) =>
+        RunOperationAsync(async () =>
         {
-            return;
-        }
+            StatusMessage = Strings.extensions_installing.CurrentValue;
+            var result = await Task.Run(() => _plugins.InstallLocalAsync(folder)).ConfigureAwait(true);
+            return result.Message;
+        }, Strings.extensions_install_failed.CurrentValue);
+
+    private async Task RunOperationAsync(
+        Func<Task<string>> operation, string failureFormat, [CallerMemberName] string operationName = "")
+    {
+        if (IsBusy) return;
 
         IsBusy = true;
-        StatusMessage = Strings.extensions_installing.CurrentValue;
         try
         {
-            var result = await Task.Run(() => _plugins.InstallLocalAsync(folder)).ConfigureAwait(true);
-            await RefreshWithMessageAsync(result.Message).ConfigureAwait(true);
+            var message = await operation().ConfigureAwait(true);
+            await RefreshWithMessageAsync(message).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "安装扩展失败。");
-            StatusMessage = string.Format(Strings.extensions_install_failed.CurrentValue, ex.Message);
+            _logger.LogError(ex, "扩展操作 {Operation} 失败。", operationName);
+            StatusMessage = string.Format(failureFormat, ex.Message);
         }
         finally
         {
             IsBusy = false;
         }
     }
+
 
     /// <summary>
     /// 打开扩展目录。
