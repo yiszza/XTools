@@ -14,7 +14,7 @@ This guide builds **Quick Note**, a plugin that copies a saved line of text. The
 - [Lifecycle and distribution](#lifecycle-and-distribution)
 - [Submit a plugin to the official store](#submit-a-plugin-to-the-official-store)
 - [Troubleshooting](#troubleshooting)
-- [Publisher script](#publisher-script)
+- [Publisher script](tools/publish-plugin.ps1)
 
 ## Build and install Quick Note
 
@@ -30,7 +30,7 @@ Set-Location .\QuickNote
 New-Item -ItemType Directory -Path .\Translations | Out-Null
 ```
 
-Save the next five files as UTF-8. The project file declares all NuGet dependencies. If you already have a .NET 11 class library, you can add the contracts with `dotnet add package XTools.Contracts --version 1.0.1` and use the package settings below.
+Save the next five files as UTF-8. The project file declares all NuGet dependencies. If you already have a .NET 11 class library, you can add the contracts with `dotnet add package XTools.Contracts --version 2.0.0` and use the package settings below. Until version 2.0.0 is published to NuGet, reference `src/XTools.Contracts/XTools.Contracts.csproj` from a checkout of this repository instead of the `XTools.Contracts` package.
 
 ### QuickNote.csproj
 
@@ -44,8 +44,8 @@ Save the next five files as UTF-8. The project file declares all NuGet dependenc
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="XTools.Contracts" Version="1.0.1" ExcludeAssets="runtime" PrivateAssets="all" />
-    <PackageReference Include="Avalonia" Version="12.2.1" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="XTools.Contracts" Version="2.0.0" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="AwAUI.UI" Version="0.3.25" ExcludeAssets="runtime" PrivateAssets="all" />
     <PackageReference Include="Echoes" Version="0.5.0" ExcludeAssets="runtime" PrivateAssets="all" />
     <PackageReference Include="Echoes.Generator" Version="0.5.0" ExcludeAssets="runtime" PrivateAssets="all" />
     <EmbeddedResource Include="Translations\*.toml" />
@@ -55,18 +55,22 @@ Save the next five files as UTF-8. The project file declares all NuGet dependenc
 </Project>
 ```
 
-The project name sets the entry assembly name to `QuickNote.dll`. XTools supplies `XTools.Contracts`, Avalonia and Echoes at runtime. `ExcludeAssets="runtime"` keeps their runtime assets out of the plugin output. `PrivateAssets="all"` keeps the references private to this project. `Echoes.Generator` runs during the build.
+The project name sets the entry assembly name to `QuickNote.dll`. XTools supplies `XTools.Contracts`, `AwAUI*`, `AwA.Arc*` and Echoes at runtime from its default load context. `ExcludeAssets="runtime"` keeps their runtime assets out of the plugin output. `PrivateAssets="all"` keeps the references private to this project. `Echoes.Generator` runs during the build. Plugins target **contract v2 (`2.0.0`)**; the host rejects manifests whose `contractVersion` has a different major version.
 
 For a simple action that uses neither controls nor translations, keep only the `XTools.Contracts` package reference and omit the translation resources and files. See the [minimal greeting plugin](https://www.nuget.org/packages/XTools.Contracts/).
 
 ### plugin.json
 
-Set `contractVersion` to the `XTools.Contracts` version used to build the plugin. Quick Note uses `1.0.1`. The separate `version` field tracks your own plugin releases and starts at `1.0.0` here.
+Quick Note targets `contractVersion: 2.0.0`. The manifest format uses `schemaVersion: 1`. The plugin’s own `version` starts at `1.0.0`. These three values evolve independently.
+
+A matching contract major allows installation on a host with an earlier v2 feature set. When a new API, UI runtime or host behavior is essential, declare the earliest tested XTools release in `minHostVersion`. For optional features, keep a working path using only the oldest supported API. A default interface implementation helps older plugins on a newer host. A new plugin can still fail to load on an older host if its types depend on newer APIs.
+
+Use `IPluginContext.HostVersion` for the running host. `ContractVersion.Current` is compiled into your plugin. The install preview also inspects direct references to `XTools.Contracts` and `AwAUI.UI` in the entry DLL. Editing a manifest cannot retarget a binary. Test the packaged DLL on both your minimum and current hosts, including private dependencies and layout rendering.
 
 ```json
 {
   "schemaVersion": 1,
-  "contractVersion": "1.0.1",
+  "contractVersion": "2.0.0",
   "id": "quick-note",
   "name": "Quick Note",
   "description": "Copy a line of text configured in Settings.",
@@ -135,9 +139,9 @@ saved = "已保存"
 ### NotePlugin.cs
 
 ```csharp
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Interactivity;
+using System.Globalization;
+using AwAUI.UI;
+using Echoes;
 using QuickNote.Localization;
 using XTools.Contracts;
 
@@ -145,7 +149,7 @@ namespace QuickNote;
 
 public sealed class NotePlugin : IPlugin, IActionCommandHandler
 {
-    private const string Key = "note";
+    private const string StorageKey = "note";
     private static string DefaultNote => Strings.default_note.CurrentValue;
     private IPluginStorage _storage = null!;
 
@@ -158,11 +162,11 @@ public sealed class NotePlugin : IPlugin, IActionCommandHandler
     public IReadOnlyDictionary<string, ICommandHandler> GetHandlers() =>
         new Dictionary<string, ICommandHandler> { ["copy"] = this };
 
-    public ILayout GetSettingsPage() => new NoteSettings(_storage);
+    public ILayout? GetSettingsPage() => new NoteSettings(_storage);
 
     public Task<CommandAction> ExecuteAsync(CommandContext context, LauncherInput input) =>
         Task.FromResult<CommandAction>(
-            new CommandAction.CopyText(_storage.Get(Key) ?? DefaultNote));
+            new CommandAction.CopyText(_storage.Get(StorageKey) ?? DefaultNote));
 
     public bool PreserveLauncherOnHotkey => true;
 
@@ -174,51 +178,62 @@ public sealed class NotePlugin : IPlugin, IActionCommandHandler
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    private sealed class NoteSettings : ILayout
+    private sealed class NoteSettings(IPluginStorage storage) : ILayout
     {
-        private readonly IPluginStorage _storage;
-        private readonly TextBox _editor = new();
-        private readonly Button _save = new();
-        private readonly IDisposable _labelBinding;
-        private readonly IDisposable _saveBinding;
-        private readonly TextBlock _status = new();
-
-        public NoteSettings(IPluginStorage storage)
-        {
-            _storage = storage;
-            _editor.Text = storage.Get(Key) ?? DefaultNote;
-            var label = new TextBlock();
-            _labelBinding = label.Bind(TextBlock.TextProperty, Strings.editor_label.Value);
-            _saveBinding = _save.Bind(Button.ContentProperty, Strings.save.Value);
-            _save.Click += Save;
-            Root = new StackPanel
-            {
-                Spacing = 12,
-                Children = { label, _editor, _save, _status }
-            };
-        }
-
-        public Control Root { get; }
+        private readonly NoteSettingsRoot _root = new(storage);
+        public Node Root => _root;
         public string? SearchBoxPlaceholder => null;
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
 
-        private void Save(object? sender, RoutedEventArgs args)
+    private sealed class NoteSettingsRoot(IPluginStorage storage) : Component
+    {
+        private string _text = storage.Get(StorageKey) ?? DefaultNote;
+        private string? _status;
+
+        protected override void OnMount()
         {
-            var text = _editor.Text?.Trim();
-            if (string.IsNullOrEmpty(text))
-            {
-                _status.Text = Strings.empty_note.CurrentValue;
-                return;
-            }
-            _storage.Set(Key, text);
-            _status.Text = Strings.saved.CurrentValue;
+            base.OnMount();
+            TranslationProvider.OnCultureChanged += OnCultureChanged;
         }
 
-        public ValueTask DisposeAsync()
+        protected override void OnUnmount()
         {
-            _save.Click -= Save;
-            _labelBinding.Dispose();
-            _saveBinding.Dispose();
-            return ValueTask.CompletedTask;
+            TranslationProvider.OnCultureChanged -= OnCultureChanged;
+            base.OnUnmount();
+        }
+
+        private void OnCultureChanged(object? sender, CultureInfo e) => Invalidate();
+
+        private void Save()
+        {
+            var text = _text.Trim();
+            if (text.Length == 0)
+            {
+                _status = Strings.empty_note.CurrentValue;
+            }
+            else
+            {
+                storage.Set(StorageKey, text);
+                _status = Strings.saved.CurrentValue;
+            }
+            Invalidate();
+        }
+
+        protected override Node Build()
+        {
+            var panel = LayoutBuilder.CreatePanel();
+            panel.Children.Add(new Text(Strings.editor_label.CurrentValue) { Class = "xt-contract-title" });
+            panel.Children.Add(new AwAUI.UI.Input
+            {
+                Value = _text, Class = "xt-input",
+                OnInput = e => _text = e.Value,
+                AriaLabel = Strings.editor_label.CurrentValue,
+            });
+            panel.Children.Add(LayoutBuilder.CreateButton(Strings.save.CurrentValue, Save));
+            if (_status is not null)
+                panel.Children.Add(new Text(_status) { Class = "xt-contract-body" });
+            return LayoutBuilder.CreateCard(panel);
         }
     }
 }
@@ -243,7 +258,7 @@ New-Item -ItemType Directory -Path $package | Out-Null
 $package
 ```
 
-Quick Note embeds its translations in `QuickNote.dll`. Leave `XTools.Contracts.dll`, Avalonia, Echoes and the generator out of the installation folder. If your plugin uses private runtime dependencies, include those files as described under [Lifecycle and distribution](#lifecycle-and-distribution).
+Quick Note embeds its translations in `QuickNote.dll`. Leave `XTools.Contracts.dll`, all `AwAUI*.dll`, `AwA.Arc*.dll`, Echoes and the generator out of the installation folder. If your plugin uses private runtime dependencies, include those files as described under [Lifecycle and distribution](#lifecycle-and-distribution).
 
 ### Verify the installed plugin
 
@@ -285,17 +300,9 @@ The [host localization project](src/XTools.Localization/XTools.Localization.cspr
 - Put `[echoes_config]` and `[translations]` in the base file. Give the generated `Strings` class a plugin-specific namespace and declare all keys there.
 - Put translated keys directly at the top level of each suffixed TOML file. Omit untranslated keys to allow fallback. Keep placeholder numbers consistent across languages.
 - Package the assembly that embeds the TOML files. Use the host's Echoes runtime so [LocalizationHost](src/XTools/Platform/LocalizationHost.cs) controls the shared culture. Keep `TranslationProvider.SetCulture` in the host.
-- Read `Strings.saved.CurrentValue` when an event needs a string. It is a snapshot. For controls that stay on screen, bind to `Strings.save.Value` as in [NotePlugin.cs](#noteplugincs) and dispose the bindings with the layout. A language change should leave user-entered data intact.
+- Read `Strings.saved.CurrentValue` when an event needs a string. It is a snapshot of the current culture.
 
-For Avalonia XAML, follow the host's project split. Generate `Strings` in a separate localization class library, reference that library from the UI project and include its DLL in the plugin package. Reference `Echoes.Avalonia` version `0.5.0` in the UI project with `ExcludeAssets="runtime"` and `PrivateAssets="all"`. The following fragment assumes the localization assembly is named `QuickNote.Localization`.
-
-```xml
-<TextBlock xmlns="https://github.com/avaloniaui"
-           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-           xmlns:echoes="using:Echoes"
-           xmlns:l="clr-namespace:QuickNote.Localization;assembly=QuickNote.Localization"
-           Text="{echoes:Translate {x:Static l:Strings.editor_label}}" />
-```
+In AwAUI layouts, read `Strings.*.CurrentValue` inside `Build()` and refresh on language change by subscribing to Echoes' static `TranslationProvider.OnCultureChanged` event in `OnMount` and unsubscribing in `OnUnmount` (or calling `Invalidate()` from the handler on your `Component` root). Keep user-entered text in your own fields on the `Component` so re-rendering for a language change never resets what the user typed, as in [NotePlugin.cs](#noteplugincs).
 
 ### Localize the manifest
 
@@ -324,7 +331,7 @@ The [validator](src/XTools.Core/Manifest/ManifestValidator.cs) trims entries, sk
 2. Switch to Chinese in **Settings → General**. Check the localized plugin name, command name and settings labels. Before saving a custom value, reopen the page to confirm the omitted key falls back to the English default note.
 3. Submit an empty note to check the localized validation message. Save a nonempty note, switch languages and reopen the page. Your saved text should be unchanged.
 4. With Chinese selected, search separately for `snippet`, `常用语` and `cyy`. All three should find Quick Note. Switch back to English and verify that `snippet` still works while the Chinese-only keyword `常用语` no longer matches.
-5. Reload the plugin and repeat the language switch. If controls stay in the previous language, check the binding lifetime, embedded filenames and package contents for a private copy of Echoes.
+5. Reload the plugin and repeat the language switch. If text stays in the previous language, check the `OnCultureChanged` subscription lifetime, embedded filenames and package contents for a private copy of Echoes.
 
 ## Settings pages
 
@@ -332,7 +339,7 @@ The [validator](src/XTools.Core/Manifest/ManifestValidator.cs) trims entries, sk
 
 The default [IPlugin.GetSettingsPage](src/XTools.Contracts/Plugin.cs) returns `null`. To expose settings, implement that method on the plugin class. No manifest field or separate command is required. [PluginManager](src/XTools.Core/Plugins/PluginManager.cs) checks the interface mapping of a **loaded** plugin to decide whether to show Settings. It does not construct a preview to make this decision.
 
-[Installed extensions](src/XTools/Views/Settings/ExtensionsPage.axaml.cs) can open the settings session as soon as the user enters the details view, even while the overview tab is selected. Construct the controls quickly. Defer expensive work and avoid changing persistent state simply because the page opened.
+[ExtensionsPageView](src/XTools/Desktop/Views/Pages/ExtensionsPageView.awaui.cs) mounts the settings panel when the user opens the **Settings** tab of the plugin details page. Construct the layout quickly. Defer expensive work and avoid changing persistent state simply because the page opened.
 
 | Concern | Settings page | Launcher command |
 | --- | --- | --- |
@@ -342,7 +349,7 @@ The default [IPlugin.GetSettingsPage](src/XTools.Contracts/Plugin.cs) returns `n
 | Completion | Save edits in the page. The host controls navigation | Call `context.Close(action)` or let the user press Esc |
 | Lifetime | Ends when the host releases the settings session | Ends when the launcher closes the layout |
 
-Both paths return [ILayout](src/XTools.Contracts/Layout.cs). Create a fresh layout on every call. Its `Root` must be an unattached Avalonia `Control`. [PluginSettingsSession](src/XTools/Views/Settings/PluginSettingsWindow.axaml.cs) rejects a `TopLevel` such as a window, a null root or a control with an existing parent. An override that returns `null` can still expose the button and then show an unavailable page.
+Both paths return [ILayout](src/XTools.Contracts/Layout.cs) with an AwAUI `Node` as `Root` (`AwAUI.UI.Div`, a custom `Component`, or a tree from `LayoutBuilder`). Create a fresh layout on every call. [PluginSettingsPanel](src/XTools/Desktop/Views/Components/PluginSettingsPanel.awaui.cs) mounts `Root` inside the plugin settings tab, refreshes when `LayoutInvalidated` fires, and releases it through `ClosingSettings` when the page or window closes. An override that returns `null` shows an unavailable page.
 
 ### Persisting edits
 
@@ -351,7 +358,7 @@ Quick Note reads the value when constructing the editor and again when executing
 - `IPluginStorage` exposes `Get`, `Set`, `Remove` and `GetAll`. Keys are case-sensitive. `Set(key, null)` removes the key. Store small strings or serialized preferences. Writes persist to `plugins-data/<plugin-id>/storage.json`. If a write fails, the host retains the previous values and propagates the I/O or access error. Handle the error before reporting success. Keep secrets out of this file and the logs.
 - Use `IPluginContext.DataDirectory` for larger plugin-owned files. Use `PluginDirectory` to read packaged resources. An update can replace that directory.
 - The settings factory receives no `ILayoutContext`. For background work, keep the plugin's `Dispatcher`, own a cancellation source for the page, and marshal control changes through `Post` or `InvokeAsync`. Ignore late completions after disposal.
-- The host detaches the root before awaiting `DisposeAsync` with a three-second timeout. Release subscriptions and timers there. During unload the host requests closure through `ClosingSettings`. Keep page disposal independent of plugin disposal.
+- The host unmounts the view and awaits `DisposeAsync` with a three-second timeout. Release subscriptions, `Component` timers and background cancellation there. During unload the host requests closure through `ClosingSettings` before disposing the plugin instance. Keep page disposal independent of plugin disposal.
 
 ## Command hotkeys
 
@@ -381,7 +388,7 @@ The host identifies a binding by `pluginId:commandId`. Quick Note uses `quick-no
 | Remove | Empty string | Unbound, even if the plugin declares a default |
 | Restore default | Entry deleted | Manifest value, or unbound when omitted |
 
-[HotkeyPageViewModel](src/XTools/ViewModels/Settings/HotkeyPageViewModel.cs) attempts the binding before persisting a change. During [synchronization](src/XTools/MainWindow.axaml.cs), explicit overrides take priority over defaults. Within each group the host sorts by command key using ordinal comparison. The first occurrence of a normalized gesture wins and subsequent duplicates are logged. A plugin update cannot override an explicit removal.
+[HotkeyPageViewModel](src/XTools/ViewModels/Settings/HotkeyPageViewModel.cs) attempts the binding before persisting a change. During [synchronization](src/XTools/Desktop/CommandHotkeyController.cs), explicit overrides take priority over defaults. Within each group the host sorts by command key using ordinal comparison. The first occurrence of a normalized gesture wins. A plugin update cannot override an explicit removal.
 
 ### What runs when the user presses a hotkey
 
@@ -405,7 +412,7 @@ The root file is `plugin.json`. [ManifestLoader](src/XTools.Core/Manifest/Manife
 | `id` | Required, 2–63 characters. Use lowercase ASCII letters, digits and hyphens, starting with a letter or digit |
 | `name`, `description` | Name required, up to 50 characters. Optional description up to 200 characters. The same limits apply to commands |
 | `version` | Required semantic version of your plugin |
-| `contractVersion` | Declare the [contract version](src/XTools.Contracts/Inputs.cs) used to build the plugin. The host checks the major version. Omitting it produces a warning |
+| `contractVersion` | Declare the [contract version](src/XTools.Contracts/Inputs.cs) used to build the plugin. Major 2 is required. Omission produces a warning and the DLL checks still apply |
 | `minHostVersion` | Optional semantic version. Set it when you rely on a particular host feature. A lower host version fails validation |
 | `entryAssembly`, `entryType` | Required relative DLL path and fully qualified name of a concrete `IPlugin` with a public parameterless constructor |
 | `icon`, `author`, `homepage`, `tags` | Optional metadata. Use a relative icon path, preferably SVG. Icons over 1 MiB are ignored. Up to five tags are retained |
@@ -434,7 +441,7 @@ For text search, supply up to five [base keywords and five per locale](#search-b
 
 ### Actions
 
-Map each command ID to the correct interface in `GetHandlers()`. An [IActionCommandHandler](src/XTools.Contracts/Plugin.cs) returns a [CommandAction](src/XTools.Contracts/Results.cs). The [window service](src/XTools/Platform/WindowService.cs) applies it.
+Map each command ID to the correct interface in `GetHandlers()`. The host captures declared handlers during loading. Changing the dictionary later has no effect on registered commands. An [IActionCommandHandler](src/XTools.Contracts/Plugin.cs) returns a [CommandAction](src/XTools.Contracts/Results.cs). The [window service](src/XTools/Platform/WindowService.cs) applies it.
 
 | Action | Host behavior |
 | --- | --- |
@@ -447,7 +454,13 @@ Map each command ID to the correct interface in `GetHandlers()`. An [IActionComm
 
 ### Result lists
 
-Implement `IResultsCommandHandler.QueryAsync` to produce `CommandResultItem` values. Each item needs a stable `Id` and a `Title`. Optional fields include `Subtitle`, `Icon` and `Score`. Treat searches as repeatable and cancellable. Put side effects in `ActivateAsync`, which receives the selected `itemId`. Recheck availability there if the underlying data can change.
+Return a snapshot of [`CommandResultItem` values](src/XTools.Contracts/Results.cs) from `IResultsCommandHandler.QueryAsync`. Use a separate list for each query. Search skips rows with a blank ID or title and keeps the first valid row per ID. Pass `context.CancellationToken` to asynchronous work and check it during long loops. A new query can cancel the previous one before it finishes. Keep side effects in `ActivateAsync`, which receives the selected `itemId`. Recheck that the item still exists before acting on it.
+
+- **Identity.** Give each item a stable, nonempty `Id` that is unique within the batch. A record key works even if rows move. A list index can point to a different record after sorting. The host keeps the first occurrence of each nonempty ID using ordinal, case-sensitive comparison.
+- **Display.** Supply a `Title` and optionally a `Subtitle` and `Icon`. Keep the same ID when these fields change. The launcher can then update the row and follow the user's selection as other groups arrive. Set `Icon` to `null` to use the command icon.
+- **Ordering.** Use an optional `Score` from 0 to 1. The host sorts each command's results from highest to lowest after removing duplicates. Ties retain the order you returned. Unscored items follow scored items in their original order.
+
+The launcher initially shows up to four items per group. **Show more** expands the group from the results already returned. The list displays up to 100 items across all groups. Put the most useful matches first if you omit scores.
 
 For example, this handler offers two formats for the same text. Register it under a command whose `returnType` is `results`.
 
@@ -480,43 +493,62 @@ public sealed class CaseHandler : IResultsCommandHandler
 
 ### Launcher layouts
 
-Implement `IUiCommandHandler.CreateLayout` and return a fresh `ILayout` with an unattached Avalonia control as its `Root`. Set `SearchBoxPlaceholder` and implement `OnSearchTextChanged` to filter content as the user types. Call `context.Close(action)` to finish.
+Implement `IUiCommandHandler.CreateLayout` and return a fresh `ILayout` with an AwAUI `Node` as its `Root`. Set `SearchBoxPlaceholder` and implement `OnSearchTextChanged` to filter content as the user types. Call `context.Close(action)` to finish and dispatch a host action.
 
 #### How the launcher sizes a panel
 
-XTools measures the root at mount time to choose the window width, then measures its height at that width. The width stays stable as results arrive. When content grows or shrinks, the launcher adjusts its height. A change to the display configuration or scaling triggers a fresh measurement of both dimensions.
+After each AwAUI layout pass, the launcher measures the rendered content and the space occupied by its own controls. It adjusts the window when a plugin changes size, including when a component calls `Invalidate()` or a layout raises `LayoutInvalidated`. Keep the panel's natural size independent of the current viewport so it can shrink again.
 
-The host applies these limits in device-independent pixels (DIP).
+[WindowService](src/XTools/Platform/WindowService.cs) applies these limits to the whole window in device-independent pixels (DIP), including the search bar and borders.
 
 | Dimension | Minimum | Maximum |
-| --- | ---: | --- |
-| Window width | 760 | 1,100 or the work area width minus 80, whichever is smaller |
-| Height below the search bar, including the frame and row gap | 120 | Work area height minus 120 |
+| --- | ---: | ---: |
+| Window width | 760 | 1100 |
+| Home and search height | 184 | 624 |
+| Plugin panel window height | 184 | 1024 |
 
-The minimum takes precedence if the work area is unusually small. The search bar adds 64 DIP to the window height. These limits apply to launcher commands. [Settings pages](#settings-pages) use the settings container.
+The launcher reserves up to 80 DIP of horizontal space on the current screen and up to 56 DIP of vertical space for plugin windows. It reduces those margins before going below the minimum to fit a smaller work area. Oversized content scrolls inside the window. [Settings pages](#settings-pages) use the settings window's own scroll container.
 
 #### Showing asynchronous results
 
-Use `context.Dispatcher.Post` to update controls when background work completes. Check `context.CancellationToken` inside the callback before applying the result. Updating text or visibility triggers normal Avalonia layout. Let the root size to its content and give long details a scrollable region so the heading stays visible at the height limit.
+Use `context.Dispatcher.Post` (or `await context.Dispatcher.InvokeAsync(...)`) to apply background results on the UI thread. Check `context.CancellationToken` inside the callback before applying the result. Build layouts from AwAUI nodes with reusable CSS classes and call `Invalidate()` on your custom `Component` root (or raise `ILayout.LayoutInvalidated`) when state changes. The host already supplies styles `xt-contract-panel`, `xt-contract-card`, `xt-contract-title`, `xt-contract-body`, `xt-contract-button` and `xt-contract-button-accent`—prefer `Class` over inline `Style`.
 
-```xml
-<Grid RowDefinitions="Auto,*" RowSpacing="8">
-  <TextBlock x:Name="Heading" TextWrapping="Wrap" />
-  <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
-                VerticalScrollBarVisibility="Auto">
-    <TextBlock x:Name="Details" TextWrapping="Wrap" />
-  </ScrollViewer>
-</Grid>
+```csharp
+private sealed class ResultRoot(ILayoutContext context) : Component
+{
+    private string _details = "Loading...";
+    public void SetDetails(string value) { _details = value; Invalidate(); }
+
+    protected override Node Build() => new Div
+    {
+        Class = "xt-contract-panel",
+        Children =
+        [
+            LayoutBuilder.CreateCard(new Div
+            {
+                Class = "xt-contract-panel",
+                Children = [LayoutBuilder.CreateTitle("Status", 18), LayoutBuilder.CreateBody(_details)],
+            }),
+            LayoutBuilder.CreateButton("Done", () => context.Close(new CommandAction.KeepOpen(null))),
+        ],
+    };
+}
 ```
 
-Test with a short loading message, a long result and a second short result. The window should grow, allow scrolling at the limit and shrink again when the details disappear.
+Test with a short loading message, a long result and a second short result. The window should grow, stay within the height limit and shrink again when the details shrink. Launcher command layouts close on **Esc** (and on **Backspace** while the launcher search box is empty), restoring the search text from before the command ran. The host waits for the layout component to unmount before calling `ILayout.DisposeAsync`. If the UI cannot complete the frame within two seconds, disposal proceeds. Launcher layouts have five seconds for asynchronous disposal and settings layouts have three. Cleanup should also work if the layout never mounted.
 
-Use [LayoutBuilder](src/XTools.Contracts/LayoutBuilder.cs) for panels, cards, headings and buttons. [Probe.PureCode](tests/Probe.PureCode/ProbePlugin.cs) shows all three command types. [Probe.XamlControl](tests/Probe.XamlControl/XamlProbePlugin.cs) demonstrates a layout backed by an Avalonia control.
+The host calls `BuildNode()` inside `PluginLayoutHost`. The default implementation returns `Root`. For frequent updates or `.awaui` builders, return a fresh tree of plain nodes such as `Div` and raise `LayoutInvalidated` on state changes. This keeps plugin component types out of the window style cache so the plugin load context can unload during a hot reload.
+
+Use CSS custom properties for markup. For SVG or image fills generated in code, read the active theme with `ILayoutContext.ResolveThemeColor("--xt-accent-ink", fallback)`.
+
+- [LayoutBuilder](src/XTools.Contracts/LayoutBuilder.cs) provides panels, cards, headings and buttons.
+- [Probe.PureCode](tests/Probe.PureCode/ProbePlugin.cs) shows all three command types and a settings layout backed by a custom AwAUI `Component`.
+- [Probe.ComponentLayout](tests/Probe.ComponentLayout/ComponentProbePlugin.cs) shows how to update a component as the user types in the search box.
 
 ## Lifecycle and distribution
 
 1. **Load.** The host creates the entry type, awaits `InitializeAsync` and retrieves the handler map. Keep the whole load path within the current five-second budget. Log diagnostics through `IPluginContext.Log`.
-2. **Invoke.** [PluginInvocationService](src/XTools.Core/Plugins/PluginInvocationService.cs) dispatches asynchronous handlers on worker threads. At most eight queries per plugin run concurrently. Additional queries are skipped while all slots are occupied. Queries have a two-second timeout and result activation has ten seconds. Direct actions have no fixed invocation timeout. Honor `CommandContext.CancellationToken` and set timeouts on external I/O. Three consecutive reported failures can disable a loaded plugin.
+2. **Invoke.** [PluginInvocationService](src/XTools.Core/Plugins/PluginInvocationService.cs) dispatches asynchronous handlers on worker threads. At most eight queries per plugin run concurrently. Additional queries are skipped while all slots are occupied. Queries have a two-second timeout and result activation has ten seconds. Direct actions have no fixed invocation timeout. Honor `CommandContext.CancellationToken` and set timeouts on external I/O. This token expires on success, failure, timeout, caller cancellation or plugin unload. Keep cancellation callbacks short. They can finish after the caller resumes. Three consecutive reported failures can disable a loaded plugin.
 3. **Unload.** Stop background work, detach static handlers and dispose resources. Plugin disposal has a three-second budget. A collectible [load context](src/XTools.Core/Plugins/PluginLoadContext.cs) can remain alive if something outside the plugin retains its types or instances. Plugins execute inside the host process.
 4. **Package.** Include the manifest, entry DLL, dependency metadata, private assemblies, icons and other resources. Preserve native dependency paths such as `runtimes/win-x64/native/`. Avoid copying host-owned assemblies from a shared build output.
 5. **Distribute.** For local testing select the folder containing `plugin.json`. To share your plugin, [submit it to the official store](#submit-a-plugin-to-the-official-store). Keep each README within 512 KiB. Include a package `README.md` and optional localized variants such as `README.zh.md`. [PluginReadme](src/XTools.Core/Plugins/PluginReadme.cs) prefers the current language.
@@ -524,11 +556,11 @@ Use [LayoutBuilder](src/XTools.Contracts/LayoutBuilder.cs) for panels, cards, he
 
 ## Submit a plugin to the official store
 
-To submit a compiled plugin to [yiszza/XTools.Store](https://github.com/yiszza/XTools.Store), you need **PowerShell 7.5 or later** (`pwsh`), Git, a GitHub account and XTools for local testing. This guide includes the [complete publisher](#publisher-script). You can prepare a submission without checking out the XTools source code. The store keeps the original files in version directories, so you can skip ZIP packaging and GitHub Releases.
+To submit a compiled plugin to [yiszza/XTools.Store](https://github.com/yiszza/XTools.Store), you need **PowerShell 7.5 or later** (`pwsh`), Git, a GitHub account and XTools for local testing. You can prepare a submission without checking out the XTools source code. The store keeps the original files in version directories, so you can skip ZIP packaging and GitHub Releases.
 
 ### Prepare the files
 
-Create a working folder called `submission`. Save the entire PowerShell block from the appendix as `publish-plugin.ps1` in that folder, without the Markdown fences. Keep the script outside both the plugin package and the Git checkout. Run the commands below from `submission` in the same PowerShell session.
+Create a working folder called `submission`. Download [publish-plugin.ps1](tools/publish-plugin.ps1) into that folder using GitHub’s Download raw file button. Keep the script outside both the plugin package and the Git checkout. Run the commands below from `submission` in the same PowerShell session.
 
 ```text
 submission/
@@ -641,172 +673,4 @@ A maintainer reviews and merges the PR. After the merge, refresh the official st
 | Search works but the shortcut fails | Test empty input for actions and UI. For results, try the first keyword as a query |
 | Edits appear to be lost | Verify that Save ran, the same plugin ID and data root are in use, and storage writes succeeded |
 
-Inspect the active profile's `logs/` directory for load and invocation failures. For an isolated profile see the [desktop test procedure](AGENT.md#isolated-desktop-tests).
-
-## Publisher script
-
-Copy the full block into a UTF-8 file named `publish-plugin.ps1`. Save it before running the [publish command](#publish-a-store-version) so PowerShell can resolve the script directory. Use the `-PackagePath` and `-StoreRoot` example for third-party submissions.
-
-```powershell
-#Requires -Version 7.5
-<#
-.SYNOPSIS
-    Add one immutable version to a local XTools store. This never commits or pushes.
-.EXAMPLE
-    ./tools/publish-plugin.ps1 -Plugin Timestamp -Changelog 'Support UTC'
-.EXAMPLE
-    ./tools/publish-plugin.ps1 -PackagePath ./output/quick-note -StoreRoot ../XTools.Store
-#>
-[CmdletBinding(DefaultParameterSetName = 'Build')]
-param(
-    [Parameter(Mandatory, ParameterSetName = 'Build')][string]$Plugin,
-    [Parameter(ParameterSetName = 'Build')][string]$PluginRoot = (Join-Path $PSScriptRoot '../../XTools.Plugins'),
-    [Parameter(ParameterSetName = 'Build')][string]$Configuration = 'Release',
-    [Parameter(Mandatory, ParameterSetName = 'Package')][string]$PackagePath,
-    [string]$StoreRoot = (Join-Path $PSScriptRoot '../../XTools.Store'),
-    [string]$Changelog = ''
-)
-
-$ErrorActionPreference = 'Stop'
-function Read-StoreJson([string]$Path) {
-    Get-Content -LiteralPath $Path -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable -DateKind String
-}
-function Write-StoreJson([string]$Path, $Value) {
-    [IO.File]::WriteAllText($Path, (ConvertTo-Json -InputObject $Value -Depth 50) + [Environment]::NewLine)
-}
-function Get-StoreDigest([string]$Path) {
-    (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
-}
-
-$root = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($StoreRoot)
-$work = Join-Path $root ('.publish-' + [guid]::NewGuid().ToString('N'))
-if ($PSCmdlet.ParameterSetName -eq "Package") {
-    $source = (Get-Item -LiteralPath $PackagePath).FullName
-    if ($root -eq $source -or $root.StartsWith($source + '\', [StringComparison]::OrdinalIgnoreCase)) {
-        throw 'The target store must be outside the input package.'
-    }
-}
-[IO.Directory]::CreateDirectory($work) | Out-Null
-$lock = $null
-try {
-    if ($PSCmdlet.ParameterSetName -eq 'Build') {
-        $builder = Join-Path $PluginRoot 'tools/publish-plugin.ps1'
-        & $builder -Configuration $Configuration -Plugin $Plugin -RepositoryRoot $work
-        $built = @(Get-ChildItem -LiteralPath (Join-Path $work 'plugins') -Directory)
-        if ($built.Count -ne 1) { throw 'Expected one built plugin. Alternatively, use -PackagePath.' }
-        $source = $built[0].FullName
-    }
-
-    # Take an exclusive lock while reading and replacing the two shared indexes.
-    $lock = [IO.FileStream]::new((Join-Path $root '.publish.lock'), [IO.FileMode]::OpenOrCreate,
-        [IO.FileAccess]::ReadWrite, [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose)
-    $m = Read-StoreJson (Join-Path $source 'plugin.json')
-    $id = $m.id
-    $version = $m.version
-    if ($m.schemaVersion -ne 1 -or $id -cnotmatch '\A[a-z0-9][a-z0-9-]{1,62}\z' -or
-        $id -match '^(con|prn|aux|nul|com\d|lpt\d)$' -or !$m.name -or !$m.entryType -or !$m.commands -or
-        $version -cnotmatch '\A\d+\.\d+\.\d+([-+][a-zA-Z0-9.+-]+)?\z' -or !($version -as [semver])) {
-        throw 'Invalid plugin.json'
-    }
-    $dir = Join-Path $root "plugins/$id"
-    $destination = Join-Path $dir $version
-    $catalogPath = Join-Path $root 'index.json'
-    $versionsPath = Join-Path $dir 'versions.json'
-    $catalog = [ordered]@{ schemaVersion = 1; plugins = @() }
-    if (Test-Path -LiteralPath $catalogPath) {
-        $catalog = Read-StoreJson $catalogPath
-        if ($catalog.schemaVersion -ne 1 -or $catalog.plugins -isnot [array]) { throw 'Invalid index.json' }
-    } elseif (Test-Path -LiteralPath (Join-Path $root 'plugins')) {
-        if (Get-ChildItem -LiteralPath (Join-Path $root 'plugins') -Force) { throw 'Use an empty store or an indexed store.' }
-    }
-    $existing = @($catalog.plugins | Where-Object { $_.id -eq $id })
-    $history = [ordered]@{ schemaVersion = 1; id = $id; versions = @() }
-    if (Test-Path -LiteralPath $versionsPath) {
-        $history = Read-StoreJson $versionsPath
-        if ($history.schemaVersion -ne 1 -or $history.id -cne $id -or $history.versions -isnot [array] -or
-            $existing.Count -ne 1 -or $existing[0].versionsSha256 -ne (Get-StoreDigest $versionsPath)) {
-            throw "Inconsistent history for $id"
-        }
-    } elseif ($existing.Count -gt 0) { throw "Missing versions.json for $id" }
-    if ((Test-Path -LiteralPath $destination) -or
-        ($history.versions | Where-Object { [semver]$_.version -eq [semver]$version })) {
-        throw "Version $id $version already exists. Increase version in plugin.json."
-    }
-
-    $stage = Join-Path $work 'package'
-    $files = @(foreach ($file in Get-ChildItem -LiteralPath $source -Recurse -Force | Sort-Object FullName) {
-        $relative = [IO.Path]::GetRelativePath($source, $file.FullName).Replace('\', '/')
-        if (($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-            $file.Name -in '.git', '.gitignore', '.gitattributes' -or $relative -eq 'files.json') {
-            throw "Unsupported package entry: $relative"
-        }
-        if ($file.PSIsContainer) { continue }
-        $target = Join-Path $stage $relative
-        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
-        [IO.File]::Copy($file.FullName, $target)
-        [ordered]@{ path = $relative; size = $file.Length; sha256 = Get-StoreDigest $target }
-    })
-    if ('plugin.json' -cnotin $files.path -or $m.entryAssembly -cnotin $files.path) {
-        throw 'Missing plugin.json or entry assembly. Check filename casing.'
-    }
-    $fileIndex = Join-Path $stage 'files.json'
-    Write-StoreJson $fileIndex ([ordered]@{ schemaVersion = 1; id = $id; version = $version; files = $files })
-    $release = [ordered]@{
-        id = $id
-        version = $version
-        name = $m.name
-        description = $m.description
-        author = $m.author
-        tags = @($m.tags | Where-Object { $_ } | Select-Object -First 5)
-        locales = $m.locales
-        minHostVersion = $m.minHostVersion
-        contractVersion = $m.contractVersion
-        returnTypes = @($m.commands.returnType | Sort-Object -Unique)
-        icon = $files | Where-Object { $_.path -ieq ([string]$m.icon).Replace('\', '/') }
-        readmes = @($files | Where-Object { $_.path -match '^readme[^/]*\.md$' })
-        filesSha256 = Get-StoreDigest $fileIndex
-        publishedAt = [DateTime]::UtcNow.ToString('yyyy-MM-dd')
-        changelog = $Changelog
-    }
-    $history.versions = @((@($history.versions) + $release) | Sort-Object { [semver]$_.version } -Descending)
-    $nextHistory = Join-Path $work 'versions.json'
-    Write-StoreJson $nextHistory $history
-    $latest = $history.versions[0]
-    $latest.versionsSha256 = Get-StoreDigest $nextHistory
-    $others = @($catalog.plugins | Where-Object { $_.id -ne $id })
-    $catalog.plugins = @(($others + $latest) | Sort-Object { $_.id })
-    $nextCatalog = Join-Path $work 'index.json'
-    Write-StoreJson $nextCatalog $catalog
-
-    # Git must preserve the exact bytes hashed above, including line endings in JSON and Markdown.
-    $attributes = Join-Path $root '.gitattributes'
-    if (!(Test-Path -LiteralPath $attributes) -or
-        !(Select-String -LiteralPath $attributes -SimpleMatch '/plugins/** -text' -Quiet)) {
-        [IO.File]::AppendAllText($attributes, [Environment]::NewLine + '/plugins/** -text' + [Environment]::NewLine)
-    }
-    [IO.Directory]::CreateDirectory($dir) | Out-Null
-    [IO.Directory]::Move($stage, $destination)
-    try {
-        $backup = Join-Path $work 'previous.json'
-        if ($existing.Count) { [IO.File]::Copy($versionsPath, $backup) }
-        [IO.File]::Move($nextHistory, $versionsPath, $true)
-        try {
-            [IO.File]::Move($nextCatalog, $catalogPath, $true)
-        } catch {
-            if ($existing.Count) { [IO.File]::Move($backup, $versionsPath, $true) }
-            else { [IO.File]::Delete($versionsPath) }
-            throw
-        }
-    } catch {
-        [IO.Directory]::Move($destination, $stage)
-        throw
-    }
-    Write-Host "Published $id $version to $root ($($files.Count) files)."
-} finally {
-    if ($lock) { $lock.Dispose() }
-    if ([IO.Path]::GetDirectoryName($work) -eq [IO.Path]::TrimEndingDirectorySeparator($root) -and
-        [IO.Path]::GetFileName($work) -match '^\.publish-[0-9a-f]{32}$') {
-        Remove-Item -LiteralPath $work -Recurse -Force
-    }
-}
-```
+Inspect the active profile's `logs/` directory for load and invocation failures. For an isolated profile see the [desktop test procedure](AGENT.md#isolated-desktop-tests-and-ui-screenshots).
