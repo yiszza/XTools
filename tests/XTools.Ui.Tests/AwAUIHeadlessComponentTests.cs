@@ -212,6 +212,55 @@ public sealed class AwAUIHeadlessComponentTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnloadWaitsForTheActualFrameBeforeDisposingPluginUi(bool settings)
+    {
+        await using var env = new UiTestEnvironment();
+        using var services = CreateHost(env);
+        var app = new LauncherApplication(services);
+        var plugin = new LayoutPlugin();
+        await env.Plugins.RegisterBuiltinAsync(new PluginDescriptor
+        {
+            Manifest = new PluginManifest { Id = "probe", Name = "Probe", Version = "1.0.0" },
+            Directory = env.Root,
+            EntryAssemblyPath = string.Empty,
+            Commands = [new CommandDefinition
+            {
+                Id = "show", Name = "Show", ReturnType = CommandReturnType.Ui,
+                Match = new MatchRule { InputTypes = [InputType.Text] },
+            }],
+        }, plugin);
+        var launcher = new LauncherView { App = app };
+        var controller = new LauncherLayoutController(env.ViewModel, env.Plugins, launcher,
+            ImmediateUiDispatcher.Instance, app, NullLogger.Instance);
+        if (!settings) await env.ViewModel.ActivateCommandAsync(Assert.Single(env.Plugins.Commands));
+
+        Task unload = Task.CompletedTask;
+        Task duplicate = Task.CompletedTask;
+        WithHost(settings ? new PluginSettingsPanel { App = app, PluginId = "probe" } : launcher, host =>
+        {
+            Assert.Equal(1, plugin.Page.SubscriberCount);
+            unload = env.Plugins.DisposeAsync().AsTask();
+            if (!settings)
+            {
+                Assert.True(plugin.Context!.CancellationToken.IsCancellationRequested);
+                duplicate = controller.CloseAsync(true, false);
+                Assert.False(duplicate.IsCompleted);
+            }
+            Assert.False(unload.IsCompleted);
+            Assert.Empty(plugin.Page.SubscribersAtDisposal);
+            host.RunFrame();
+            Assert.Equal(0, plugin.Page.SubscriberCount);
+        });
+        await Task.WhenAll(unload, duplicate).WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.Equal([0], plugin.Page.SubscribersAtDisposal);
+        Assert.True(plugin.ReleasedBeforeUnload);
+        Assert.Null(controller.Current);
+        await controller.StopAsync();
+    }
+
     [Fact]
     public async Task LauncherReleaseWaitsForMountedLayoutAndIgnoresPreviousMounts()
     {

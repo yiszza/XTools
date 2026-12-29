@@ -15,6 +15,17 @@
 .xt-install-field-value { flex: 1; min-width: 0; font-size: 13px; color: var(--xt-ink); white-space: normal; overflow-wrap: anywhere; word-break: break-all; }
 .xt-install-warning { display: flex; flex-direction: row; gap: 12px; align-items: flex-start; padding: 4px 0 14px; }
 
+.xt-detail-hero { background-color: var(--xt-card); border: 1px solid var(--xt-line); border-radius: 8px; padding: 20px; display: flex; flex-direction: column; gap: 14px; margin-bottom: 12px; }
+.xt-detail-name { font-size: 26px; font-weight: 600; color: var(--xt-ink); }
+.xt-status-pill { border-radius: 12px; padding: 5px 10px; background-color: var(--xt-well); font-size: 12px; color: var(--xt-ink); white-space: nowrap; }
+.xt-detail-card { background-color: var(--xt-card); border: 1px solid var(--xt-line); border-radius: 8px; padding: 14px 16px; margin-bottom: 12px; display: flex; flex-direction: column; }
+.xt-detail-kv { display: flex; flex-direction: row; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--xt-divider); }
+.xt-detail-kv.last { border-bottom-width: 0; }
+.xt-detail-key { width: 150px; flex-shrink: 0; font-size: 12px; color: var(--xt-secondary); }
+.xt-detail-val { flex: 1; font-size: 13px; color: var(--xt-ink); white-space: normal; }
+.xt-command-row { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--xt-divider); }
+.xt-command-row.last { border-bottom-width: 0; }
+
 .xt-version-row { background-color: var(--xt-card); border: 1px solid var(--xt-line); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
 .xt-version-head { display: flex; flex-direction: row; align-items: center; gap: 10px; }
 /* Welcome */

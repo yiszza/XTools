@@ -285,7 +285,6 @@ about_os_text = "System: {0}"
 about_data_text = "Data folder: {0}"
 
 # 扩展详情窗口
-details_window_title = "Extension details"
 details_title = "{0} · Extension details"
 details_status = "Status"
 details_diagnostics = "Diagnostics"
@@ -301,7 +300,6 @@ details_load_time = "Load time"
 details_last_unload = "Last unload"
 details_health = "Health"
 details_diagnostics_description = "Load performance, unload result, and runtime health"
-details_integrity_title = "Integrity warning"
 
 # README 窗口
 readme_window_title = "Extension README"

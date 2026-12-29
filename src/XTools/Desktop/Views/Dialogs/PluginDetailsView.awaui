@@ -1,0 +1,98 @@
+<AwAUI.UI.Div class="xt-dialog-window" OnKeyDownCapture="OnKeyDown">
+    <div class="xt-dialog-caption" data-window-region="caption">
+        <text class="xt-row-title xt-muted">@string.Format(Strings.details_title.CurrentValue, Row.Name)</text>
+        <Button class="xt-btn-titlebar" aria-label="@Strings.details_close_name.CurrentValue" @onclick="CloseWindow">&#xE8BB;</Button>
+    </div>
+    <div class="xt-dialog-body">
+        <div class="xt-detail-hero">
+            <div class="xt-row xt-between">
+                <div class="xt-row xt-gap-md xt-grow">
+                    <IconView Item="@Row" Class="xt-icon-xl" />
+                    <div class="xt-col xt-grow">
+                        <div class="xt-row xt-gap-sm">
+                            <text class="xt-detail-name">@Row.Name</text>
+                            <text class="xt-badge">@Row.VersionText</text>
+                        </div>
+                        <text class="xt-row-desc">&#xE77B;  @Row.AuthorText</text>
+                    </div>
+                </div>
+                <text class="xt-status-pill">@Row.EnabledText</text>
+            </div>
+            <text class="xt-row-title xt-leading-22">@Row.DescriptionText</text>
+            @if (Row.HasTags)
+            {
+                <div class="xt-row xt-gap-sm xt-wrap-flex">
+                    @foreach (var tag in Row.TagItems)
+                    {
+                        <text @key="tag" class="xt-tag">@tag</text>
+                    }
+                </div>
+            }
+        </div>
+
+        @if (Row.HasLoadError)
+        {
+            <div class="xt-banner xt-banner-error xt-mb-md"><text class="xt-row-desc">@Row.LoadErrorMessage</text></div>
+        }
+
+        <div class="xt-detail-card">
+            <text class="xt-card-heading">@Strings.details_status.CurrentValue</text>
+            <div class="xt-divider xt-divider-spaced"></div>
+            <div class="xt-detail-kv"><text class="xt-detail-key">@Strings.details_plugin_id.CurrentValue</text><text class="xt-detail-val">@Row.Info.Id</text></div>
+            <div class="xt-detail-kv last"><text class="xt-detail-key">@Strings.details_status.CurrentValue</text><text class="xt-detail-val">@Row.StateText</text></div>
+        </div>
+
+        @if (Row.HasCommands)
+        {
+            <div class="xt-detail-card">
+                <text class="xt-card-heading">@Strings.details_commands.CurrentValue</text>
+                <div class="xt-cmd-header">
+                    <text class="xt-grow">@Strings.details_command_name.CurrentValue</text>
+                    <text class="xt-col-w80">@Strings.details_return_type.CurrentValue</text>
+                    <text class="xt-col-w64">@Strings.details_usage.CurrentValue</text>
+                </div>
+                @for (var i = 0; i < Row.Commands.Count; i++)
+                {
+                    var command = Row.Commands[i];
+                    <div @key="command.Name" class="@(i == Row.Commands.Count - 1 ? "xt-command-row last" : "xt-command-row")">
+                        <IconView Item="@command" Class="xt-icon-sm" />
+                        <div class="xt-col xt-grow">
+                            <text class="xt-row-title">@command.Name</text>
+                            <text class="xt-row-desc">@command.InputTypesText</text>
+                        </div>
+                        <text class="xt-muted xt-col-w80">@command.ReturnTypeText</text>
+                        <text class="xt-muted xt-col-w64">@command.UsageText</text>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <text class="xt-muted xt-mb-md">@Strings.details_no_commands.CurrentValue</text>
+        }
+
+        <div class="xt-detail-card">
+            <text class="xt-card-heading">@Strings.details_diagnostics.CurrentValue</text>
+            <text class="xt-row-desc xt-desc-gap">@Strings.details_diagnostics_description.CurrentValue</text>
+            <div class="xt-detail-kv"><text class="xt-detail-key">@Strings.details_load_time.CurrentValue</text><text class="xt-detail-val">@Row.LoadDurationText</text></div>
+            <div class="xt-detail-kv"><text class="xt-detail-key">@Strings.details_last_unload.CurrentValue</text><text class="xt-detail-val">@Row.LastUnloadText</text></div>
+            <div class="xt-detail-kv last"><text class="xt-detail-key">@Strings.details_health.CurrentValue</text><text class="xt-detail-val">@Row.HealthText</text></div>
+        </div>
+    </div>
+    <div class="xt-dialog-actions">
+        @if (Row.HasReadme)
+        {
+            <Button @onclick="OpenReadme">@Strings.extensions_readme.CurrentValue</Button>
+        }
+        @if (Row.Info.HasSettings)
+        {
+            <Button @onclick="OpenSettings">@Strings.plugins_settings.CurrentValue</Button>
+        }
+        <Button IsAccent="true" @onclick="CloseWindow">@Strings.details_close.CurrentValue</Button>
+    </div>
+</AwAUI.UI.Div>
+
+@code {
+    public object App { get; set; } = null!;
+    public PluginRowViewModel Row { get; set; } = null!;
+}

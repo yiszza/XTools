@@ -1,0 +1,19 @@
+<AwAUI.UI.Div class="xt-dialog-window" OnKeyDownCapture="OnKeyDown">
+    <div class="xt-dialog-caption" data-window-region="caption">
+        <text class="xt-card-heading">@string.Format(Strings.plugin_settings_title.CurrentValue, Row.Name)</text>
+        <Button class="xt-btn-titlebar" @onclick="CloseWindow">&#xE8BB;</Button>
+    </div>
+    <div class="xt-dialog-body">
+        <div class="xt-card xt-layout-card">
+            <PluginSettingsPanel App="@App" PluginId="@Row.Info.Id" />
+        </div>
+    </div>
+    <div class="xt-dialog-actions">
+        <Button IsAccent="true" @onclick="CloseWindow">@Strings.details_close.CurrentValue</Button>
+    </div>
+</AwAUI.UI.Div>
+
+@code {
+    public object App { get; set; } = null!;
+    public PluginRowViewModel Row { get; set; } = null!;
+}

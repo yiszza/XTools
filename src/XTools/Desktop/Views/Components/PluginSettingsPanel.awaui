@@ -1,0 +1,15 @@
+<div class="xt-plugin-settings-body">
+    @if (_layout is { } layout)
+    {
+        <PluginLayoutHost Layout="@layout" TrackDetach="TrackLayout" OnFailure="AppCore.LogLayoutFailure" />
+    }
+    else
+    {
+        <text class="xt-muted">@Strings.plugin_settings_unavailable.CurrentValue</text>
+    }
+</div>
+
+@code {
+    public object App { get; set; } = null!;
+    public string PluginId { get; set; } = "";
+}
