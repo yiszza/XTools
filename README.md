@@ -11,7 +11,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-x64-0078D4" alt="Windows x64">
   <img src="https://img.shields.io/badge/.NET-11-512BD4" alt=".NET 11">
-  <img src="https://img.shields.io/badge/UI-Avalonia-8056E8" alt="Avalonia UI">
+  <img src="https://img.shields.io/badge/UI-AwAUI-8056E8" alt="AwAUI">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-238636" alt="MIT License"></a>
 </p>
 
@@ -55,6 +55,8 @@ From top to bottom, the home grid, **File Search** with sample data, and **IconP
 
 The welcome window shows your current shortcut. Press **Esc** to dismiss it. Clear the search text and pasted items to return home. The tray menu lets you open Settings or quit XTools.
 
+The launcher resizes to fit the home grid, search results and plugin panels. When the window reaches its size limit, scroll to see the remaining content. On smaller displays, the window fits within the available work area.
+
 <details>
 <summary>Installation, updates and uninstall</summary>
 
@@ -64,6 +66,14 @@ In **Settings → About**, choose **Check for updates**, then **Download update*
 
 </details>
 
+### Find and expand results
+
+The top row holds up to nine shortcuts, with commands first and apps in the remaining spaces. Use **←** and **→** to pick a shortcut. If the app you want is missing, type more of its name to narrow the search.
+
+Press **↓** to move from the top row to the first result. Each group initially shows up to four matches. Select **Show more** and press **Enter** to expand that group. The list displays up to 100 results across all groups.
+
+You can start navigating while extensions are still searching. If another group appears above the result you selected, XTools keeps that result selected as long as it remains in the list.
+
 ### More things to try
 
 | Try | What happens |
@@ -71,6 +81,7 @@ In **Settings → About**, choose **Check for updates**, then **Download update*
 | Enter `cb` | Browse clipboard history. Select an entry and press Enter to copy it back to the clipboard |
 | Type a phrase and choose **Web search** | Opens a Bing search for that text in your browser |
 | Enter `settings` | Open Settings to change the launcher shortcut, appearance, language or startup behavior |
+| Press **Ctrl+V** with one line of text | Insert it at the cursor or replace the selection |
 | Press **Ctrl+V** with an image or files on the clipboard | Find installed commands that accept the pasted items |
 | Paste several lines of text | XTools passes the text to the command with its indentation and trailing line breaks intact |
 
@@ -82,13 +93,17 @@ In **Settings → About**, choose **Check for updates**, then **Download update*
 | **Arrow keys** | Navigate the home grid. In search, use Left/Right on the command strip and Up/Down in the results |
 | **Tab** / **Shift+Tab** | Move forward or backward on the home grid or switch focus between search sections |
 | **Enter** | Run the selected command, open an app or activate a result |
-| **Esc** | Leave a plugin layout or close the launcher |
+| **Ctrl+F** in Settings | Search settings and press **Enter** to open the first match |
+| **Backspace** with an empty search box | Remove the last input chip, or leave the plugin panel if the launcher search box has focus |
+| **Esc** | Leave the plugin panel. In the launcher, each press removes one chip, clears the remaining text or hides the empty launcher, in that order |
 
-Inside a plugin layout, its controls handle normal keyboard input. Esc remains available to leave the layout.
+A long line that no longer fits in the search box appears as a text chip. The command still receives the full text. Inside a plugin’s own text field, **Backspace** edits the text and **Esc** returns to the previous search.
 
 ## 🧩 Extensions
 
 > Extensions run inside the XTools process. Install only packages you trust.
+
+Install extensions built for XTools contract v2. The install preview checks the entry DLL’s contract and AwAUI.UI references. If it reports a version mismatch, choose a compatible build of the extension. Editing `plugin.json` alone cannot change the DLL’s dependencies.
 
 ### Command types
 
@@ -98,7 +113,7 @@ One extension can provide several kinds of commands. Each command declares its i
 | --- | --- | --- |
 | Action | `action` | Runs immediately, for example to copy selected text to the clipboard. |
 | Results | `results` | Updates a list as you type. Select a result to act on it, such as opening a matching file. |
-| UI | `ui` | Displays a custom Avalonia panel below the search box, such as an icon gallery with a live preview. |
+| UI | `ui` | Displays a custom AwAUI layout below the search box, such as an icon gallery with a live preview. |
 
 ### Installation and shortcuts
 
@@ -154,7 +169,7 @@ If you copy sensitive data, turn off recording and choose **Clear** to remove sa
 <details>
 <summary>Local files and troubleshooting</summary>
 
-Open **Settings → My data** to locate the active profile. The default root is `%LOCALAPPDATA%\XTools`. Set `XTOOLS_DATA_DIR` before launch to [use an isolated profile](AGENT.md#isolated-desktop-tests).
+Open **Settings → My data** to locate the active profile. The default root is `%LOCALAPPDATA%\XTools`. Set `XTOOLS_DATA_DIR` before launch to [use an isolated profile](AGENT.md#isolated-desktop-tests-and-ui-screenshots).
 
 | Path relative to the profile | Contents |
 | --- | --- |
