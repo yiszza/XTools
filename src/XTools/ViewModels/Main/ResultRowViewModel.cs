@@ -1,4 +1,3 @@
-using Avalonia.Media.Imaging;
 using XTools.Contracts;
 using XTools.Core.Search;
 using XTools.Localization;
@@ -23,24 +22,9 @@ public sealed class ResultRowViewModel : IconCarrierViewModel
         Glyph = "\uE8FD";
     }
 
-    /// <summary>
-    /// 复用键：命令键 + 结果项标识；“显示更多”行用保留字区分。
-    /// Reuse key: command key plus result item id; the "show more" row uses a reserved marker.
-    /// </summary>
-    /// <param name="group">
-    /// 所属命令。
-    /// Owning command.
-    /// </param>
-    /// <param name="item">
-    /// 结果项；为 <see langword="null"/> 时是“显示更多”行。
-    /// Result item; null for the "show more" row.
-    /// </param>
-    /// <returns>
-    /// 复用键。
-    /// The reuse key.
-    /// </returns>
-    public static string BuildCacheKey(CommandEntry group, CommandResultItem? item) =>
-        string.Concat(group.Key, "\u001f", item?.Id ?? "\u0000more");
+    private IconSpec? _sourceIcon;
+    private bool _iconRequested;
+    private bool _groupIconRequested;
 
     /// <summary>
     /// 创建结果项行。
@@ -73,9 +57,7 @@ public sealed class ResultRowViewModel : IconCarrierViewModel
         IconService icons)
     {
         var row = new ResultRowViewModel(group, isMoreRow: false);
-        row.Update(item, showGroupHeader, 0);
-        row.LoadIcon(icons, item.Icon, group.IconPath, 32);
-        _ = row.LoadGroupIconAsync(icons);
+        row.Update(item, showGroupHeader, 0, icons);
         return row;
     }
 
@@ -98,32 +80,34 @@ public sealed class ResultRowViewModel : IconCarrierViewModel
     public static ResultRowViewModel CreateMore(CommandEntry group, int totalCount)
     {
         var row = new ResultRowViewModel(group, isMoreRow: true);
-        row.Update(null, showGroupHeader: false, totalCount);
+        row.Title = string.Format(Strings.result_show_all.CurrentValue, totalCount);
         return row;
     }
 
-    /// <summary>
-    /// 更新可变的显示内容；图标由创建时的加载负责，复用行不重复请求。
-    /// Updates the mutable display content; icons are loaded once at creation and reused rows do not re-request them.
-    /// </summary>
-    /// <param name="item">
-    /// 结果项；为 <see langword="null"/> 时是“显示更多”行。
-    /// Result item; null for the "show more" row.
-    /// </param>
-    /// <param name="showGroupHeader">
-    /// 是否显示组标题。
-    /// Whether to show the group header.
-    /// </param>
-    /// <param name="totalCount">
-    /// 结果总数。
-    /// Total result count.
-    /// </param>
-    internal void Update(CommandResultItem? item, bool showGroupHeader, int totalCount)
+    internal void Update(CommandResultItem? item, bool showGroupHeader, int totalCount, IconService icons)
     {
-        ItemId = item?.Id ?? string.Empty;
+        if (item is null)
+        {
+            Title = string.Format(Strings.result_show_all.CurrentValue, totalCount);
+            return;
+        }
+
+        ItemId = item.Id ?? string.Empty;
         ShowGroupHeader = showGroupHeader;
-        Title = item?.Title ?? string.Format(Strings.result_show_all.CurrentValue, totalCount);
-        Subtitle = item?.Subtitle ?? string.Empty;
+        Title = item.Title;
+        Subtitle = item.Subtitle ?? string.Empty;
+        if (!_iconRequested || _sourceIcon != item.Icon)
+        {
+            _iconRequested = true;
+            _sourceIcon = item.Icon;
+            _ = LoadIconAsync(icons, item.Icon, GroupEntry.IconPath, 32);
+        }
+
+        if (showGroupHeader && !_groupIconRequested)
+        {
+            _groupIconRequested = true;
+            _ = LoadGroupIconAsync(icons);
+        }
     }
 
     /// <summary>
@@ -202,7 +186,7 @@ public sealed class ResultRowViewModel : IconCarrierViewModel
     /// 组图标图片。
     /// Group icon image.
     /// </summary>
-    public Bitmap? GroupImage
+    public AwAUI.UI.ImageSource? GroupImage
     {
         get => _groupImage;
         private set
@@ -214,7 +198,7 @@ public sealed class ResultRowViewModel : IconCarrierViewModel
         }
     }
 
-    private Bitmap? _groupImage;
+    private AwAUI.UI.ImageSource? _groupImage;
 
     /// <summary>
     /// 组图标是否为图片。

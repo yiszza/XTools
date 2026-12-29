@@ -1,18 +1,13 @@
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
 using XTools.Contracts;
 using XTools.Core.Manifest;
 using XTools.Core.Search;
-using XTools.Views.Main;
 using Xunit;
 
 namespace XTools.Ui.Tests;
 
 public sealed class ResultNavigationTests
 {
-    [AvaloniaFact]
+    [Fact]
     public async Task QuickAppsAndRowsHaveExclusiveSelectionAndClampAtBothEnds()
     {
         await using var env = new UiTestEnvironment();
@@ -51,7 +46,7 @@ public sealed class ResultNavigationTests
         Assert.False(vm.HasSearchActions);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task RowReuseTracksIdAcrossReorderAndRefreshesHeaderTitleAndSubtitle()
     {
         await using var env = new UiTestEnvironment();
@@ -84,7 +79,51 @@ public sealed class ResultNavigationTests
         Assert.Empty(second.Subtitle);
     }
 
-    [AvaloniaFact]
+    [Fact]
+    public async Task RowRefreshesIconWithoutLosingSelectionOrReusingStaleImage()
+    {
+        await using var env = new UiTestEnvironment();
+        var vm = env.ViewModel;
+        var group = Group("dynamic", 2);
+        vm.BuildRows([group]);
+        vm.MoveSelection(1);
+        var row = vm.ResultRows[1];
+        Assert.True(row.HasImage);
+
+        vm.BuildRows([new CommandGroup
+        {
+            Entry = group.Entry, Score = 1,
+            Items = [group.Items[0], group.Items[1] with { Icon = IconSpec.FromEmoji("A") }],
+        }]);
+        Assert.Same(row, vm.SelectedRow);
+        Assert.False(row.HasImage);
+        Assert.Equal("A", row.Emoji);
+        vm.BuildRows([group]);
+        Assert.Same(row, vm.SelectedRow);
+        Assert.True(row.HasImage);
+        Assert.False(row.HasEmoji);
+    }
+
+    [Fact]
+    public async Task MoreRowAndUnnamedResultsHaveDistinctIdentities()
+    {
+        await using var env = new UiTestEnvironment();
+        var vm = env.ViewModel;
+        var group = Group("results", 6);
+        var items = group.Items.ToArray();
+        items[0] = items[0] with { Id = "\0more" };
+        items[1] = items[1] with { Id = "" };
+        items[2] = items[2] with { Id = "" };
+        var batch = new CommandGroup { Entry = group.Entry, Score = 1, Items = items };
+        vm.BuildRows([batch]);
+        Assert.Equal(5, vm.ResultRows.Distinct().Count());
+        Assert.Equal(items.Take(4).Select(item => item.Title), vm.ResultRows.Take(4).Select(row => row.Title));
+        Assert.True(vm.ResultRows[^1].IsMoreRow);
+        await vm.ActivateRowAsync(vm.ResultRows[^1]);
+        Assert.Equal(items.Select(item => item.Title), vm.ResultRows.Select(row => row.Title));
+    }
+
+    [Fact]
     public async Task IdenticalItemIdsStaySeparateAcrossGroupsAndPluginReloads()
     {
         await using var env = new UiTestEnvironment();
@@ -106,7 +145,7 @@ public sealed class ResultNavigationTests
         Assert.Same(current, vm.SelectedRow);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task ExpandingLargeGroupCapsActualResultsWithoutDanglingMoreRow()
     {
         await using var env = new UiTestEnvironment();
@@ -118,44 +157,27 @@ public sealed class ResultNavigationTests
         Assert.Equal(large.Items.Take(100).Select(i => i.Id), vm.ResultRows.Select(row => row.ItemId));
         Assert.DoesNotContain(vm.ResultRows, row => row.IsMoreRow);
         Assert.Single(vm.ResultRows, row => row.ShowGroupHeader);
-        Assert.Equal(560, vm.EstimatedListHeight);
         vm.BuildRows([]);
-        Assert.Equal(120, vm.EstimatedListHeight);
+        Assert.Empty(vm.ResultRows);
     }
 
-    [AvaloniaFact]
-    public async Task ExpandedResultsKeepOffscreenSelectionVisibleInBothDirections()
+    [Fact]
+    public async Task ExpandedResultsKeepSelectionValidAcrossLargeMoves()
     {
         await using var env = new UiTestEnvironment();
         var vm = env.ViewModel;
         vm.BuildRows([Group("large", 80)]);
-        var view = new ResultListView { DataContext = vm };
-        var window = new Window { Width = 480, Height = 240, Content = view };
-        try
+        await vm.ActivateRowAsync(Assert.Single(vm.ResultRows, row => row.IsMoreRow));
+        foreach (var delta in new[] { 35, 1, -36, 500, -500 })
         {
-            window.Show();
-            await vm.ActivateRowAsync(Assert.Single(vm.ResultRows, row => row.IsMoreRow));
-            window.UpdateLayout();
-            var list = view.FindControl<ItemsControl>("List")!;
-            foreach (var delta in new[] { 35, 1, -36 })
-            {
-                vm.MoveSelection(delta);
-                view.ScrollToSelected();
-                Dispatcher.UIThread.RunJobs();
-                window.UpdateLayout();
-                var container = list.ContainerFromItem(vm.SelectedRow!);
-                Assert.NotNull(container);
-                var top = container.TranslatePoint(default, view)!.Value.Y;
-                Assert.InRange(top, 0, view.Bounds.Height - container.Bounds.Height);
-            }
-        }
-        finally
-        {
-            window.Close();
+            vm.MoveSelection(delta);
+            Assert.NotNull(vm.SelectedRow);
+            Assert.Contains(vm.SelectedRow, vm.ResultRows);
         }
     }
 
-    [AvaloniaFact]
+
+    [Fact]
     public async Task PartialAppResultsDoNotCollapseRowsWhileFilesArePending()
     {
         await using var env = new UiTestEnvironment();
@@ -165,7 +187,7 @@ public sealed class ResultNavigationTests
         var outcome = new SearchOutcome { HasQuery = true, Groups = [apps, files] };
         var input = LauncherInput.FromText("file");
         vm.BuildRows([apps, files]);
-        var height = vm.EstimatedListHeight;
+        var previousRows = vm.ResultRows.ToArray();
         var changes = 0;
         vm.ResultRows.CollectionChanged += (_, _) => changes++;
         var top = vm.SelectedTopItem!;
@@ -176,16 +198,16 @@ public sealed class ResultNavigationTests
         };
 
         vm.PublishResults(input, outcome, [apps]);
-        Assert.Equal(height, vm.EstimatedListHeight);
+        Assert.Equal(previousRows, vm.ResultRows);
         vm.PublishResults(input, outcome, [apps, files]);
         Assert.Equal(0, changes);
 
         vm.PublishResults(input, outcome, [apps, new CommandGroup { Entry = files.Entry, Score = 1 }]);
         Assert.Empty(vm.ResultRows);
-        Assert.Equal(120, vm.EstimatedListHeight);
+        Assert.Single(vm.QuickApps);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task LateResultsKeepTheSelectedRowOrAppAcrossReordering()
     {
         await using var env = new UiTestEnvironment();
@@ -213,7 +235,7 @@ public sealed class ResultNavigationTests
         Assert.Single(vm.TopItems, item => item.IsSelected);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task NarrowingResultsDoesNotClearMatchingRows()
     {
         await using var env = new UiTestEnvironment();
@@ -226,7 +248,7 @@ public sealed class ResultNavigationTests
         Assert.Equal([3], counts);
     }
 
-    private static CommandGroup Group(string id, int count) => new()
+    internal static CommandGroup Group(string id, int count) => new()
     {
         Entry = new CommandEntry
         {

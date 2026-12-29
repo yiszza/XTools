@@ -1,0 +1,49 @@
+<div class="xt-col">
+    @if (Row.ShowGroupHeader)
+    {
+        <div class="xt-group-header">
+            @if (Row.GroupImage is { } groupIcon)
+            {
+                <img src="@groupIcon" class="xt-icon-xs" alt="" />
+            }
+            <text class="xt-group-title">@Row.GroupName</text>
+        </div>
+    }
+    <div class="@RowClass" aria-label="@Row.Title" @onclick="() => Activate(Row)" @onpointerenter="() => Hover(true)" @onpointerleave="() => Hover(false)">
+        @if (Row.IsMoreRow)
+        {
+            <div class="xt-more-line"><text>@Row.Title</text></div>
+        }
+        else
+        {
+            <div class="xt-result-line">
+                <div class="xt-result-icon">
+                    @if (Row.Image is { } rowImage)
+                    {
+                        <img src="@rowImage" class="xt-result-img" alt="" />
+                    }
+                    else
+                    {
+                        <text class="@(Row.HasEmoji ? "xt-result-glyph emoji" : "xt-result-glyph")">@(Row.HasEmoji ? Row.Emoji : Row.Glyph)</text>
+                    }
+                </div>
+                <div class="xt-result-text">
+                    <text class="xt-result-title">@Row.Title</text>
+                    @if (Row.HasSubtitle)
+                    {
+                        <text class="xt-result-subtitle">@Row.Subtitle</text>
+                    }
+                </div>
+            </div>
+        }
+        @if (Row.IsSelected)
+        {
+            <div class="xt-selected-bar"></div>
+        }
+    </div>
+</div>
+
+@code {
+    public ResultRowViewModel Row { get; set; } = null!;
+    public Action<ResultRowViewModel> Activate { get; set; } = null!;
+}

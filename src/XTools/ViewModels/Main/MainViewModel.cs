@@ -334,7 +334,6 @@ public sealed partial class MainViewModel : ObservableObject
             PlaceholderText = ResolvePlaceholder(_settings.Snapshot());
         }
 
-        UpdateEmptyState(HasQueryText);
         RebuildHome();
     }
 

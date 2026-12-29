@@ -22,6 +22,48 @@ namespace XTools.Ui.Tests;
 public sealed class AwAUIHeadlessComponentTests
 {
     [Fact]
+    public async Task LauncherUpdatesMountedTilesAndRowsWithoutRebuildingTheList()
+    {
+        await using var env = new UiTestEnvironment();
+        using var services = CreateHost(env);
+        var vm = env.ViewModel;
+        vm.IsHomeVisible = false;
+        var group = ResultNavigationTests.Group("files", 2);
+        var apps = ResultNavigationTests.Group("apps", 2);
+        vm.BuildRows([apps, group]);
+        var view = new LauncherView { App = new LauncherApplication(services) };
+        WithHost(view, host =>
+        {
+            var root = host.Root.RootElement;
+            var tile = Find(root, node => node.HasClass("xt-tile"))!;
+            var stack = Find(root, node => node.HasClass("xt-results-stack"))!;
+            Element Row(int index) => Find(stack.Children[index], node => node.HasClass("xt-result-item"))!;
+
+            Assert.True(tile.HasClass("is-selected"));
+            Press(host, PhysicalKey.ArrowDown, "ArrowDown");
+            Assert.False(tile.HasClass("is-selected"));
+            Assert.True(Row(0).HasClass("is-selected"));
+            Press(host, PhysicalKey.ArrowDown, "ArrowDown");
+            Assert.False(Row(0).HasClass("is-selected"));
+            Assert.True(Row(1).HasClass("is-selected"));
+
+            vm.ResultRows[0].IsHovered = true;
+            host.RunFrame();
+            Assert.True(Row(0).HasClass("is-hovered"));
+            vm.BuildRows([apps, new XTools.Core.Search.CommandGroup
+            {
+                Entry = group.Entry, Score = 1,
+                Items = [group.Items[0] with { Icon = IconSpec.FromEmoji("A"), Subtitle = "detail" }, group.Items[1]],
+            }]);
+            host.RunFrame();
+            Assert.NotNull(Find(Row(0), node => node.HasClass("emoji")));
+            Assert.NotNull(Find(Row(0), node => node.HasClass("xt-result-subtitle")));
+            Assert.True(Row(1).HasClass("is-selected"));
+        });
+        Assert.False(vm.ResultRows[0].IsHovered);
+    }
+
+    [Fact]
     public void MountedIconTracksImageAndEmojiChanges()
     {
         var icons = new IconService(NullLogger<IconService>.Instance);
