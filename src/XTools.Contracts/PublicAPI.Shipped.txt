@@ -1,0 +1,271 @@
+#nullable enable
+XTools.Contracts.CommandAction
+XTools.Contracts.CommandAction.CommandAction() -> void
+XTools.Contracts.CommandAction.CommandAction(XTools.Contracts.CommandAction! original) -> void
+XTools.Contracts.CommandAction.CopyText
+XTools.Contracts.CommandAction.CopyText.CopyText(string! Text) -> void
+XTools.Contracts.CommandAction.CopyText.Deconstruct(out string! Text) -> void
+XTools.Contracts.CommandAction.CopyText.Equals(XTools.Contracts.CommandAction.CopyText? other) -> bool
+XTools.Contracts.CommandAction.CopyText.Text.get -> string!
+XTools.Contracts.CommandAction.CopyText.Text.init -> void
+XTools.Contracts.CommandAction.Hide
+XTools.Contracts.CommandAction.Hide.Equals(XTools.Contracts.CommandAction.Hide? other) -> bool
+XTools.Contracts.CommandAction.Hide.Hide() -> void
+XTools.Contracts.CommandAction.KeepOpen
+XTools.Contracts.CommandAction.KeepOpen.Deconstruct(out string? Toast) -> void
+XTools.Contracts.CommandAction.KeepOpen.Equals(XTools.Contracts.CommandAction.KeepOpen? other) -> bool
+XTools.Contracts.CommandAction.KeepOpen.KeepOpen(string? Toast) -> void
+XTools.Contracts.CommandAction.KeepOpen.Toast.get -> string?
+XTools.Contracts.CommandAction.KeepOpen.Toast.init -> void
+XTools.Contracts.CommandAction.OpenPath
+XTools.Contracts.CommandAction.OpenPath.Deconstruct(out string! Path) -> void
+XTools.Contracts.CommandAction.OpenPath.Equals(XTools.Contracts.CommandAction.OpenPath? other) -> bool
+XTools.Contracts.CommandAction.OpenPath.OpenPath(string! Path) -> void
+XTools.Contracts.CommandAction.OpenPath.Path.get -> string!
+XTools.Contracts.CommandAction.OpenPath.Path.init -> void
+XTools.Contracts.CommandAction.OpenUrl
+XTools.Contracts.CommandAction.OpenUrl.Deconstruct(out string! Url) -> void
+XTools.Contracts.CommandAction.OpenUrl.Equals(XTools.Contracts.CommandAction.OpenUrl? other) -> bool
+XTools.Contracts.CommandAction.OpenUrl.OpenUrl(string! Url) -> void
+XTools.Contracts.CommandAction.OpenUrl.Url.get -> string!
+XTools.Contracts.CommandAction.OpenUrl.Url.init -> void
+XTools.Contracts.CommandAction.PasteText
+XTools.Contracts.CommandAction.PasteText.Deconstruct(out string! Text) -> void
+XTools.Contracts.CommandAction.PasteText.Equals(XTools.Contracts.CommandAction.PasteText? other) -> bool
+XTools.Contracts.CommandAction.PasteText.PasteText(string! Text) -> void
+XTools.Contracts.CommandAction.PasteText.Text.get -> string!
+XTools.Contracts.CommandAction.PasteText.Text.init -> void
+XTools.Contracts.CommandAction.ShowInFolder
+XTools.Contracts.CommandAction.ShowInFolder.Deconstruct(out string! Path) -> void
+XTools.Contracts.CommandAction.ShowInFolder.Equals(XTools.Contracts.CommandAction.ShowInFolder? other) -> bool
+XTools.Contracts.CommandAction.ShowInFolder.Path.get -> string!
+XTools.Contracts.CommandAction.ShowInFolder.Path.init -> void
+XTools.Contracts.CommandAction.ShowInFolder.ShowInFolder(string! Path) -> void
+XTools.Contracts.CommandContext
+XTools.Contracts.CommandContext.CancellationToken.get -> System.Threading.CancellationToken
+XTools.Contracts.CommandContext.CancellationToken.init -> void
+XTools.Contracts.CommandContext.CommandContext() -> void
+XTools.Contracts.CommandContext.CommandId.get -> string!
+XTools.Contracts.CommandContext.CommandId.init -> void
+XTools.Contracts.CommandContext.Dispatcher.get -> XTools.Contracts.IUiDispatcher!
+XTools.Contracts.CommandContext.Dispatcher.init -> void
+XTools.Contracts.CommandContext.Plugin.get -> XTools.Contracts.IPluginContext!
+XTools.Contracts.CommandContext.Plugin.init -> void
+XTools.Contracts.CommandResultItem
+XTools.Contracts.CommandResultItem.<Clone>$() -> XTools.Contracts.CommandResultItem!
+XTools.Contracts.CommandResultItem.CommandResultItem() -> void
+XTools.Contracts.CommandResultItem.Equals(XTools.Contracts.CommandResultItem? other) -> bool
+XTools.Contracts.CommandResultItem.Icon.get -> XTools.Contracts.IconSpec?
+XTools.Contracts.CommandResultItem.Icon.init -> void
+XTools.Contracts.CommandResultItem.Id.get -> string!
+XTools.Contracts.CommandResultItem.Id.init -> void
+XTools.Contracts.CommandResultItem.Score.get -> double?
+XTools.Contracts.CommandResultItem.Score.init -> void
+XTools.Contracts.CommandResultItem.Subtitle.get -> string?
+XTools.Contracts.CommandResultItem.Subtitle.init -> void
+XTools.Contracts.CommandResultItem.Title.get -> string!
+XTools.Contracts.CommandResultItem.Title.init -> void
+XTools.Contracts.CommandReturnType
+XTools.Contracts.CommandReturnType.Action = 1 -> XTools.Contracts.CommandReturnType
+XTools.Contracts.CommandReturnType.Results = 2 -> XTools.Contracts.CommandReturnType
+XTools.Contracts.CommandReturnType.Ui = 0 -> XTools.Contracts.CommandReturnType
+XTools.Contracts.ContractVersion
+XTools.Contracts.FileItem
+XTools.Contracts.FileItem.Deconstruct(out string! Path, out bool IsDirectory) -> void
+XTools.Contracts.FileItem.Equals(XTools.Contracts.FileItem? other) -> bool
+XTools.Contracts.FileItem.FileItem(string! Path, bool IsDirectory) -> void
+XTools.Contracts.FileItem.IsDirectory.get -> bool
+XTools.Contracts.FileItem.IsDirectory.init -> void
+XTools.Contracts.FileItem.Path.get -> string!
+XTools.Contracts.FileItem.Path.init -> void
+XTools.Contracts.IActionCommandHandler
+XTools.Contracts.IActionCommandHandler.ExecuteAsync(XTools.Contracts.CommandContext! context, XTools.Contracts.LauncherInput! input) -> System.Threading.Tasks.Task<XTools.Contracts.CommandAction!>!
+XTools.Contracts.IActionCommandHandler.ExecuteHotkeyAsync(XTools.Contracts.CommandContext! context, XTools.Contracts.LauncherInput! input) -> System.Threading.Tasks.Task<XTools.Contracts.CommandAction!>!
+XTools.Contracts.IActionCommandHandler.PreserveLauncherOnHotkey.get -> bool
+XTools.Contracts.ICommandHandler
+XTools.Contracts.IInputMatcher
+XTools.Contracts.IInputMatcher.CanMatch(XTools.Contracts.LauncherInput! input) -> bool
+XTools.Contracts.IInputMatcher.IsFallback.get -> bool
+XTools.Contracts.ILayout
+XTools.Contracts.ILayout.BuildNode() -> AwAUI.UI.Node!
+XTools.Contracts.ILayout.LayoutInvalidated -> System.Action?
+XTools.Contracts.ILayout.OnSearchTextChanged(string! text) -> void
+XTools.Contracts.ILayout.Root.get -> AwAUI.UI.Node!
+XTools.Contracts.ILayout.SearchBoxPlaceholder.get -> string?
+XTools.Contracts.ILayoutContext
+XTools.Contracts.ILayoutContext.CancellationToken.get -> System.Threading.CancellationToken
+XTools.Contracts.ILayoutContext.Close(XTools.Contracts.CommandAction! action) -> void
+XTools.Contracts.ILayoutContext.CommandId.get -> string!
+XTools.Contracts.ILayoutContext.Dispatcher.get -> XTools.Contracts.IUiDispatcher!
+XTools.Contracts.ILayoutContext.Plugin.get -> XTools.Contracts.IPluginContext!
+XTools.Contracts.ILayoutContext.ResolveThemeColor(string! token, string! fallback) -> string!
+XTools.Contracts.IPlugin
+XTools.Contracts.IPlugin.GetHandlers() -> System.Collections.Generic.IReadOnlyDictionary<string!, XTools.Contracts.ICommandHandler!>!
+XTools.Contracts.IPlugin.GetSettingsPage() -> XTools.Contracts.ILayout?
+XTools.Contracts.IPlugin.InitializeAsync(XTools.Contracts.IPluginContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+XTools.Contracts.IPluginContext
+XTools.Contracts.IPluginContext.DataDirectory.get -> string!
+XTools.Contracts.IPluginContext.Dispatcher.get -> XTools.Contracts.IUiDispatcher!
+XTools.Contracts.IPluginContext.HostVersion.get -> System.Version!
+XTools.Contracts.IPluginContext.Log.get -> XTools.Contracts.IPluginLogger!
+XTools.Contracts.IPluginContext.PluginDirectory.get -> string!
+XTools.Contracts.IPluginContext.PluginId.get -> string!
+XTools.Contracts.IPluginContext.Storage.get -> XTools.Contracts.IPluginStorage!
+XTools.Contracts.IPluginLogger
+XTools.Contracts.IPluginLogger.Debug(string! message) -> void
+XTools.Contracts.IPluginLogger.Error(string! message, System.Exception? exception = null) -> void
+XTools.Contracts.IPluginLogger.Info(string! message) -> void
+XTools.Contracts.IPluginLogger.Warn(string! message) -> void
+XTools.Contracts.IPluginStorage
+XTools.Contracts.IPluginStorage.Get(string! key) -> string?
+XTools.Contracts.IPluginStorage.GetAll() -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+XTools.Contracts.IPluginStorage.Remove(string! key) -> bool
+XTools.Contracts.IPluginStorage.Set(string! key, string? value) -> void
+XTools.Contracts.IResultsCommandHandler
+XTools.Contracts.IResultsCommandHandler.ActivateAsync(XTools.Contracts.CommandContext! context, XTools.Contracts.LauncherInput! input, string! itemId) -> System.Threading.Tasks.Task<XTools.Contracts.CommandAction!>!
+XTools.Contracts.IResultsCommandHandler.QueryAsync(XTools.Contracts.CommandContext! context, XTools.Contracts.LauncherInput! input) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<XTools.Contracts.CommandResultItem!>!>!
+XTools.Contracts.IUiCommandHandler
+XTools.Contracts.IUiCommandHandler.CreateLayout(XTools.Contracts.ILayoutContext! context, XTools.Contracts.LauncherInput! input) -> XTools.Contracts.ILayout?
+XTools.Contracts.IUiDispatcher
+XTools.Contracts.IUiDispatcher.CheckAccess() -> bool
+XTools.Contracts.IUiDispatcher.InvokeAsync(System.Action! action) -> System.Threading.Tasks.Task!
+XTools.Contracts.IUiDispatcher.Post(System.Action! action) -> void
+XTools.Contracts.IconKind
+XTools.Contracts.IconKind.Emoji = 2 -> XTools.Contracts.IconKind
+XTools.Contracts.IconKind.File = 1 -> XTools.Contracts.IconKind
+XTools.Contracts.IconKind.None = 0 -> XTools.Contracts.IconKind
+XTools.Contracts.IconSpec
+XTools.Contracts.IconSpec.<Clone>$() -> XTools.Contracts.IconSpec!
+XTools.Contracts.IconSpec.Equals(XTools.Contracts.IconSpec? other) -> bool
+XTools.Contracts.IconSpec.Kind.get -> XTools.Contracts.IconKind
+XTools.Contracts.IconSpec.Value.get -> string?
+XTools.Contracts.ImageItem
+XTools.Contracts.ImageItem.Equals(XTools.Contracts.ImageItem? other) -> bool
+XTools.Contracts.ImageItem.HasInMemoryData.get -> bool
+XTools.Contracts.ImageItem.ImageItem(System.ReadOnlyMemory<byte> pngData) -> void
+XTools.Contracts.ImageItem.ImageItem(string! imagePath) -> void
+XTools.Contracts.ImageItem.ImagePath.get -> string!
+XTools.Contracts.ImageItem.Length.get -> long
+XTools.Contracts.ImageItem.OpenRead() -> System.IO.Stream!
+XTools.Contracts.ImageItem.PngData.get -> System.ReadOnlyMemory<byte>
+XTools.Contracts.InputItem
+XTools.Contracts.InputItem.InputItem() -> void
+XTools.Contracts.InputItem.InputItem(XTools.Contracts.InputItem! original) -> void
+XTools.Contracts.InputType
+XTools.Contracts.InputType.File = 2 -> XTools.Contracts.InputType
+XTools.Contracts.InputType.Folder = 3 -> XTools.Contracts.InputType
+XTools.Contracts.InputType.Image = 1 -> XTools.Contracts.InputType
+XTools.Contracts.InputType.Text = 0 -> XTools.Contracts.InputType
+XTools.Contracts.LauncherInput
+XTools.Contracts.LauncherInput.HasItem(XTools.Contracts.InputType type) -> bool
+XTools.Contracts.LauncherInput.IsTextOnly.get -> bool
+XTools.Contracts.LauncherInput.Items.get -> System.Collections.Generic.IReadOnlyList<XTools.Contracts.InputItem!>!
+XTools.Contracts.LauncherInput.Text.get -> string!
+XTools.Contracts.LayoutBuilder
+abstract XTools.Contracts.CommandAction.<Clone>$() -> XTools.Contracts.CommandAction!
+abstract XTools.Contracts.InputItem.<Clone>$() -> XTools.Contracts.InputItem!
+const XTools.Contracts.ContractVersion.Current = "2.0.0" -> string!
+const XTools.Contracts.ContractVersion.Major = 2 -> int
+override XTools.Contracts.CommandAction.CopyText.<Clone>$() -> XTools.Contracts.CommandAction.CopyText!
+override XTools.Contracts.CommandAction.CopyText.Equals(object? obj) -> bool
+override XTools.Contracts.CommandAction.CopyText.GetHashCode() -> int
+override XTools.Contracts.CommandAction.CopyText.ToString() -> string!
+override XTools.Contracts.CommandAction.Equals(object? obj) -> bool
+override XTools.Contracts.CommandAction.GetHashCode() -> int
+override XTools.Contracts.CommandAction.Hide.<Clone>$() -> XTools.Contracts.CommandAction.Hide!
+override XTools.Contracts.CommandAction.Hide.Equals(object? obj) -> bool
+override XTools.Contracts.CommandAction.Hide.GetHashCode() -> int
+override XTools.Contracts.CommandAction.Hide.ToString() -> string!
+override XTools.Contracts.CommandAction.KeepOpen.<Clone>$() -> XTools.Contracts.CommandAction.KeepOpen!
+override XTools.Contracts.CommandAction.KeepOpen.Equals(object? obj) -> bool
+override XTools.Contracts.CommandAction.KeepOpen.GetHashCode() -> int
+override XTools.Contracts.CommandAction.KeepOpen.ToString() -> string!
+override XTools.Contracts.CommandAction.OpenPath.<Clone>$() -> XTools.Contracts.CommandAction.OpenPath!
+override XTools.Contracts.CommandAction.OpenPath.Equals(object? obj) -> bool
+override XTools.Contracts.CommandAction.OpenPath.GetHashCode() -> int
+override XTools.Contracts.CommandAction.OpenPath.ToString() -> string!
+override XTools.Contracts.CommandAction.OpenUrl.<Clone>$() -> XTools.Contracts.CommandAction.OpenUrl!
+override XTools.Contracts.CommandAction.OpenUrl.Equals(object? obj) -> bool
+override XTools.Contracts.CommandAction.OpenUrl.GetHashCode() -> int
+override XTools.Contracts.CommandAction.OpenUrl.ToString() -> string!
+override XTools.Contracts.CommandAction.PasteText.<Clone>$() -> XTools.Contracts.CommandAction.PasteText!
+override XTools.Contracts.CommandAction.PasteText.Equals(object? obj) -> bool
+override XTools.Contracts.CommandAction.PasteText.GetHashCode() -> int
+override XTools.Contracts.CommandAction.PasteText.ToString() -> string!
+override XTools.Contracts.CommandAction.ShowInFolder.<Clone>$() -> XTools.Contracts.CommandAction.ShowInFolder!
+override XTools.Contracts.CommandAction.ShowInFolder.Equals(object? obj) -> bool
+override XTools.Contracts.CommandAction.ShowInFolder.GetHashCode() -> int
+override XTools.Contracts.CommandAction.ShowInFolder.ToString() -> string!
+override XTools.Contracts.CommandAction.ToString() -> string!
+override XTools.Contracts.CommandResultItem.Equals(object? obj) -> bool
+override XTools.Contracts.CommandResultItem.GetHashCode() -> int
+override XTools.Contracts.CommandResultItem.ToString() -> string!
+override XTools.Contracts.FileItem.<Clone>$() -> XTools.Contracts.FileItem!
+override XTools.Contracts.FileItem.Equals(object? obj) -> bool
+override XTools.Contracts.FileItem.GetHashCode() -> int
+override XTools.Contracts.FileItem.ToString() -> string!
+override XTools.Contracts.IconSpec.Equals(object? obj) -> bool
+override XTools.Contracts.IconSpec.GetHashCode() -> int
+override XTools.Contracts.IconSpec.ToString() -> string!
+override XTools.Contracts.ImageItem.<Clone>$() -> XTools.Contracts.ImageItem!
+override XTools.Contracts.ImageItem.Equals(object? obj) -> bool
+override XTools.Contracts.ImageItem.GetHashCode() -> int
+override XTools.Contracts.ImageItem.ToString() -> string!
+override XTools.Contracts.InputItem.Equals(object? obj) -> bool
+override XTools.Contracts.InputItem.GetHashCode() -> int
+override XTools.Contracts.InputItem.ToString() -> string!
+override sealed XTools.Contracts.CommandAction.CopyText.Equals(XTools.Contracts.CommandAction? other) -> bool
+override sealed XTools.Contracts.CommandAction.Hide.Equals(XTools.Contracts.CommandAction? other) -> bool
+override sealed XTools.Contracts.CommandAction.KeepOpen.Equals(XTools.Contracts.CommandAction? other) -> bool
+override sealed XTools.Contracts.CommandAction.OpenPath.Equals(XTools.Contracts.CommandAction? other) -> bool
+override sealed XTools.Contracts.CommandAction.OpenUrl.Equals(XTools.Contracts.CommandAction? other) -> bool
+override sealed XTools.Contracts.CommandAction.PasteText.Equals(XTools.Contracts.CommandAction? other) -> bool
+override sealed XTools.Contracts.CommandAction.ShowInFolder.Equals(XTools.Contracts.CommandAction? other) -> bool
+override sealed XTools.Contracts.FileItem.Equals(XTools.Contracts.InputItem? other) -> bool
+override sealed XTools.Contracts.ImageItem.Equals(XTools.Contracts.InputItem? other) -> bool
+static XTools.Contracts.CommandAction.CopyText.operator !=(XTools.Contracts.CommandAction.CopyText? left, XTools.Contracts.CommandAction.CopyText? right) -> bool
+static XTools.Contracts.CommandAction.CopyText.operator ==(XTools.Contracts.CommandAction.CopyText? left, XTools.Contracts.CommandAction.CopyText? right) -> bool
+static XTools.Contracts.CommandAction.Hide.operator !=(XTools.Contracts.CommandAction.Hide? left, XTools.Contracts.CommandAction.Hide? right) -> bool
+static XTools.Contracts.CommandAction.Hide.operator ==(XTools.Contracts.CommandAction.Hide? left, XTools.Contracts.CommandAction.Hide? right) -> bool
+static XTools.Contracts.CommandAction.KeepOpen.operator !=(XTools.Contracts.CommandAction.KeepOpen? left, XTools.Contracts.CommandAction.KeepOpen? right) -> bool
+static XTools.Contracts.CommandAction.KeepOpen.operator ==(XTools.Contracts.CommandAction.KeepOpen? left, XTools.Contracts.CommandAction.KeepOpen? right) -> bool
+static XTools.Contracts.CommandAction.OpenPath.operator !=(XTools.Contracts.CommandAction.OpenPath? left, XTools.Contracts.CommandAction.OpenPath? right) -> bool
+static XTools.Contracts.CommandAction.OpenPath.operator ==(XTools.Contracts.CommandAction.OpenPath? left, XTools.Contracts.CommandAction.OpenPath? right) -> bool
+static XTools.Contracts.CommandAction.OpenUrl.operator !=(XTools.Contracts.CommandAction.OpenUrl? left, XTools.Contracts.CommandAction.OpenUrl? right) -> bool
+static XTools.Contracts.CommandAction.OpenUrl.operator ==(XTools.Contracts.CommandAction.OpenUrl? left, XTools.Contracts.CommandAction.OpenUrl? right) -> bool
+static XTools.Contracts.CommandAction.PasteText.operator !=(XTools.Contracts.CommandAction.PasteText? left, XTools.Contracts.CommandAction.PasteText? right) -> bool
+static XTools.Contracts.CommandAction.PasteText.operator ==(XTools.Contracts.CommandAction.PasteText? left, XTools.Contracts.CommandAction.PasteText? right) -> bool
+static XTools.Contracts.CommandAction.ShowInFolder.operator !=(XTools.Contracts.CommandAction.ShowInFolder? left, XTools.Contracts.CommandAction.ShowInFolder? right) -> bool
+static XTools.Contracts.CommandAction.ShowInFolder.operator ==(XTools.Contracts.CommandAction.ShowInFolder? left, XTools.Contracts.CommandAction.ShowInFolder? right) -> bool
+static XTools.Contracts.CommandAction.operator !=(XTools.Contracts.CommandAction? left, XTools.Contracts.CommandAction? right) -> bool
+static XTools.Contracts.CommandAction.operator ==(XTools.Contracts.CommandAction? left, XTools.Contracts.CommandAction? right) -> bool
+static XTools.Contracts.CommandResultItem.operator !=(XTools.Contracts.CommandResultItem? left, XTools.Contracts.CommandResultItem? right) -> bool
+static XTools.Contracts.CommandResultItem.operator ==(XTools.Contracts.CommandResultItem? left, XTools.Contracts.CommandResultItem? right) -> bool
+static XTools.Contracts.FileItem.operator !=(XTools.Contracts.FileItem? left, XTools.Contracts.FileItem? right) -> bool
+static XTools.Contracts.FileItem.operator ==(XTools.Contracts.FileItem? left, XTools.Contracts.FileItem? right) -> bool
+static XTools.Contracts.IconSpec.FromEmoji(string! emoji) -> XTools.Contracts.IconSpec!
+static XTools.Contracts.IconSpec.FromFile(string! path) -> XTools.Contracts.IconSpec!
+static XTools.Contracts.IconSpec.None.get -> XTools.Contracts.IconSpec!
+static XTools.Contracts.IconSpec.operator !=(XTools.Contracts.IconSpec? left, XTools.Contracts.IconSpec? right) -> bool
+static XTools.Contracts.IconSpec.operator ==(XTools.Contracts.IconSpec? left, XTools.Contracts.IconSpec? right) -> bool
+static XTools.Contracts.ImageItem.operator !=(XTools.Contracts.ImageItem? left, XTools.Contracts.ImageItem? right) -> bool
+static XTools.Contracts.ImageItem.operator ==(XTools.Contracts.ImageItem? left, XTools.Contracts.ImageItem? right) -> bool
+static XTools.Contracts.InputItem.operator !=(XTools.Contracts.InputItem? left, XTools.Contracts.InputItem? right) -> bool
+static XTools.Contracts.InputItem.operator ==(XTools.Contracts.InputItem? left, XTools.Contracts.InputItem? right) -> bool
+static XTools.Contracts.LauncherInput.FromFiles(string! text, System.Collections.Generic.IReadOnlyList<XTools.Contracts.FileItem!>! files) -> XTools.Contracts.LauncherInput!
+static XTools.Contracts.LauncherInput.FromImage(string! text, System.ReadOnlyMemory<byte> pngData) -> XTools.Contracts.LauncherInput!
+static XTools.Contracts.LauncherInput.FromImage(string! text, string! imagePath) -> XTools.Contracts.LauncherInput!
+static XTools.Contracts.LauncherInput.FromItems(string! text, System.Collections.Generic.IReadOnlyList<XTools.Contracts.InputItem!>! items) -> XTools.Contracts.LauncherInput!
+static XTools.Contracts.LauncherInput.FromPastedText(string! text, System.Collections.Generic.IReadOnlyList<XTools.Contracts.InputItem!>? items = null) -> XTools.Contracts.LauncherInput!
+static XTools.Contracts.LauncherInput.FromText(string! text) -> XTools.Contracts.LauncherInput!
+static XTools.Contracts.LayoutBuilder.CreateBody(string! text) -> AwAUI.UI.Text!
+static XTools.Contracts.LayoutBuilder.CreateButton(string! text, System.Action! onClick, bool accent = true) -> AwAUI.UI.Button!
+static XTools.Contracts.LayoutBuilder.CreateCard(AwAUI.UI.Node! content, string? padding = null) -> AwAUI.UI.Div!
+static XTools.Contracts.LayoutBuilder.CreatePanel(double spacing = 12, string? padding = null) -> AwAUI.UI.Div!
+static XTools.Contracts.LayoutBuilder.CreateTitle(string! text, double fontSize = 24) -> AwAUI.UI.Text!
+virtual XTools.Contracts.CommandAction.EqualityContract.get -> System.Type!
+virtual XTools.Contracts.CommandAction.Equals(XTools.Contracts.CommandAction? other) -> bool
+virtual XTools.Contracts.CommandAction.PrintMembers(System.Text.StringBuilder! builder) -> bool
+virtual XTools.Contracts.InputItem.EqualityContract.get -> System.Type!
+virtual XTools.Contracts.InputItem.Equals(XTools.Contracts.InputItem? other) -> bool
+virtual XTools.Contracts.InputItem.PrintMembers(System.Text.StringBuilder! builder) -> bool

@@ -4,17 +4,20 @@
     <RootNamespace>XTools.Contracts</RootNamespace>
     <AssemblyName>XTools.Contracts</AssemblyName>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <EnablePackageValidation Condition="'$(PackageValidationBaselinePath)' != ''">true</EnablePackageValidation>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Interfaces and data types for building XTools launcher plugins with .NET.</Description>
     <Authors>yiszza</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/yiszza/XTools</PackageProjectUrl>
     <Version>2.0.0</Version>
+    <WarningsAsErrors>$(WarningsAsErrors);RS0016;RS0017;RS0026;RS0027;RS0036;RS0037</WarningsAsErrors>
     <!-- Keep the CLR identity stable within the v2 contract line. -->
     <AssemblyVersion>2.0.0.0</AssemblyVersion>
   </PropertyGroup>
   <ItemGroup>
     <None Update="README.md" Pack="true" PackagePath="/" />
     <PackageReference Include="AwAUI.UI" />
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
   </ItemGroup>
 </Project>
