@@ -1,18 +1,19 @@
-<div class="xt-page-body">
-    <div class="xt-card">
-        <div class="xt-setting-row xt-setting-row-last">
-            <div class="xt-about-hero xt-grow">
-                @if (AppCore.IconSource.Length > 0)
-                {
-                    <img src="@AppCore.IconSource" class="xt-icon-xl" alt="XTools" />
-                }
-                <div class="xt-col">
-                    <text class="xt-about-title">XTools  @Vm.VersionText</text>
-                    <text class="xt-row-desc">@Strings.about_tagline.CurrentValue</text>
+<PageBody Model="@Vm">
+    <div class="xt-card xt-about-card">
+        <div class="xt-about-hero">
+            @if (AppCore.IconSource.Length > 0)
+            {
+                <img src="@AppCore.IconSource" class="xt-about-logo" alt="XTools" />
+            }
+            <div class="xt-col xt-grow">
+                <div class="xt-row xt-gap-md">
+                    <text class="xt-about-title">XTools</text>
+                    <text class="xt-version-label">@Vm.VersionText</text>
                 </div>
+                <text class="xt-about-tagline">@Strings.about_tagline.CurrentValue</text>
             </div>
         </div>
-        <SettingRow Title="@Strings.update_title.CurrentValue" Desc="@Vm.UpdateStatus" Last="true">
+        <SettingRow Highlight="@(Highlight == "update")" Glyph="&#xE72C;" Title="@Strings.update_title.CurrentValue" Desc="@Vm.UpdateStatus" Last="true">
             @if (Vm.CanUpdate)
             {
                 <Button IsAccent="true" IsEnabled="@Vm.UpdateCommand.CanExecute(null)" @onclick="RunUpdate">@Vm.UpdateAction</Button>
@@ -28,36 +29,36 @@
         </div>
     }
 
+    <div class="xt-between xt-shrink0 xt-spec-heading">
+        <text class="xt-section-label">@Strings.about_system.CurrentValue</text>
+        <Button class="xt-btn-text @(Highlight == "copy" ? "is-search-target" : "")" @onclick="CopyDiagnostics">
+            <text class="xt-symbol">&#xE8C8;</text><text>@Strings.about_copy.CurrentValue</text>
+        </Button>
+    </div>
+    <div class="xt-spec-grid">
+        <SystemDetail Glyph="&#xE756;" Label="@Strings.about_runtime.CurrentValue" Description="@Strings.about_runtime_desc.CurrentValue"
+            Value="@Vm.Runtime" Highlight="@(Highlight == "runtime")" />
+        <SystemDetail Glyph="&#xECAA;" Label="@Strings.about_framework.CurrentValue" Description="@Strings.about_framework_desc.CurrentValue"
+            Value="@Vm.FrameworkVersionText" Highlight="@(Highlight == "framework")" />
+        <SystemDetail Glyph="&#xE74C;" Label="@Strings.about_contract.CurrentValue" Description="@Strings.about_contract_desc.CurrentValue"
+            Value="@Vm.ContractVersionText" Highlight="@(Highlight == "contract")" />
+        <SystemDetail Glyph="&#xE7F8;" Label="@Strings.about_os.CurrentValue" Description="@Strings.about_os_desc.CurrentValue"
+            Value="@Vm.OperatingSystem" Highlight="@(Highlight == "os")" />
+    </div>
     <div class="xt-card">
-        <SettingRow Title="@Strings.about_runtime.CurrentValue" Desc="@Strings.about_runtime_desc.CurrentValue">
-            <text class="xt-right-text">@Vm.Runtime</text>
-        </SettingRow>
-        <SettingRow Title="@Strings.about_framework.CurrentValue" Desc="@Strings.about_framework_desc.CurrentValue">
-            <text class="xt-right-text">@Vm.FrameworkVersionText</text>
-        </SettingRow>
-        <SettingRow Title="@Strings.about_contract.CurrentValue" Desc="@Strings.about_contract_desc.CurrentValue">
-            <text class="xt-right-text">@Vm.ContractVersionText</text>
-        </SettingRow>
-        <SettingRow Title="@Strings.about_os.CurrentValue" Desc="@Strings.about_os_desc.CurrentValue">
-            <text class="xt-right-text">@Vm.OperatingSystem</text>
-        </SettingRow>
-        <SettingRow Title="@Strings.about_data.CurrentValue" Desc="@Vm.DataDirectory" Last="true">
-            <Button @onclick="OpenData">@Strings.about_open.CurrentValue</Button>
+        <SettingRow Glyph="&#xE8B7;" Title="@Strings.about_data.CurrentValue" Desc="@Vm.DataDirectory" Last="true">
+            <Button class="xt-btn-small" @onclick="OpenData">
+                <text>@Strings.about_open.CurrentValue</text><text class="xt-symbol">&#xE8A7;</text>
+            </Button>
         </SettingRow>
     </div>
-
-    <div class="xt-row xt-between">
+    <div class="xt-settings-note">
+        <text class="xt-symbol">&#xE946;</text>
         <text class="xt-muted xt-grow">@Strings.about_thanks.CurrentValue</text>
-        <div class="xt-row xt-clipboard-controls xt-shrink0">
-            @if (_copied)
-            {
-                <text class="xt-accent-ink xt-muted">@Strings.about_copied.CurrentValue</text>
-            }
-            <Button IsAccent="true" @onclick="CopyDiagnostics">@Strings.about_copy.CurrentValue</Button>
-        </div>
     </div>
-</div>
+</PageBody>
 
 @code {
     public object App { get; set; } = null!;
+    public string? Highlight { get; set; }
 }

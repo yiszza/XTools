@@ -1,17 +1,25 @@
 <AwAUI.UI.Div class="xt-dialog-window" OnKeyDownCapture="OnKeyDown">
     <div class="xt-dialog-caption" data-window-region="caption">
-        <text class="xt-dialog-title">@Title</text>
-        <Button class="xt-btn-titlebar" @onclick="Cancel">&#xE8BB;</Button>
+        <div class="xt-row xt-gap-md xt-grow">
+            @if (Destructive)
+            {
+                <text class="xt-symbol xt-confirm-warning">&#xE74D;</text>
+            }
+            <text class="xt-dialog-title">@Title</text>
+        </div>
+        <Button class="xt-btn-titlebar xt-dialog-close" aria-label="@Strings.common_close.CurrentValue" @onclick="Cancel">
+            <text class="xt-symbol">&#xE8BB;</text>
+        </Button>
     </div>
     <div class="xt-dialog-body">
         <text class="xt-confirm-message">@Message</text>
     </div>
-    <div class="xt-dialog-actions">
+    <div class="xt-dialog-actions xt-confirm-actions">
         @if (CancelText is not null)
         {
-            <Button IsEnabled="true" @onclick="Cancel">@CancelText</Button>
+            <Button class="xt-btn-action" @onclick="Cancel">@CancelText</Button>
         }
-        <Button IsAccent="true" @onclick="Confirm">@ConfirmText</Button>
+        <Button class="@(Destructive ? "xt-btn-action xt-confirm-destructive" : "xt-btn-action")" IsAccent="@(!Destructive)" @onclick="Confirm">@ConfirmText</Button>
     </div>
 </AwAUI.UI.Div>
 
@@ -20,4 +28,5 @@
     public string Message { get; set; } = "";
     public string ConfirmText { get; set; } = "";
     public string? CancelText { get; set; }
+    public bool Destructive { get; set; }
 }

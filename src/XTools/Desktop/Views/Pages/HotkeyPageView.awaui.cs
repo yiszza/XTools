@@ -11,6 +11,7 @@ public partial class HotkeyPageView
 {
     internal static HotkeyPageView? ActiveInstance { get; private set; }
 
+    private readonly ScrollController _scroll = new();
     private ComponentRefresh? _refresh;
     private LauncherApplication AppCore => (LauncherApplication)App;
     private HotkeyPageViewModel? _vm;
@@ -22,6 +23,7 @@ public partial class HotkeyPageView
         _refresh = new ComponentRefresh(Invalidate);
         ActiveInstance = this;
         _refresh.Observe(Vm);
+        AppCore.Usage.Changed += OnCommandsChanged;
         AppCore.Settings.Changed += OnCommandsChanged;
         AppCore.Plugins.CommandsChanged += OnCommandsChanged;
         LocalizationHost.CultureChanged += OnCultureChanged;
@@ -33,6 +35,7 @@ public partial class HotkeyPageView
         _refresh = null;
         if (ReferenceEquals(ActiveInstance, this)) ActiveInstance = null;
         _vm?.CancelRecording();
+        AppCore.Usage.Changed -= OnCommandsChanged;
         AppCore.Settings.Changed -= OnCommandsChanged;
         AppCore.Plugins.CommandsChanged -= OnCommandsChanged;
         LocalizationHost.CultureChanged -= OnCultureChanged;
@@ -46,12 +49,25 @@ public partial class HotkeyPageView
             gesture => AppCore.Hotkey.Apply(gesture),
             () => AppCore.Plugins.Commands,
             (key, gesture) => AppCore.CommandHotkeys.Bind(key, gesture),
-            AppCore.CommandHotkeys.IsActive,
-            AppCore.CurrentHotkey);
+            key => AppCore.CommandHotkeys.IsActive(key),
+            AppCore.CurrentHotkey,
+            AppCore.Usage);
     }
 
     private void OnCommandsChanged(object? sender, EventArgs e) => _refresh?.Dispatch(() => _vm?.RefreshCommands());
     private void OnCultureChanged(object? sender, EventArgs e) { _vm?.RefreshLocalization(); if (IsMounted) Invalidate(); }
+
+    private void ClearFilter() => Vm.Filter = "";
+
+    private static string CommandGlyph(string key) => key switch
+    {
+        "builtin:apps" => "\uE71D",
+        "builtin:calc" => "\uE8EF",
+        "builtin:clipboard" => "\uE77F",
+        "builtin:settings" => "\uE713",
+        "builtin:websearch" => "\uE774",
+        _ => "\uE74C",
+    };
 
     private void BeginMainRecording() => Vm.BeginRecording();
     private void BeginRowRecording(CommandHotkeyRow row) => Vm.BeginRecording(row);
@@ -59,7 +75,6 @@ public partial class HotkeyPageView
     private void RemoveRow(CommandHotkeyRow row) => Vm.Change(row, "");
     private void ResetRow(CommandHotkeyRow row) => Vm.Change(row, null);
     private void RestoreDefault() => Vm.RestoreDefaultCommand.Execute(null);
-    private void OnFilterInput(InputEvent e) => Vm.Filter = e.Value;
 
     internal bool TryCommitGesture(string gesture)
     {

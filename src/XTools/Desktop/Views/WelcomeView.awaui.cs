@@ -1,11 +1,10 @@
-using XTools.Platform;
 using AwAUI.UI;
+
 namespace XTools.Desktop.Views;
 
 public partial class WelcomeView
 {
     private LauncherApplication AppCore => (LauncherApplication)App;
-    private IReadOnlyList<string> Keys => AppCore.Settings.Snapshot().Hotkey.Split('+');
 
     protected override void OnMount()
     {
@@ -39,10 +38,19 @@ public partial class WelcomeView
         AppCore.OpenSettings();
     }
 
-    private void StartLaunch()
+    private void OpenStore()
     {
-        AppCore.Settings.Update(s => s.WelcomeShown = true);
-        HostWindow?.Close();
-        Start?.Invoke();
+        CloseWindow();
+        AppCore.OpenSettings("store");
+    }
+
+    private void TryCalculation() => Launch("12*8");
+    private void ShowClipboard() => Launch("cb ");
+    private void StartLaunch() => Launch(null);
+
+    private void Launch(string? example)
+    {
+        CloseWindow();
+        Start?.Invoke(example);
     }
 }

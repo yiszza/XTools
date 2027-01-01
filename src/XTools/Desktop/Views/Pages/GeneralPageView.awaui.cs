@@ -30,12 +30,28 @@ public partial class GeneralPageView
     private string PreviewHex => ColorMath.Hex(AccentMath.FromHsv(_hsv.Hue, _hsv.Saturation, _hsv.Value));
     private string CustomAccentButtonClass => Vm.IsCustomAccent ? "xt-custom-accent-btn xt-accent-btn-custom" : "xt-custom-accent-btn";
 
+    private (int Index, string Glyph, string Name)[] ThemeChoices =>
+    [
+        (0, "\uE7F4", Strings.general_theme_system.CurrentValue),
+        (1, "\uE706", Strings.general_theme_light.CurrentValue),
+        (2, "\uE708", Strings.general_theme_dark.CurrentValue)
+    ];
+
+    private static void OnChoiceKey(KeyEvent e, Action select)
+    {
+        if (e.IsComposing || e.Key is not (" " or "Enter")) return;
+        e.PreventDefault();
+        e.StopPropagation();
+        select();
+    }
+
     protected override void OnMount()
     {
         base.OnMount();
         _refresh = new ComponentRefresh(Invalidate);
         ActiveInstance = this;
         _refresh.Observe(Vm);
+        if (AppCore.ShortcutError is { } error) Vm.Status = new(error, ToastSeverity.Error);
         LocalizationHost.CultureChanged += OnCultureChanged;
         if (HostWindow is { } window) window.Closed += OnWindowClosed;
     }
@@ -67,7 +83,6 @@ public partial class GeneralPageView
     private void OnThemeSelected(int index) => Vm.ThemeIndex = index;
     private void OnLanguageSelected(int index) => Vm.LanguageIndex = index;
     private void OnAutoPasteSelected(int index) => Vm.AutoPasteIndex = index;
-    private void OnOpacityChanged(double value) => Vm.OpacityPercent = value;
     private void OnHideChanged(bool value) => Vm.HideOnDeactivate = value;
     private void OnStartupChanged(bool value) => Vm.RunAtStartup = value;
     private void OnClipboardChanged(bool value) => Vm.ClipboardHistoryEnabled = value;
@@ -76,6 +91,9 @@ public partial class GeneralPageView
 
     private async void ClearClipboard()
     {
+        var confirmed = await AppCore.Dialogs.ConfirmAsync(Strings.general_clipboard_clear.CurrentValue,
+            Strings.general_clipboard_confirm.CurrentValue, Strings.general_clipboard_clear.CurrentValue, HostWindow, destructive: true);
+        if (!confirmed || !IsMounted) return;
         await Vm.ClearClipboardHistoryAsync();
         if (IsMounted) Invalidate();
     }

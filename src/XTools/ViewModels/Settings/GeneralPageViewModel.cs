@@ -6,10 +6,10 @@ using XTools.Platform;
 namespace XTools.ViewModels;
 
 /// <summary>
-/// 通用设置页：快捷键、透明度、主题与主题色、提示文字、自动粘贴与启动选项。
-/// The general settings page: hotkey, opacity, theme and accent, placeholder, auto-paste, and startup options.
+/// 通用设置页：快捷键、主题与主题色、提示文字、自动粘贴与启动选项。
+/// The general settings page: hotkey, theme and accent, placeholder, auto-paste, and startup options.
 /// </summary>
-public sealed partial class GeneralPageViewModel : ObservableObject, IDisposable
+public sealed partial class GeneralPageViewModel : StatusViewModel, IDisposable
 {
     private readonly SettingsService _settings;
     private readonly Func<Task>? _clearClipboardHistory;
@@ -19,9 +19,6 @@ public sealed partial class GeneralPageViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private string _hotkeyDisplay = "Alt+Space";
-
-    [ObservableProperty]
-    private double _opacityPercent = 100;
 
     [ObservableProperty]
     private int _themeIndex;
@@ -43,9 +40,6 @@ public sealed partial class GeneralPageViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private bool _clipboardHistoryEnabled = true;
-
-    [ObservableProperty]
-    private string? _statusMessage;
 
     [ObservableProperty]
     private string _accentKey = AccentColors.DefaultKey;
@@ -87,12 +81,6 @@ public sealed partial class GeneralPageViewModel : ObservableObject, IDisposable
     public string[] LanguageOptions => [Strings.general_language_system.CurrentValue, Strings.general_language_zh.CurrentValue, Strings.general_language_en.CurrentValue];
 
     /// <summary>
-    /// 透明度显示文字。
-    /// Opacity display text.
-    /// </summary>
-    public string OpacityText => $"{OpacityPercent:0}%";
-
-    /// <summary>
     /// 写入搜索框占位文字。留空表示使用内置文字。
     /// Persists the search placeholder; an empty value restores the built-in text.
     /// </summary>
@@ -120,11 +108,11 @@ public sealed partial class GeneralPageViewModel : ObservableObject, IDisposable
         try
         {
             await _clearClipboardHistory();
-            StatusMessage = Strings.general_clipboard_cleared.CurrentValue;
+            Status = new(Strings.general_clipboard_cleared.CurrentValue, ToastSeverity.Success);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            StatusMessage = Strings.clipboard_clear_failed.CurrentValue;
+            Status = new(Strings.clipboard_clear_failed.CurrentValue, ToastSeverity.Error);
         }
     }
 
@@ -177,18 +165,6 @@ public sealed partial class GeneralPageViewModel : ObservableObject, IDisposable
         _settings.Update(settings => settings.Language = language);
     }
 
-    partial void OnOpacityPercentChanged(double value)
-    {
-        OnPropertyChanged(nameof(OpacityText));
-        if (_syncing)
-        {
-            return;
-        }
-
-        var opacity = Math.Clamp(value / 100, 0.55, 1.0);
-        _settings.Update(settings => settings.LauncherOpacity = opacity);
-    }
-
     partial void OnAutoPasteIndexChanged(int value)
     {
         if (_syncing)
@@ -235,14 +211,14 @@ public sealed partial class GeneralPageViewModel : ObservableObject, IDisposable
 
         if (!StartupRegistration.SetEnabled(value, _executablePath, out var error))
         {
-            StatusMessage = string.Format(Strings.general_startup_failed.CurrentValue, error);
+            Status = new(string.Format(Strings.general_startup_failed.CurrentValue, error), ToastSeverity.Error);
             _syncing = true;
             RunAtStartup = !value;
             _syncing = false;
             return;
         }
 
-        StatusMessage = value ? Strings.general_startup_on.CurrentValue : Strings.general_startup_off.CurrentValue;
+        Status = new(value ? Strings.general_startup_on.CurrentValue : Strings.general_startup_off.CurrentValue, ToastSeverity.Success);
         _settings.Update(settings => settings.RunAtStartup = value);
     }
 
@@ -255,7 +231,6 @@ public sealed partial class GeneralPageViewModel : ObservableObject, IDisposable
         try
         {
             HotkeyDisplay = snapshot.Hotkey;
-            OpacityPercent = Math.Clamp(snapshot.LauncherOpacity * 100, 55, 100);
             ThemeIndex = AppThemeModes.Parse(snapshot.Theme) switch
             {
                 AppThemeMode.Light => 1,

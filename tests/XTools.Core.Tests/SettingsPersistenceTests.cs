@@ -12,7 +12,7 @@ public sealed class SettingsPersistenceTests
         var path = profile.Paths.SettingsFile;
         File.WriteAllText(path, """
             {"hotkey":"  ", "theme":"unknown", "language":" ZH-Hans ", "searchPlaceholder":null,
-             "commandHotkeys":null, "launcherOpacity":0.2, "welcomeShown":true, "unknownField":{}}
+             "commandHotkeys":null, "welcomeShown":true, "unknownField":{}}
             """);
         await using (var service = new SettingsService(path))
         {
@@ -22,7 +22,6 @@ public sealed class SettingsPersistenceTests
             Assert.Equal("system", settings.Theme);
             Assert.Equal("zh", settings.Language);
             Assert.Equal("", settings.SearchPlaceholder);
-            Assert.Equal(0.55, settings.LauncherOpacity);
             Assert.Empty(settings.CommandHotkeys);
             service.Update(next =>
             {
@@ -34,6 +33,7 @@ public sealed class SettingsPersistenceTests
             service.Snapshot().CommandHotkeys.Clear();
         }
 
+        Assert.DoesNotContain("unknownField", File.ReadAllText(path));
         await using var reopened = new SettingsService(path);
         reopened.Load();
         var saved = reopened.Snapshot();
@@ -69,25 +69,5 @@ public sealed class SettingsPersistenceTests
         reader.Load();
         Assert.Equal("system", reader.Snapshot().Theme);
         Assert.Equal("F4", reader.Snapshot().CommandHotkeys["p:run"]);
-    }
-
-    [Theory]
-    [InlineData(double.NaN, 1)]
-    [InlineData(double.NegativeInfinity, 1)]
-    [InlineData(double.PositiveInfinity, 1)]
-    [InlineData(0.54, 0.55)]
-    [InlineData(0.55, 0.55)]
-    [InlineData(0.85, 0.85)]
-    [InlineData(1.01, 1)]
-    public async Task OpacityIsFiniteAndWithinDisplayRangeAfterRestart(double value, double expected)
-    {
-        using var profile = new TestProfile();
-        var path = profile.Paths.SettingsFile;
-        await using (var service = new SettingsService(path))
-            service.Update(s => s.LauncherOpacity = value);
-
-        await using var reader = new SettingsService(path);
-        reader.Load();
-        Assert.Equal(expected, reader.Snapshot().LauncherOpacity);
     }
 }

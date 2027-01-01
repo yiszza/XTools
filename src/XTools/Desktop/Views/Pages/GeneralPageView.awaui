@@ -1,11 +1,20 @@
-<div class="xt-page-body">
-    <div class="xt-card">
-        <SettingRow Title="@Strings.general_theme_title.CurrentValue" Desc="@Strings.general_theme_desc.CurrentValue">
-            <div class="xt-combo">
-                <ComboBox ItemsSource="@Vm.ThemeOptions" SelectedIndex="@Vm.ThemeIndex" SelectedIndexChanged="OnThemeSelected" />
+<PageBody Model="@Vm">
+    <text class="xt-section-label xt-general-label">@Strings.general_appearance.CurrentValue</text>
+    <div class="xt-card xt-general-card">
+        <SettingRow Highlight="@(Highlight == "theme")" Title="@Strings.general_theme_title.CurrentValue" Glyph="&#xE771;" Desc="@Strings.general_theme_desc.CurrentValue">
+            <div class="xt-theme-options">
+                @foreach (var choice in ThemeChoices)
+                {
+                    <div @key="choice.Index" id="@("theme-" + choice.Index)" class="@(Vm.ThemeIndex == choice.Index ? "xt-theme-choice is-selected" : "xt-theme-choice")"
+                        role="button" tabindex="0" aria-label="@choice.Name" aria-pressed="@(Vm.ThemeIndex == choice.Index ? "true" : "false")"
+                        @onkeydown="e => OnChoiceKey(e, () => OnThemeSelected(choice.Index))" @onclick="() => OnThemeSelected(choice.Index)">
+                        <text class="xt-symbol">@choice.Glyph</text>
+                        <text>@choice.Name</text>
+                    </div>
+                }
             </div>
         </SettingRow>
-        <SettingRow Title="@Strings.general_accent_title.CurrentValue" Desc="@Strings.general_accent_desc.CurrentValue" Glyph="&#xE790;">
+        <SettingRow Highlight="@(Highlight == "accent")" Title="@Strings.general_accent_title.CurrentValue" Glyph="&#xE790;" Desc="@Strings.general_accent_desc.CurrentValue">
             <div class="xt-palette-group">
                 <Button Id="custom-accent" class="@CustomAccentButtonClass" @onclick="OpenCustomAccent">
                     <text class="xt-symbol">&#xE9E9;</text><text>@Strings.general_accent_custom.CurrentValue</text>
@@ -13,60 +22,50 @@
                 <AccentWheel Accent="@DesktopTheme.Current.Accent" Surface="@DesktopTheme.Current.Card" Divider="@DesktopTheme.Current.Line" OnChoose="OnWheelColor" />
             </div>
         </SettingRow>
-        <SettingRow Title="@Strings.general_language_title.CurrentValue" Desc="@Strings.general_language_desc.CurrentValue" Last="true">
+        <SettingRow Highlight="@(Highlight == "language")" Title="@Strings.general_language_title.CurrentValue" Glyph="&#xE774;" Desc="@Strings.general_language_desc.CurrentValue" Last="true">
             <div class="xt-combo">
                 <ComboBox ItemsSource="@Vm.LanguageOptions" SelectedIndex="@Vm.LanguageIndex" SelectedIndexChanged="OnLanguageSelected" />
             </div>
         </SettingRow>
     </div>
 
-    <div class="xt-card">
-        <SettingRow Title="@Strings.general_opacity_title.CurrentValue" Desc="@Strings.general_opacity_desc.CurrentValue">
-            <div class="xt-row xt-shrink0">
-                <div class="xt-slider-slot">
-                    <Slider Minimum="55" Maximum="100" Value="@Vm.OpacityPercent" ValueChanged="OnOpacityChanged" />
-                </div>
-                <text class="xt-opacity-value">@Vm.OpacityText</text>
-            </div>
-        </SettingRow>
-        <SettingRow Title="@Strings.general_hide_title.CurrentValue" Desc="@Strings.general_hide_desc.CurrentValue">
+    <text class="xt-section-label xt-general-label">@Strings.general_window.CurrentValue</text>
+    <div class="xt-card xt-general-card">
+        <SettingRow Highlight="@(Highlight == "hide")" Title="@Strings.general_hide_title.CurrentValue" Glyph="&#xE890;" Desc="@Strings.general_hide_desc.CurrentValue">
             <ToggleSwitch IsChecked="@Vm.HideOnDeactivate" IsCheckedChanged="OnHideChanged" />
         </SettingRow>
-        <SettingRow Title="@Strings.general_startup_title.CurrentValue" Desc="@Strings.general_startup_desc.CurrentValue" Last="true">
+        <SettingRow Highlight="@(Highlight == "startup")" Title="@Strings.general_startup_title.CurrentValue" Glyph="&#xE768;" Desc="@Strings.general_startup_desc.CurrentValue" Last="true">
             <ToggleSwitch IsChecked="@Vm.RunAtStartup" IsCheckedChanged="OnStartupChanged" />
         </SettingRow>
     </div>
 
-    <div class="xt-card">
-        <SettingRow Title="@Strings.general_hotkey_title.CurrentValue" Desc="@Strings.general_hotkey_desc.CurrentValue">
-            <Button @onclick="OpenHotkey">@Vm.HotkeyDisplay</Button>
+    <text class="xt-section-label xt-general-label">@Strings.general_input.CurrentValue</text>
+    <div class="xt-card xt-general-card">
+        <SettingRow Highlight="@(Highlight == "shortcut")" Title="@Strings.general_hotkey_title.CurrentValue" Glyph="&#xE765;" Desc="@(AppCore.ShortcutError ?? Strings.general_hotkey_desc.CurrentValue)">
+            <Button class="xt-shortcut-link" aria-label="@Vm.HotkeyDisplay" @onclick="OpenHotkey">
+                <div class="xt-row xt-gap-md">
+                    <ShortcutKeys Gesture="@Vm.HotkeyDisplay" />
+                    <text class="xt-symbol">&#xE76C;</text>
+                </div>
+            </Button>
         </SettingRow>
-        <SettingRow Title="@Strings.general_placeholder_title.CurrentValue" Desc="@Strings.general_placeholder_desc.CurrentValue">
+        <SettingRow Highlight="@(Highlight == "placeholder")" Title="@Strings.general_placeholder_title.CurrentValue" Glyph="&#xE721;" Desc="@Strings.general_placeholder_desc.CurrentValue">
             <div class="xt-placeholder-input">
-                <input class="xt-input" value="@Vm.SearchPlaceholder" placeholder="@Strings.search_placeholder.CurrentValue" @oninput="e => Vm.SearchPlaceholder = e.Value" @onblur="e => Vm.ApplyPlaceholder()" @onsubmit="e => Vm.ApplyPlaceholder()" />
+                <input class="xt-input" value="@Vm.SearchPlaceholder" placeholder="@Strings.general_placeholder_default.CurrentValue" aria-label="@Strings.general_placeholder_title.CurrentValue" @oninput="e => Vm.SearchPlaceholder = e.Value" @onblur="e => Vm.ApplyPlaceholder()" @onsubmit="e => Vm.ApplyPlaceholder()" />
             </div>
         </SettingRow>
-        <SettingRow Title="@Strings.general_auto_paste_title.CurrentValue" Desc="@Strings.general_auto_paste_desc.CurrentValue" Last="true">
+        <SettingRow Highlight="@(Highlight == "paste")" Title="@Strings.general_auto_paste_title.CurrentValue" Glyph="&#xE77F;" Desc="@Strings.general_auto_paste_desc.CurrentValue">
             <div class="xt-combo">
                 <ComboBox ItemsSource="@Vm.AutoPasteOptions" SelectedIndex="@Vm.AutoPasteIndex" SelectedIndexChanged="OnAutoPasteSelected" />
             </div>
         </SettingRow>
-    </div>
-
-    <div class="xt-card">
-        <SettingRow Title="@Strings.general_clipboard_title.CurrentValue" Desc="@Strings.general_clipboard_desc.CurrentValue" Last="true">
+        <SettingRow Highlight="@(Highlight == "clipboard")" Title="@Strings.general_clipboard_title.CurrentValue" Glyph="&#xE81C;" Desc="@Strings.general_clipboard_desc.CurrentValue" Last="true">
             <div class="xt-row xt-shrink0 xt-clipboard-controls">
-                <Button @onclick="ClearClipboard">@Strings.general_clipboard_clear.CurrentValue</Button>
+                <Button Id="clear-history" class="xt-btn-small xt-history-clear" @onclick="ClearClipboard">@Strings.general_clipboard_clear.CurrentValue</Button>
                 <ToggleSwitch IsChecked="@Vm.ClipboardHistoryEnabled" IsCheckedChanged="OnClipboardChanged" />
             </div>
         </SettingRow>
     </div>
-
-    <text class="xt-muted">@Strings.general_hint.CurrentValue</text>
-    @if (!string.IsNullOrEmpty(Vm.StatusMessage))
-    {
-        <text class="xt-accent-ink xt-muted">@Vm.StatusMessage</text>
-    }
 
     @if (_picker)
     {
@@ -82,7 +81,7 @@
                 <div class="xt-slider-row">
                     <text class="xt-slider-label">@Strings.accent_custom_hex.CurrentValue</text>
                     <div class="xt-slider-grow">
-                        <input class="xt-input xt-input-mono" value="@_custom" placeholder="#RRGGBB" @oninput="OnHexInput" @onsubmit="e => CommitHex()" />
+                        <input class="xt-input xt-input-mono" aria-label="@Strings.accent_custom_hex.CurrentValue" value="@_custom" placeholder="#RRGGBB" @oninput="OnHexInput" @onsubmit="e => CommitHex()" />
                     </div>
                 </div>
                 <div class="xt-slider-row">
@@ -106,9 +105,10 @@
             </div>
         </div>
     }
-</div>
+</PageBody>
 
 @code {
     public object App { get; set; } = null!;
+    public string? Highlight { get; set; }
     public Action<string>? Navigate { get; set; }
 }

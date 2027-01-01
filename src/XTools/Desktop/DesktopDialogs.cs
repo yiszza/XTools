@@ -79,13 +79,15 @@ internal sealed class DesktopDialogs(LauncherApplication app, Window launcher,
             Backdrop = mica ? WindowBackdrop.Mica : WindowBackdrop.None,
         }) { Content = content };
 
-    internal async Task<bool> ConfirmAsync(string title, string message, string? confirmText = null, Window? owner = null, bool alert = false)
+    internal async Task<bool> ConfirmAsync(string title, string message, string? confirmText = null,
+        Window? owner = null, bool alert = false, bool destructive = false)
     {
         var view = new ConfirmDialogView
         {
             Title = title, Message = message,
             ConfirmText = confirmText ?? Strings.common_ok.CurrentValue,
             CancelText = alert ? null : Strings.common_cancel.CurrentValue,
+            Destructive = destructive,
         };
         var window = DialogWindow(title, new Size(480, 230), 400, 200, view);
         return await ShowModalResultAsync(window, owner) is true;

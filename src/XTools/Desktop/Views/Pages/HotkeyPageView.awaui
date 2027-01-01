@@ -1,79 +1,97 @@
-<div class="xt-page-body">
-    <div class="xt-card">
-        <SettingRow Title="@Strings.hotkey_title.CurrentValue" Desc="@Strings.hotkey_desc.CurrentValue" Last="true">
-            <div class="xt-row xt-shrink0 xt-clipboard-controls">
-                <div class="xt-keycap xt-hotkey-value"><text>@Vm.CurrentHotkey</text></div>
-                <Button IsAccent="true" @onclick="BeginMainRecording">@Strings.hotkey_change.CurrentValue</Button>
-                <Button @onclick="RestoreDefault">@Strings.hotkey_restore.CurrentValue</Button>
-            </div>
+<PageBody Model="@Vm" Scroll="@_scroll">
+    <div class="xt-card xt-hotkey-card xt-primary-shortcut">
+        <SettingRow Glyph="&#xE765;" Highlight="@(Highlight == "main")" Title="@Strings.general_hotkey_title.CurrentValue" Desc="@(AppCore.ShortcutError ?? Strings.hotkey_desc.CurrentValue)" Last="true">
+            @if (Vm.IsRecording && Vm.RecordingKey is null)
+            {
+                <HotkeyRecorder Scroll="@_scroll" Hint="@Vm.RecordingText" Cancel="CancelRecording" />
+            }
+            else
+            {
+                <div class="xt-row xt-hotkey-controls">
+                    <ShortcutKeys Gesture="@Vm.CurrentHotkey" />
+                    <Button IsAccent="true" @onclick="BeginMainRecording">@Strings.hotkey_change.CurrentValue</Button>
+                    <Button class="xt-btn-text" @onclick="RestoreDefault">@Strings.hotkey_restore.CurrentValue</Button>
+                </div>
+            }
         </SettingRow>
     </div>
 
-    @if (Vm.IsRecording)
-    {
-        <div class="xt-banner">
-            <text class="xt-status-symbol">&#xE765;</text>
-            <text class="xt-row-title xt-grow">@(string.IsNullOrEmpty(Vm.RecordingText) ? Strings.hotkey_recording.CurrentValue : Vm.RecordingText)</text>
-            <Button class="xt-btn-small" @onclick="CancelRecording">@Strings.common_cancel.CurrentValue</Button>
+    <div class="xt-between xt-shrink0 xt-hotkey-toolbar @(Highlight == "commands" ? "is-search-target" : "")">
+        <div class="xt-row xt-gap-md">
+            <text class="xt-section-label">@Strings.hotkey_commands.CurrentValue</text>
+            <text class="xt-badge">@Vm.Rows.Count</text>
         </div>
-    }
-    @if (!string.IsNullOrEmpty(Vm.StatusMessage))
-    {
-        <text class="@(Vm.StatusMessage == Strings.hotkey_updated.CurrentValue || Vm.StatusMessage == Strings.hotkey_restored.CurrentValue ? "xt-accent-ink xt-muted" : "xt-warning-ink")">@Vm.StatusMessage</text>
-    }
-
-    <text class="xt-section-label">@Strings.hotkey_commands.CurrentValue</text>
-    <div class="xt-shrink0">
-        <input class="xt-input" value="@Vm.Filter" placeholder="@Strings.hotkey_search.CurrentValue" @oninput="OnFilterInput" />
+        <SearchField Class="xt-hotkey-search" Value="@Vm.Filter" Placeholder="@Strings.hotkey_search.CurrentValue" Changed="value => Vm.Filter = value" />
     </div>
-    <div class="xt-card">
+    <div class="xt-card xt-hotkey-card xt-hotkey-commands">
         @if (Vm.Rows.Count == 0)
         {
-            <div class="xt-setting-row xt-setting-row-last"><text class="xt-muted">@Strings.plugins_none.CurrentValue</text></div>
+            <div class="xt-no-commands">
+                <text class="xt-symbol xt-secondary">&#xE721;</text>
+                <text class="xt-muted">@Strings.hotkey_empty.CurrentValue</text>
+                @if (Vm.Filter.Length > 0)
+                {
+                    <Button class="xt-btn-text" @onclick="ClearFilter">@Strings.common_clear_search.CurrentValue</Button>
+                }
+            </div>
         }
         else
         {
             @for (var i = 0; i < Vm.Rows.Count; i++)
             {
                 var row = Vm.Rows[i];
-                <SettingRow @key="row.Key" Title="@row.Name" Desc="@(row.Conflict ? row.Plugin + "  ·  " + Strings.hotkey_busy.CurrentValue : row.Plugin)" Last="@(i == Vm.Rows.Count - 1)">
-                    <div class="xt-row xt-shrink0 xt-clipboard-controls">
-                        <text class="xt-muted xt-input-mono">@row.Display</text>
-                        <Button class="xt-btn-small" @onclick="() => BeginRowRecording(row)">@row.EditLabel</Button>
-                        @if (row.Bound)
-                        {
-                            <Button class="xt-btn-small" @onclick="() => RemoveRow(row)">@Strings.hotkey_remove.CurrentValue</Button>
-                        }
-                        @if (row.Modified)
-                        {
-                            <Button class="xt-btn-small" @onclick="() => ResetRow(row)">@Strings.hotkey_restore.CurrentValue</Button>
-                        }
-                    </div>
+                <SettingRow @key="row.Key" Glyph="@CommandGlyph(row.Key)" Title="@row.Name" Desc="@(row.Conflict ? row.Plugin + "  ·  " + Strings.hotkey_busy.CurrentValue : row.Plugin)" Last="@(i == Vm.Rows.Count - 1)">
+                    @if (Vm.RecordingKey == row.Key)
+                    {
+                        <HotkeyRecorder Scroll="@_scroll" Hint="@Vm.RecordingText" Cancel="CancelRecording" />
+                    }
+                    else
+                    {
+                        <div class="xt-row xt-hotkey-controls">
+                            @if (row.Bound)
+                            {
+                                <text class="@(row.Conflict ? "xt-keycap xt-hotkey-conflict" : "xt-keycap")">@row.Display</text>
+                            }
+                            <Button class="xt-btn-small xt-bind-btn" @onclick="() => BeginRowRecording(row)">
+                                <text class="xt-symbol">@(row.Bound ? "\uE70F" : "\uE710")</text>
+                                <text>@row.EditLabel</text>
+                            </Button>
+                            @if (row.Bound)
+                            {
+                                <Button class="xt-btn-small" @onclick="() => RemoveRow(row)">@Strings.hotkey_remove.CurrentValue</Button>
+                            }
+                            @if (row.Modified)
+                            {
+                                <Button class="xt-btn-small" @onclick="() => ResetRow(row)">@Strings.hotkey_restore.CurrentValue</Button>
+                            }
+                        </div>
+                    }
                 </SettingRow>
             }
         }
     </div>
 
     <text class="xt-section-label">@Strings.hotkey_section_keys.CurrentValue</text>
-    <div class="xt-card">
-        <SettingRow Title="@Strings.hotkey_toggle_title.CurrentValue" Desc="@Strings.hotkey_toggle_desc.CurrentValue">
-            <text class="xt-input-mono xt-row-title">@Vm.CurrentHotkey</text>
+    <div class="xt-key-guide">
+        <SettingRow Highlight="@(Highlight == "focus")" Title="@Strings.hotkey_focus_title.CurrentValue" Desc="@Strings.hotkey_focus_desc.CurrentValue">
+            <text class="xt-keycap">Tab</text>
         </SettingRow>
-        <SettingRow Title="@Strings.hotkey_focus_title.CurrentValue" Desc="@Strings.hotkey_focus_desc.CurrentValue">
-            <text class="xt-input-mono xt-row-title">Tab</text>
+        <SettingRow Highlight="@(Highlight == "move")" Title="@Strings.hotkey_move_title.CurrentValue" Desc="@Strings.hotkey_move_desc.CurrentValue">
+            <div class="xt-row xt-gap-sm">
+                <text class="xt-keycap">↑</text>
+                <text class="xt-keycap">↓</text>
+            </div>
         </SettingRow>
-        <SettingRow Title="@Strings.hotkey_move_title.CurrentValue" Desc="@Strings.hotkey_move_desc.CurrentValue">
-            <text class="xt-input-mono xt-row-title">↑ / ↓</text>
+        <SettingRow Highlight="@(Highlight == "run")" Title="@Strings.hotkey_run_title.CurrentValue" Desc="@Strings.hotkey_run_desc.CurrentValue">
+            <text class="xt-keycap">Enter</text>
         </SettingRow>
-        <SettingRow Title="@Strings.hotkey_run_title.CurrentValue" Desc="@Strings.hotkey_run_desc.CurrentValue">
-            <text class="xt-input-mono xt-row-title">Enter</text>
-        </SettingRow>
-        <SettingRow Title="@Strings.hotkey_escape_title.CurrentValue" Last="true">
-            <text class="xt-input-mono xt-row-title">Esc</text>
+        <SettingRow Highlight="@(Highlight == "escape")" Title="@Strings.hotkey_escape_title.CurrentValue" Desc="@Strings.hotkey_escape_desc.CurrentValue">
+            <text class="xt-keycap">Esc</text>
         </SettingRow>
     </div>
-</div>
+</PageBody>
 
 @code {
     public object App { get; set; } = null!;
+    public string? Highlight { get; set; }
 }

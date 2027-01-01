@@ -96,7 +96,6 @@ public sealed class SettingsTests
         var settings = new AppSettings
         {
             ThemeColor = "#4263A5",
-            LauncherOpacity = 0.8,
             SearchPlaceholder = "搜索点什么",
             AutoPasteMode = AutoPasteModes.Media,
         };
@@ -104,7 +103,6 @@ public sealed class SettingsTests
         var clone = settings.Clone();
 
         Assert.Equal("#4263A5", clone.ThemeColor);
-        Assert.Equal(0.8, clone.LauncherOpacity);
         Assert.Equal("搜索点什么", clone.SearchPlaceholder);
         Assert.Equal(AutoPasteModes.Media, clone.AutoPasteMode);
     }
@@ -139,19 +137,15 @@ public sealed class SettingsTests
             settings.Changed += (_, _) => snapshot = settings.Snapshot();
             settings.Update(next =>
             {
-                next.LauncherOpacity = 0.1;
                 next.Hotkey = "  ";
                 next.Theme = " DARK ";
                 next.ThemeColor = "4263a5";
             });
 
             Assert.NotNull(snapshot);
-            Assert.Equal(0.55, snapshot.LauncherOpacity);
             Assert.Equal("Alt+Space", snapshot.Hotkey);
             Assert.Equal("dark", snapshot.Theme);
             Assert.Equal("#4263A5", snapshot.ThemeColor);
-            settings.Update(next => next.LauncherOpacity = double.NaN);
-            Assert.Equal(1.0, settings.Snapshot().LauncherOpacity);
         }
         finally
         {

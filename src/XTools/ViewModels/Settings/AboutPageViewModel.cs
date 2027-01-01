@@ -1,6 +1,4 @@
 using System.Runtime.InteropServices;
-
-using CommunityToolkit.Mvvm.ComponentModel;
 using XTools.Contracts;
 using XTools.Core;
 using XTools.Localization;
@@ -12,7 +10,7 @@ namespace XTools.ViewModels;
 /// 关于页：版本、运行时、插件契约与诊断信息。
 /// The about page: version, runtime, plugin contract, and diagnostics.
 /// </summary>
-public sealed partial class AboutPageViewModel : ObservableObject
+public sealed partial class AboutPageViewModel : StatusViewModel
 {
     /// <summary>
     /// 创建关于页视图模型。

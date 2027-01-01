@@ -1,12 +1,12 @@
 <AwAUI.UI.Div class="xt-dialog-window" OnKeyDownCapture="OnKeyDown">
     <div class="xt-dialog-caption" data-window-region="caption">
-        <text class="xt-card-heading">@string.Format(Strings.plugin_settings_title.CurrentValue, Row.Name)</text>
-        <Button class="xt-btn-titlebar" @onclick="CloseWindow">&#xE8BB;</Button>
+        <text class="xt-dialog-title">@string.Format(Strings.plugin_settings_title.CurrentValue, Row.Name)</text>
+        <Button class="xt-btn-titlebar xt-dialog-close" aria-label="@Strings.common_close.CurrentValue" @onclick="CloseWindow">
+            <text class="xt-symbol">&#xE8BB;</text>
+        </Button>
     </div>
     <div class="xt-dialog-body">
-        <div class="xt-card xt-layout-card">
-            <PluginSettingsPanel App="@App" PluginId="@Row.Info.Id" />
-        </div>
+        <PluginSettingsPanel App="@App" PluginId="@Row.Info.Id" />
     </div>
     <div class="xt-dialog-actions">
         <Button IsAccent="true" @onclick="CloseWindow">@Strings.details_close.CurrentValue</Button>

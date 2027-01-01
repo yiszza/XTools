@@ -1,7 +1,9 @@
 <AwAUI.UI.Div class="xt-dialog-window" OnKeyDownCapture="OnKeyDown">
     <div class="xt-dialog-caption" data-window-region="caption">
         <text class="xt-dialog-title">@Heading</text>
-        <Button class="xt-btn-titlebar" @onclick="CloseWindow">&#xE8BB;</Button>
+        <Button class="xt-btn-titlebar xt-dialog-close" aria-label="@Strings.common_close.CurrentValue" @onclick="CloseWindow">
+            <text class="xt-symbol">&#xE8BB;</text>
+        </Button>
     </div>
     <div class="xt-dialog-body xt-readme-pad">
         <MarkdownView Markdown="@Markdown" BaseDirectory="@BaseDirectory" />

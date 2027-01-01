@@ -56,12 +56,6 @@ public sealed class AppSettings
     public string ThemeColor { get; set; } = AccentColors.DefaultKey;
 
     /// <summary>
-    /// 启动器背景的不透明度，取值 0.55–1.0。
-    /// Background opacity of the launcher, from 0.55 to 1.0.
-    /// </summary>
-    public double LauncherOpacity { get; set; } = 1.0;
-
-    /// <summary>
     /// 主搜索框的自定义占位文字；为空时使用内置文字。
     /// Custom placeholder for the main search box; the built-in text is used when empty.
     /// </summary>
@@ -103,7 +97,6 @@ public sealed class AppSettings
         Theme = Theme,
         Language = Language,
         ThemeColor = ThemeColor,
-        LauncherOpacity = LauncherOpacity,
         SearchPlaceholder = SearchPlaceholder,
         AutoPasteMode = AutoPasteMode,
         ClipboardHistoryEnabled = ClipboardHistoryEnabled,
@@ -244,9 +237,6 @@ public sealed class SettingsService : IAsyncDisposable
         settings.Theme = AppThemeModes.ToSettingValue(AppThemeModes.Parse(settings.Theme));
         settings.Language = AppLanguages.Normalize(settings.Language);
         settings.ThemeColor = AccentColors.Normalize(settings.ThemeColor);
-        settings.LauncherOpacity = double.IsFinite(settings.LauncherOpacity)
-            ? Math.Clamp(settings.LauncherOpacity, 0.55, 1.0)
-            : 1.0;
         settings.SearchPlaceholder ??= string.Empty;
         settings.SearchPlaceholder = settings.SearchPlaceholder.Trim();
         settings.AutoPasteMode = AutoPasteModes.Normalize(settings.AutoPasteMode);

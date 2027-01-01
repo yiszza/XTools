@@ -1,38 +1,65 @@
-<div class="xt-page-body">
-    <div class="xt-card">
-        <div class="xt-setting-row xt-setting-row-last">
+<PageBody Model="@Vm">
+    <div class="xt-card xt-profile-root">
+        <div class="xt-setting-row xt-setting-row-last @(Highlight == "root" ? "is-search-target" : "")">
+            <div class="xt-data-icon"><text class="xt-status-symbol">&#xE8B7;</text></div>
             <div class="xt-setting-text">
                 <text class="xt-card-heading">@Strings.data_heading.CurrentValue</text>
                 <text class="xt-row-desc">@Vm.Summary</text>
-                <text class="xt-row-desc">@Vm.DataDirectory</text>
+                <ToolTip Content="@Vm.DataDirectory" ShowDelay="300">
+                    <text class="xt-data-path">@Vm.DataDirectory</text>
+                </ToolTip>
             </div>
-            <div class="xt-setting-control">
+            <div class="xt-setting-control xt-gap-sm">
+                <ToolTip Content="@Strings.data_copy_path.CurrentValue" ShowDelay="350">
+                    <div>
+                        <Button class="xt-btn-titlebar" aria-label="@Strings.data_copy_path.CurrentValue" @onclick="() => CopyPath(Vm.DataDirectory)">
+                            <text class="xt-symbol">&#xE8C8;</text>
+                        </Button>
+                    </div>
+                </ToolTip>
                 <Button IsAccent="true" @onclick="() => OpenDirectory(Vm.DataDirectory)">@Strings.data_open_data.CurrentValue</Button>
             </div>
         </div>
     </div>
 
     <text class="xt-section-label">@Strings.data_folders.CurrentValue</text>
-    <div class="xt-card">
-        @for (var i = 0; i < Folders.Count; i++)
+    <div class="xt-card xt-folder-list">
+        @foreach (var folder in Folders)
         {
-            var folder = Folders[i];
-            <div @key="folder.Path" class="@(i == Folders.Count - 1 ? "xt-setting-row xt-setting-row-last" : "xt-setting-row")">
+            <div @key="folder.Path" class="xt-setting-row @(folder == Folders[^1] ? "xt-setting-row-last" : "") @(Highlight == folder.Name ? "is-search-target" : "")">
+                <div class="xt-folder-symbol"><text class="xt-symbol">@folder.Glyph</text></div>
                 <div class="xt-setting-text">
-                    <text class="xt-row-title">@folder.Title</text>
+                    <div class="xt-row xt-gap-md">
+                        <text class="xt-row-title">@folder.Title</text>
+                        <ToolTip Content="@folder.Path" ShowDelay="300">
+                            <text class="xt-folder-name">@folder.Name</text>
+                        </ToolTip>
+                    </div>
                     <text class="xt-row-desc">@folder.Desc</text>
-                    <text class="xt-row-desc">@folder.Path</text>
                 </div>
-                <div class="xt-setting-control">
-                    <Button @onclick="() => OpenDirectory(folder.Path)">@Strings.data_open.CurrentValue</Button>
+                <div class="xt-setting-control xt-gap-sm">
+                    <ToolTip Content="@(Strings.data_copy_path.CurrentValue + "  ·  " + folder.Path)" ShowDelay="350">
+                        <div>
+                            <Button class="xt-btn-titlebar" aria-label="@(Strings.data_copy_path.CurrentValue + " · " + folder.Title)" @onclick="() => CopyPath(folder.Path)">
+                                <text class="xt-symbol">&#xE8C8;</text>
+                            </Button>
+                        </div>
+                    </ToolTip>
+                    <Button class="xt-btn-small" aria-label="@(Strings.data_open.CurrentValue + " · " + folder.Title)" @onclick="() => OpenDirectory(folder.Path)">
+                        <text>@Strings.data_open.CurrentValue</text><text class="xt-symbol">&#xE8A7;</text>
+                    </Button>
                 </div>
             </div>
         }
     </div>
 
-    <text class="xt-muted">@Strings.data_note.CurrentValue</text>
-</div>
+    <div class="xt-settings-note">
+        <text class="xt-symbol xt-secondary">&#xE946;</text>
+        <text class="xt-muted xt-grow">@Strings.data_note.CurrentValue</text>
+    </div>
+</PageBody>
 
 @code {
     public object App { get; set; } = null!;
+    public string? Highlight { get; set; }
 }

@@ -1,53 +1,63 @@
-.xt-dialog-window { width: 100%; height: 100%; display: flex; flex-direction: column; background-color: var(--xt-card); color: var(--xt-ink); position: relative; }
-.xt-dialog-caption { display: flex; flex-direction: row; align-items: center; justify-content: space-between; flex-shrink: 0; padding: 10px 12px 6px 24px; }
-.xt-dialog-title { font-size: 20px; font-weight: 600; color: var(--xt-ink); white-space: normal; }
+.xt-dialog-window { width: 100%; height: 100%; display: flex; flex-direction: column; background-color: var(--xt-surface); color: var(--xt-ink); position: relative; }
+.xt-dialog-caption { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; padding: 14px 14px 6px 24px; }
+.xt-dialog-title { font-size: 20px; line-height: 26px; font-weight: 600; color: var(--xt-ink); min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .xt-dialog-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 24px; scrollbar-width: thin; box-sizing: border-box; }
-.xt-dialog-actions { background-color: var(--xt-bg); border-top: 1px solid var(--xt-line); padding: 16px 24px; display: flex; flex-direction: row; justify-content: flex-end; gap: 10px; flex-shrink: 0; box-sizing: border-box; }
+.xt-dialog-actions { background-color: var(--xt-bg); border-top: 1px solid var(--xt-line); padding: 16px 24px; display: flex; flex-direction: row; align-items: center; justify-content: flex-end; gap: 10px; flex-shrink: 0; box-sizing: border-box; }
 .xt-dialog-actions-split { display: flex; flex-direction: row; gap: 10px; flex-shrink: 0; }
 .xt-dialog-actions-split > .cell { flex: 1; }
 .xt-dialog-actions-split .aw-button { width: 100%; }
 
-.xt-confirm-message { font-size: 14px; line-height: 21px; color: var(--xt-ink); white-space: normal; margin: 12px 0 20px; }
+.xt-symbol.xt-confirm-warning { width: 34px; height: 34px; line-height: 34px; font-size: 17px; text-align: center; flex-shrink: 0; background-color: var(--xt-error-soft); color: var(--xt-error); border-radius: 9px; }
+.xt-confirm-actions .aw-button { border-radius: 7px; }
+.xt-confirm-actions .aw-button.xt-confirm-destructive { background-color: var(--xt-error); color: var(--xt-card); border-color: var(--xt-error); }
+.xt-confirm-actions .aw-button.xt-confirm-destructive:hover { opacity: 0.9; }
+.xt-confirm-message { font-size: 14px; line-height: 22px; color: var(--xt-ink); white-space: normal; overflow-wrap: anywhere; margin: 2px 0 14px; }
 
-.xt-install-summary { background-color: var(--xt-bg); border: 1px solid var(--xt-line); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.xt-install-summary { background-color: var(--xt-card); border: 1px solid var(--xt-line); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
 .xt-install-field { display: flex; flex-direction: row; gap: 14px; align-items: flex-start; }
 .xt-install-field-label { width: 70px; flex-shrink: 0; font-size: 13px; color: var(--xt-secondary); }
 .xt-install-field-value { flex: 1; min-width: 0; font-size: 13px; color: var(--xt-ink); white-space: normal; overflow-wrap: anywhere; word-break: break-all; }
-.xt-install-warning { display: flex; flex-direction: row; gap: 12px; align-items: flex-start; padding: 4px 0 14px; }
+.xt-install-warning { display: flex; flex-direction: row; gap: 10px; align-items: flex-start; border-radius: 8px; padding: 14px; background-color: var(--xt-warning-soft); border: 1px solid var(--xt-line); }
 
-.xt-detail-hero { background-color: var(--xt-card); border: 1px solid var(--xt-line); border-radius: 8px; padding: 20px; display: flex; flex-direction: column; gap: 14px; margin-bottom: 12px; }
-.xt-detail-name { font-size: 26px; font-weight: 600; color: var(--xt-ink); }
-.xt-status-pill { border-radius: 12px; padding: 5px 10px; background-color: var(--xt-well); font-size: 12px; color: var(--xt-ink); white-space: nowrap; }
+.xt-detail-identity { gap: 14px; }
+.xt-detail-hero .xt-tag { color: var(--xt-accent-ink); background-color: var(--xt-accent-soft); border-width: 0; padding: 2px 8px; }
+.xt-detail-hero { background: linear-gradient(130deg, var(--xt-accent-soft) 0%, var(--xt-card) 75%); border: 1px solid var(--xt-line); border-radius: 8px; padding: 20px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
+.xt-detail-name { font-size: 23px; font-weight: 600; color: var(--xt-ink); min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.xt-status-pill { display: flex; flex-direction: row; align-items: center; gap: 7px; border-radius: 12px; padding: 5px 10px; background-color: var(--xt-well); flex-shrink: 0; }
 .xt-detail-card { background-color: var(--xt-card); border: 1px solid var(--xt-line); border-radius: 8px; padding: 14px 16px; margin-bottom: 12px; display: flex; flex-direction: column; }
 .xt-detail-kv { display: flex; flex-direction: row; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--xt-divider); }
 .xt-detail-kv.last { border-bottom-width: 0; }
 .xt-detail-key { width: 150px; flex-shrink: 0; font-size: 12px; color: var(--xt-secondary); }
-.xt-detail-val { flex: 1; font-size: 13px; color: var(--xt-ink); white-space: normal; }
+.xt-detail-val { flex: 1; min-width: 0; font-size: 13px; color: var(--xt-ink); white-space: normal; overflow-wrap: anywhere; }
 .xt-command-row { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--xt-divider); }
 .xt-command-row.last { border-bottom-width: 0; }
 
 .xt-version-row { background-color: var(--xt-card); border: 1px solid var(--xt-line); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
-.xt-version-head { display: flex; flex-direction: row; align-items: center; gap: 10px; }
+.xt-version-head { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; }
 
-.xt-readme-pad { padding: 6px 10px 20px 10px; }
+.xt-readme-pad { padding: 10px 24px 22px; }
 
 /* Welcome */
 .xt-welcome-window { width: 100%; height: 100%; background-color: var(--xt-card); color: var(--xt-ink); position: relative; display: flex; flex-direction: column; overflow: hidden; }
-.xt-welcome-dismiss { position: absolute; right: 4px; top: 4px; z-index: 20; }
-.xt-welcome-hero { background: linear-gradient(135deg, var(--xt-accent-soft) 0%, transparent 55%, rgba(165, 138, 255, 0.14) 100%); padding: 28px 28px 22px 28px; display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
+.xt-welcome-dismiss { position: absolute; right: 8px; top: 8px; z-index: 20; }
+.xt-welcome-hero { background: linear-gradient(165deg, var(--xt-accent-soft) 0%, var(--xt-card) 83%); padding: 32px 28px 22px; display: flex; flex-direction: column; align-items: center; gap: 8px; flex-shrink: 0; }
 .xt-welcome-icon { width: 64px; height: 64px; object-fit: contain; margin-bottom: 6px; }
-.xt-welcome-title { font-size: 28px; font-weight: 600; text-align: center; color: var(--xt-ink); }
-.xt-welcome-subtitle { font-size: 14px; color: var(--xt-secondary); text-align: center; }
-.xt-welcome-hotkey-card { margin: 0 28px; background-color: var(--xt-accent-soft); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: row; align-items: center; gap: 12px; flex-shrink: 0; }
-.xt-welcome-symbol { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 22px; width: 28px; text-align: center; color: var(--xt-accent); flex-shrink: 0; }
-.xt-welcome-keys { display: flex; flex-direction: row; gap: 6px; flex-shrink: 0; }
-.xt-welcome-tips { margin: 20px 32px 22px 44px; display: flex; flex-direction: column; gap: 15px; }
-.xt-welcome-tip { display: flex; flex-direction: row; align-items: flex-start; gap: 12px; }
+.xt-welcome-title { font-size: 27px; line-height: 34px; font-weight: 600; text-align: center; color: var(--xt-ink); }
+.xt-welcome-subtitle { font-size: 14px; line-height: 20px; color: var(--xt-secondary); text-align: center; white-space: normal; }
+.xt-welcome-hotkey-card { margin: 0 28px; background-color: var(--xt-accent-soft); border: 1px solid var(--xt-accent-border); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: row; align-items: center; gap: 12px; flex-shrink: 0; }
+.xt-welcome-symbol { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 21px; width: 28px; text-align: center; color: var(--xt-accent-ink); flex-shrink: 0; }
+.xt-welcome-tips { margin: 14px 28px 12px; display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; }
+.aw-button.xt-welcome-link { width: 100%; height: auto; min-height: 65px; padding: 10px 15px; border: 1px solid transparent; border-radius: 8px; background-color: transparent; justify-content: flex-start; }
+.aw-button.xt-welcome-link:hover { background-color: var(--xt-surface); border-color: var(--xt-line); }
+.aw-button.xt-welcome-link:active { background-color: var(--xt-accent-soft); }
+.xt-welcome-tip { width: 100%; display: flex; flex-direction: row; align-items: center; gap: 12px; text-align: left; }
+.xt-symbol.xt-welcome-chevron { font-size: 12px; color: var(--xt-secondary); flex-shrink: 0; }
+.xt-welcome-link:hover .xt-welcome-chevron { color: var(--xt-accent-ink); }
 .xt-welcome-tip-title { font-size: 14px; font-weight: 600; color: var(--xt-ink); line-height: 20px; }
-.xt-welcome-tip-body { font-size: 13px; color: var(--xt-secondary); line-height: 19px; white-space: normal; margin-top: 2px; }
+.xt-welcome-tip-body { font-size: 13px; font-weight: 400; color: var(--xt-secondary); line-height: 19px; white-space: normal; margin-top: 2px; }
 
 /* Markdown */
-.md-root { display: flex; flex-direction: column; gap: 8px; color: var(--xt-ink); padding: 2px; }
+.md-root { display: flex; flex-direction: column; gap: 10px; color: var(--xt-ink); padding: 2px; overflow-wrap: anywhere; }
 .md-h1 { font-size: 24px; font-weight: 600; line-height: 32px; margin-top: 10px; color: var(--xt-ink); white-space: normal; }
 .md-h2 { font-size: 20px; font-weight: 600; line-height: 28px; margin-top: 8px; color: var(--xt-ink); white-space: normal; }
 .md-h3 { font-size: 17px; font-weight: 600; line-height: 24px; margin-top: 6px; color: var(--xt-ink); white-space: normal; }
@@ -57,12 +67,12 @@
 .md-list-row { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; padding-left: 8px; }
 .md-code-box { background-color: var(--xt-well); border: 1px solid var(--xt-line); border-radius: 6px; padding: 10px 12px; overflow-x: auto; }
 .md-code { font-family: Consolas, monospace; font-size: 12.5px; line-height: 19px; color: var(--xt-ink); white-space: pre-wrap; }
-.md-quote { border-left: 3px solid var(--xt-accent-border); padding: 4px 12px; background-color: var(--xt-well); }
+.md-quote { border-left: 3px solid var(--xt-accent-border); padding: 8px 12px; background-color: var(--xt-well); }
 .md-rule { height: 1px; background-color: var(--xt-line); margin: 8px 0; }
 .md-table-row { display: flex; flex-direction: row; gap: 12px; padding: 6px 4px; border-bottom: 1px solid var(--xt-line); }
 .md-table-cell { flex: 1; min-width: 0; font-size: 13px; color: var(--xt-ink); white-space: normal; }
 .md-inline-code { font-family: Consolas, monospace; font-size: 13px; background-color: var(--xt-well); border-radius: 4px; padding: 1px 4px; }
-.md-link { color: var(--xt-accent); text-decoration: underline; cursor: pointer; }
+.md-link { color: var(--xt-accent-ink); text-decoration: underline; cursor: pointer; }
 .md-image { max-width: 100%; max-height: 360px; object-fit: contain; }
 
 .md-bold { font-weight: 600; }
@@ -72,10 +82,10 @@
 
 .xt-install-head { padding: 22px 24px 12px 24px; flex-shrink: 0; }
 .xt-install-title { font-size: 21px; font-weight: 600; color: var(--xt-ink); white-space: normal; }
-.xt-install-icon-box { width: 44px; height: 44px; border-radius: 8px; background-color: var(--xt-card); border: 1px solid var(--xt-line); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 22px; color: var(--xt-accent); font-family: "Segoe Fluent Icons"; }
+.xt-install-icon-box { width: 46px; height: 46px; border-radius: 8px; background-color: var(--xt-accent-soft); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 22px; color: var(--xt-accent-ink); font-family: "Segoe Fluent Icons"; }
 .xt-summary-name { font-size: 17px; font-weight: 600; color: var(--xt-ink); white-space: normal; }
 .xt-field-block { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
-.xt-cmd-header { display: flex; flex-direction: row; align-items: center; padding: 4px 0 6px; font-size: 12px; color: var(--xt-secondary); }
+.xt-cmd-header { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 0 0 10px; font-size: 12px; color: var(--xt-secondary); border-bottom: 1px solid var(--xt-divider); }
 
 .xt-version-num { font-size: 16px; font-weight: 600; color: var(--xt-ink); }
 .xt-fw-semibold { font-weight: 600; }
@@ -87,3 +97,14 @@
 .xt-col-w80 { width: 80px; flex-shrink: 0; }
 .xt-col-w64 { width: 64px; flex-shrink: 0; text-align: right; }
 .xt-desc-gap { margin: 4px 0 8px; }
+.xt-dialog-label { font-size: 14px; line-height: 20px; color: var(--xt-secondary); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aw-button.xt-dialog-close { flex-shrink: 0; }
+.aw-button.xt-dialog-close:hover, .xt-welcome-dismiss .aw-button:hover { background-color: #c42b1c; color: #ffffff; }
+.xt-dialog-close .xt-symbol { font-size: 12px; }
+.xt-dialog-actions .aw-button { min-width: 86px; }
+.xt-version-row.is-recommended { border-color: var(--xt-accent-border); }
+.xt-recommended { color: var(--xt-accent-ink); font-size: 12px; background-color: var(--xt-accent-soft); border-radius: 4px; padding: 3px 8px; }
+.xt-welcome-hotkey-card.is-error { background-color: var(--xt-error-soft); border-color: var(--xt-error); }
+.xt-welcome-hotkey-card.is-error .xt-welcome-symbol { color: var(--xt-error); }
+.xt-welcome-hotkey-card .xt-keycap { background-color: var(--xt-card); }
+.xt-welcome-actions .aw-button { flex-shrink: 0; min-width: 112px; }

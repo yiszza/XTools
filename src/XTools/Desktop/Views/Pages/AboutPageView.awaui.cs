@@ -11,7 +11,6 @@ public partial class AboutPageView
     private LauncherApplication AppCore => (LauncherApplication)App;
     private AboutPageViewModel? _vm;
     private AboutPageViewModel Vm => _vm ??= CreateViewModel();
-    private bool _copied;
 
     protected override void OnMount()
     {
@@ -45,15 +44,13 @@ public partial class AboutPageView
     private void OpenData()
     {
         try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{Vm.DataDirectory}\"") { UseShellExecute = true }); }
-        catch { }
+        catch (Exception ex) { Vm.Status = new(string.Format(Strings.toast_open_failed.CurrentValue, ex.Message), ToastSeverity.Error); }
     }
 
-    private async void CopyDiagnostics()
+    private void CopyDiagnostics()
     {
-        if (!AppCore.Clipboard.SetText(Vm.Diagnostics)) return;
-        _copied = true;
-        Invalidate();
-        await Task.Delay(2000);
-        if (IsMounted) { _copied = false; Invalidate(); }
+        Vm.Status = AppCore.Clipboard.SetText(Vm.Diagnostics)
+            ? new(Strings.about_copied.CurrentValue, ToastSeverity.Success)
+            : new(Strings.toast_copy_failed.CurrentValue, ToastSeverity.Error);
     }
 }

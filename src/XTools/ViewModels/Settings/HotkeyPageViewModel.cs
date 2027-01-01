@@ -1,7 +1,8 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using XTools.Core.Settings;
 using XTools.Core.Search;
+using XTools.Core.Settings;
+using XTools.Core.Usage;
 using XTools.Localization;
 
 namespace XTools.ViewModels;
@@ -10,14 +11,20 @@ namespace XTools.ViewModels;
 /// 热键设置页视图模型。
 /// View model for the hotkey settings page.
 /// </summary>
-public sealed partial class HotkeyPageViewModel : ObservableObject
+public sealed partial class HotkeyPageViewModel : StatusViewModel
 {
     private readonly SettingsService _settings;
     private readonly Func<string, string?> _applyHotkey;
     private readonly Func<IReadOnlyList<CommandEntry>> _entries;
     private readonly Func<string, string, string?>? _bind;
     private readonly Func<string, bool>? _active;
-    private CommandHotkeyRow? _target;
+    private readonly UsageTracker? _usage;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RecordingKey))]
+    private CommandHotkeyRow? _recordingTarget;
+
+    public string? RecordingKey => RecordingTarget?.Key;
 
     [ObservableProperty]
     private string _filter = "";
@@ -31,8 +38,7 @@ public sealed partial class HotkeyPageViewModel : ObservableObject
     {
         var overrides = _settings.Snapshot().CommandHotkeys;
         var entries = _entries();
-        if (_target is not null && !entries.Any(e => e.Key == _target.Key))
-            CancelRecording();
+        var usage = _usage?.Snapshot();
 
         var filter = Filter.Trim();
         Rows = entries.Select(e =>
@@ -42,11 +48,14 @@ public sealed partial class HotkeyPageViewModel : ObservableObject
                     overrides.ContainsKey(e.Key), gesture.Length > 0 && _active?.Invoke(e.Key) == false);
             })
             .Where(row => row.Matches(filter))
-            .OrderByDescending(row => row.Conflict)
-            .ThenByDescending(row => row.Bound)
+            .OrderByDescending(row => row.Bound)
+            .ThenByDescending(row => usage?.GetValueOrDefault(row.Key).Count ?? 0)
             .ThenBy(row => row.Plugin)
             .ThenBy(row => row.Name)
+            .ThenBy(row => row.Key, StringComparer.Ordinal)
             .ToArray();
+        if (RecordingKey is not null && !Rows.Any(row => row.Key == RecordingKey))
+            CancelRecording();
     }
 
     public void Change(CommandHotkeyRow row, string? gesture)
@@ -61,7 +70,7 @@ public sealed partial class HotkeyPageViewModel : ObservableObject
         var error = _bind(row.Key, gesture ?? entry.Hotkey ?? "");
         if (error is not null)
         {
-            StatusMessage = error;
+            Status = new(error, ToastSeverity.Error);
             return;
         }
 
@@ -74,7 +83,7 @@ public sealed partial class HotkeyPageViewModel : ObservableObject
         });
         CancelRecording();
         RefreshCommands();
-        StatusMessage = Strings.hotkey_updated.CurrentValue;
+        Status = new(Strings.hotkey_updated.CurrentValue, ToastSeverity.Success);
     }
 
     [ObservableProperty]
@@ -85,9 +94,6 @@ public sealed partial class HotkeyPageViewModel : ObservableObject
 
     [ObservableProperty]
     private string _recordingText = string.Empty;
-
-    [ObservableProperty]
-    private string? _statusMessage;
 
     /// <summary>
     /// 创建热键页视图模型。
@@ -103,8 +109,9 @@ public sealed partial class HotkeyPageViewModel : ObservableObject
     /// </param>
     public HotkeyPageViewModel(SettingsService settings, Func<string, string?> applyHotkey,
         Func<IReadOnlyList<CommandEntry>>? entries = null, Func<string, string, string?>? bind = null,
-        Func<string, bool>? active = null, string? activeGesture = null)
+        Func<string, bool>? active = null, string? activeGesture = null, UsageTracker? usage = null)
     {
+        _usage = usage;
         _entries = entries ?? (() => []);
         _bind = bind;
         _active = active;
@@ -120,10 +127,10 @@ public sealed partial class HotkeyPageViewModel : ObservableObject
     /// </summary>
     public void BeginRecording(CommandHotkeyRow? target = null)
     {
-        _target = target;
+        RecordingTarget = target;
         IsRecording = true;
         UpdateRecordingPreview(Strings.hotkey_recording.CurrentValue);
-        StatusMessage = null;
+        Status = null;
     }
 
     /// <summary>
@@ -132,7 +139,7 @@ public sealed partial class HotkeyPageViewModel : ObservableObject
     /// </summary>
     public void CancelRecording()
     {
-        _target = null;
+        RecordingTarget = null;
         IsRecording = false;
         RecordingText = string.Empty;
     }
@@ -149,7 +156,7 @@ public sealed partial class HotkeyPageViewModel : ObservableObject
     {
         if (IsRecording)
         {
-            RecordingText = _target is null ? text : $"{_target.Plugin} · {_target.Name}  {text}";
+            RecordingText = text;
         }
     }
 
@@ -163,24 +170,24 @@ public sealed partial class HotkeyPageViewModel : ObservableObject
     /// </param>
     public void CommitRecording(string gesture)
     {
-        if (_target is { } row)
+        if (!IsRecording) return;
+        if (RecordingTarget is { } target)
         {
-            Change(row, gesture);
+            Change(target, gesture);
             return;
         }
 
         var error = _applyHotkey(gesture);
         if (error is not null)
         {
-            StatusMessage = error;
+            Status = new(error, ToastSeverity.Error);
             RecordingText = Strings.hotkey_recording.CurrentValue;
             return;
         }
 
         CurrentHotkey = _settings.Snapshot().Hotkey;
-        IsRecording = false;
-        RecordingText = string.Empty;
-        StatusMessage = Strings.hotkey_updated.CurrentValue;
+        CancelRecording();
+        Status = new(Strings.hotkey_updated.CurrentValue, ToastSeverity.Success);
     }
 
     /// <summary>
@@ -194,14 +201,12 @@ public sealed partial class HotkeyPageViewModel : ObservableObject
         var error = _applyHotkey("Alt+Space");
         if (error is not null)
         {
-            StatusMessage = error;
+            Status = new(error, ToastSeverity.Error);
             return;
         }
 
         CurrentHotkey = _settings.Snapshot().Hotkey;
-        IsRecording = false;
-        RecordingText = string.Empty;
-        StatusMessage = Strings.hotkey_restored.CurrentValue;
+        Status = new(Strings.hotkey_restored.CurrentValue, ToastSeverity.Success);
     }
 
     /// <summary>

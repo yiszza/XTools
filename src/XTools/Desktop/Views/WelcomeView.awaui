@@ -1,7 +1,7 @@
 <div class="xt-welcome-window">
     <div class="xt-welcome-dismiss">
         <Button class="xt-btn-titlebar" aria-label="@Strings.welcome_close.CurrentValue" @onclick="CloseWindow">
-            <text>&#xE8BB;</text>
+            <text class="xt-symbol">&#xE8BB;</text>
         </Button>
     </div>
     <div class="xt-scroll xt-grow">
@@ -13,43 +13,45 @@
             <text class="xt-welcome-title">@Strings.welcome_title.CurrentValue</text>
             <text class="xt-welcome-subtitle">@Strings.welcome_subtitle.CurrentValue</text>
         </div>
-        <div class="xt-welcome-hotkey-card">
+        <div class="@(AppCore.ShortcutError is null ? "xt-welcome-hotkey-card" : "xt-welcome-hotkey-card is-error")">
             <text class="xt-welcome-symbol">&#xE765;</text>
-            <div class="xt-grow">
-                <div class="xt-col">
-                    <text class="xt-welcome-tip-title">@Strings.welcome_hotkey_label.CurrentValue</text>
-                    <text class="xt-welcome-tip-body">@(AppCore.ShortcutError ?? Strings.welcome_hotkey_body.CurrentValue)</text>
-                </div>
+            <div class="xt-col xt-grow">
+                <text class="xt-welcome-tip-title">@Strings.welcome_hotkey_label.CurrentValue</text>
+                <text class="xt-welcome-tip-body">@(AppCore.ShortcutError ?? Strings.welcome_hotkey_body.CurrentValue)</text>
             </div>
-            <div class="xt-welcome-keys">
-                @foreach (var key in Keys)
-                {
-                    <span @key="key" class="xt-keycap">@key</span>
-                }
-            </div>
+            <ShortcutKeys Gesture="@AppCore.CurrentHotkey" />
         </div>
         <div class="xt-welcome-tips">
-            <div class="xt-welcome-tip">
-                <text class="xt-welcome-symbol">&#xE721;</text>
-                <div class="xt-col xt-grow">
-                    <text class="xt-welcome-tip-title">@Strings.welcome_tip_search_title.CurrentValue</text>
-                    <text class="xt-welcome-tip-body">@Strings.welcome_tip_search_body.CurrentValue</text>
+            <Button Id="welcome-calculate" class="xt-welcome-link" aria-label="@Strings.welcome_tip_search_title.CurrentValue" @onclick="TryCalculation">
+                <div class="xt-welcome-tip">
+                    <text class="xt-welcome-symbol">&#xE721;</text>
+                    <div class="xt-col xt-grow">
+                        <text class="xt-welcome-tip-title">@Strings.welcome_tip_search_title.CurrentValue</text>
+                        <text class="xt-welcome-tip-body">@Strings.welcome_tip_search_body.CurrentValue</text>
+                    </div>
+                    <text class="xt-symbol xt-welcome-chevron">&#xE76C;</text>
                 </div>
-            </div>
-            <div class="xt-welcome-tip">
-                <text class="xt-welcome-symbol">&#xE77F;</text>
-                <div class="xt-col xt-grow">
-                    <text class="xt-welcome-tip-title">@Strings.welcome_tip_clipboard_title.CurrentValue</text>
-                    <text class="xt-welcome-tip-body">@Strings.welcome_tip_clipboard_body.CurrentValue</text>
+            </Button>
+            <Button Id="welcome-history" class="xt-welcome-link" aria-label="@Strings.welcome_tip_clipboard_title.CurrentValue" @onclick="ShowClipboard">
+                <div class="xt-welcome-tip">
+                    <text class="xt-welcome-symbol">&#xE77F;</text>
+                    <div class="xt-col xt-grow">
+                        <text class="xt-welcome-tip-title">@Strings.welcome_tip_clipboard_title.CurrentValue</text>
+                        <text class="xt-welcome-tip-body">@Strings.welcome_tip_clipboard_body.CurrentValue</text>
+                    </div>
+                    <text class="xt-symbol xt-welcome-chevron">&#xE76C;</text>
                 </div>
-            </div>
-            <div class="xt-welcome-tip">
-                <text class="xt-welcome-symbol">&#xE74C;</text>
-                <div class="xt-col xt-grow">
-                    <text class="xt-welcome-tip-title">@Strings.welcome_tip_plugins_title.CurrentValue</text>
-                    <text class="xt-welcome-tip-body">@Strings.welcome_tip_plugins_body.CurrentValue</text>
+            </Button>
+            <Button Id="welcome-store" class="xt-welcome-link" aria-label="@Strings.welcome_tip_plugins_title.CurrentValue" @onclick="OpenStore">
+                <div class="xt-welcome-tip">
+                    <text class="xt-welcome-symbol">&#xE74C;</text>
+                    <div class="xt-col xt-grow">
+                        <text class="xt-welcome-tip-title">@Strings.welcome_tip_plugins_title.CurrentValue</text>
+                        <text class="xt-welcome-tip-body">@Strings.welcome_tip_plugins_body.CurrentValue</text>
+                    </div>
+                    <text class="xt-symbol xt-welcome-chevron">&#xE76C;</text>
                 </div>
-            </div>
+            </Button>
         </div>
     </div>
     <div class="xt-dialog-actions xt-welcome-actions">
@@ -61,5 +63,5 @@
 
 @code {
     public object App { get; set; } = null!;
-    public Action? Start { get; set; }
+    public Action<string?>? Start { get; set; }
 }

@@ -1,5 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
-using XTools.Core;
+﻿using XTools.Core;
 using XTools.Core.Plugins;
 using XTools.Localization;
 
@@ -9,7 +8,7 @@ namespace XTools.ViewModels;
 /// 我的数据页：展示设置、日志、扩展与插件数据所在位置。
 /// The data page: shows where settings, logs, extensions, and plugin data live.
 /// </summary>
-public sealed partial class DataPageViewModel : ObservableObject
+public sealed partial class DataPageViewModel : StatusViewModel
 {
     private readonly int _pluginsCount;
     private readonly int _commandCount;

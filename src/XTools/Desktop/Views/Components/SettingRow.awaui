@@ -19,5 +19,6 @@
     public string? Glyph { get; set; }
     public bool Last { get; set; }
     public AwAUI.UI.NodeList? Children { get; set; }
-    private string RowClass => Last ? "xt-setting-row xt-setting-row-last" : "xt-setting-row";
+    public bool Highlight { get; set; }
+    private string RowClass => $"xt-setting-row{(Last ? " xt-setting-row-last" : "")}{(Highlight ? " is-search-target" : "")}";
 }
