@@ -5,7 +5,7 @@ using XTools.Localization;
 
 namespace XTools.ViewModels;
 
-public abstract partial class PluginListViewModel<T> : ObservableObject where T : INotifyPropertyChanged
+public abstract partial class PluginListViewModel<T> : StatusViewModel where T : INotifyPropertyChanged
 {
     [ObservableProperty]
     private string _query = string.Empty;

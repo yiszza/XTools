@@ -46,18 +46,24 @@ public sealed class StoreItemViewModel : IconCarrierViewModel
     private async Task LoadStoreIconAsync(IconService icons, StoreService? store)
     {
         var path = store is null ? Info.IconPath : await store.GetIconAsync(Info);
-        await LoadIconAsync(icons, null, path, 40);
+        if (!string.IsNullOrWhiteSpace(path)) await LoadIconAsync(icons, null, path, 40);
     }
+
+    internal int? CompareToInstalled(StoreVersion release) =>
+        SemVer.TryParse(_installedVersion, out var current) && SemVer.TryParse(release.Version, out var target)
+            ? target.CompareTo(current) : null;
 
     public string VersionAction(StoreVersion release)
     {
         if (!release.Compatible)
             return Strings.store_incompatible.CurrentValue;
-        if (!SemVer.TryParse(_installedVersion, out var current) || !SemVer.TryParse(release.Version, out var target))
-            return Strings.common_install.CurrentValue;
-        if (target < current)
-            return Strings.store_downgrade.CurrentValue;
-        return target == current ? Strings.common_installed.CurrentValue : Strings.common_update.CurrentValue;
+        return CompareToInstalled(release) switch
+        {
+            null => Strings.common_install.CurrentValue,
+            < 0 => Strings.store_downgrade.CurrentValue,
+            0 => Strings.store_reinstall.CurrentValue,
+            _ => Strings.common_update.CurrentValue,
+        };
     }
 
     /// <summary>
@@ -229,9 +235,6 @@ public sealed partial class StorePageViewModel : PluginListViewModel<StoreItemVi
     private bool _isBusy;
 
     [ObservableProperty]
-    private string _statusMessage = string.Empty;
-
-    [ObservableProperty]
     private string _lastSyncText = Strings.store_not_synced.CurrentValue;
 
     [ObservableProperty]
@@ -295,18 +298,19 @@ public sealed partial class StorePageViewModel : PluginListViewModel<StoreItemVi
     /// 表示初始化完成的任务。
     /// A task that represents the initialization.
     /// </returns>
-    public async Task InitializeAsync()
+    public async Task InitializeAsync(bool showSource = false)
     {
         if (IsBusy) return;
         RepositoryUrl = _settings.Snapshot().StoreRepositoryUrl;
-        SourceExpanded = string.IsNullOrWhiteSpace(RepositoryUrl);
+        var hasSource = !string.IsNullOrWhiteSpace(RepositoryUrl);
+        SourceExpanded = showSource || !hasSource;
         IsBusy = true;
         try
         {
             var cached = await Task.Run(_store.LoadCached).ConfigureAwait(true);
-            if (cached is not null && (SourceExpanded || cached.Location == RepositoryUrl.Trim()))
+            if (cached is not null && (!hasSource || cached.Location == RepositoryUrl.Trim()))
             {
-                StatusMessage = string.Empty;
+                Status = null;
                 await ApplyCatalogAsync(cached).ConfigureAwait(true);
                 return;
             }
@@ -342,31 +346,30 @@ public sealed partial class StorePageViewModel : PluginListViewModel<StoreItemVi
         if (string.IsNullOrEmpty(url))
         {
             SourceExpanded = true;
-            StatusMessage = Strings.store_need_repo.CurrentValue;
+            Status = new(Strings.store_need_repo.CurrentValue, ToastSeverity.Warning);
             return;
         }
 
         IsBusy = true;
-        StatusMessage = Strings.store_syncing.CurrentValue;
+        Status = HasItems ? new(Strings.store_syncing.CurrentValue) : null;
         try
         {
             var result = await Task.Run(() => _store.SyncAsync(url)).ConfigureAwait(true);
             if (result.Success && result.Catalog is not null)
             {
                 _settings.Update(settings => settings.StoreRepositoryUrl = url);
-                StatusMessage = result.Message;
-                await ApplyCatalogAsync(result.Catalog).ConfigureAwait(true);
+                await ApplyCatalogAsync(result.Catalog, result.Message).ConfigureAwait(true);
             }
             else
             {
                 SourceExpanded = true;
-                StatusMessage = result.Message;
+                Status = new(result.Message, ToastSeverity.Error);
             }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "同步扩展商店失败。");
-            StatusMessage = string.Format(Strings.store_sync_failed.CurrentValue, ex.Message);
+            Status = new(string.Format(Strings.store_sync_failed.CurrentValue, ex.Message), ToastSeverity.Error);
         }
         finally
         {
@@ -409,17 +412,17 @@ public sealed partial class StorePageViewModel : PluginListViewModel<StoreItemVi
 
         IsBusy = true;
         var action = release is null ? item.ButtonText : item.VersionAction(release);
-        StatusMessage = string.Format(Strings.store_busy.CurrentValue, action, item.Name);
+        Status = new(string.Format(Strings.store_busy.CurrentValue, action, item.Name));
         try
         {
             var result = await Task.Run(() => _store.InstallAsync(_plugins, item.Info, release?.Version, downgradeFrom)).ConfigureAwait(true);
             await ReloadInstalledVersionsAsync().ConfigureAwait(true);
-            StatusMessage = result.Message;
+            Status = new(result.Message, result.Success ? ToastSeverity.Success : ToastSeverity.Error);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "安装商店扩展失败。");
-            StatusMessage = string.Format(Strings.store_install_failed.CurrentValue, ex.Message);
+            Status = new(string.Format(Strings.store_install_failed.CurrentValue, ex.Message), ToastSeverity.Error);
         }
         finally
         {
@@ -432,16 +435,16 @@ public sealed partial class StorePageViewModel : PluginListViewModel<StoreItemVi
         if (IsBusy || item.Info.Index is null)
             return [];
         IsBusy = true;
-        StatusMessage = Strings.store_loading_versions.CurrentValue;
+        Status = new(Strings.store_loading_versions.CurrentValue);
         try
         {
             var versions = await _store.GetVersionsAsync(item.Info.Index);
-            StatusMessage = string.Empty;
+            Status = null;
             return versions;
         }
         catch (Exception ex)
         {
-            StatusMessage = string.Format(Strings.store_sync_failed.CurrentValue, ex.Message);
+            Status = new(string.Format(Strings.store_sync_failed.CurrentValue, ex.Message), ToastSeverity.Error);
             return [];
         }
         finally
@@ -455,7 +458,7 @@ public sealed partial class StorePageViewModel : PluginListViewModel<StoreItemVi
     // Keep the source of the displayed packages even if the user edits the input or refresh fails.
     internal string CatalogLocation { get; private set; } = string.Empty;
 
-    private async Task ApplyCatalogAsync(StoreCatalog catalog)
+    private async Task ApplyCatalogAsync(StoreCatalog catalog, string summary = "")
     {
         var installed = await Task.Run(_plugins.GetPluginInfos).ConfigureAwait(true);
         var versions = installed.ToDictionary(info => info.Id, info => info.Version, StringComparer.Ordinal);
@@ -476,8 +479,13 @@ public sealed partial class StorePageViewModel : PluginListViewModel<StoreItemVi
             : string.Format(Strings.store_last_sync.CurrentValue, catalog.SyncedAt.ToString("yyyy-MM-dd HH:mm"));
         if (catalog.Warnings.Count > 0)
         {
-            StatusMessage = string.Join(LocalizationText.SentenceSeparator,
-                catalog.Warnings.Take(3).Prepend(StatusMessage).Where(message => !string.IsNullOrWhiteSpace(message)));
+            Status = new(string.Join(LocalizationText.SentenceSeparator,
+                catalog.Warnings.Take(3).Prepend(summary).Where(message => !string.IsNullOrWhiteSpace(message))),
+                ToastSeverity.Warning);
+        }
+        else if (summary.Length > 0)
+        {
+            Status = new(summary, ToastSeverity.Success);
         }
     }
 

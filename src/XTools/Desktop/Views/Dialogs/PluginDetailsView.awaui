@@ -1,22 +1,27 @@
 <AwAUI.UI.Div class="xt-dialog-window" OnKeyDownCapture="OnKeyDown">
     <div class="xt-dialog-caption" data-window-region="caption">
-        <text class="xt-row-title xt-muted">@string.Format(Strings.details_title.CurrentValue, Row.Name)</text>
-        <Button class="xt-btn-titlebar" aria-label="@Strings.details_close_name.CurrentValue" @onclick="CloseWindow">&#xE8BB;</Button>
+        <text class="xt-dialog-label">@string.Format(Strings.details_title.CurrentValue, Row.Name)</text>
+        <Button class="xt-btn-titlebar xt-dialog-close" aria-label="@Strings.details_close_name.CurrentValue" @onclick="CloseWindow">
+            <text class="xt-symbol">&#xE8BB;</text>
+        </Button>
     </div>
     <div class="xt-dialog-body">
         <div class="xt-detail-hero">
             <div class="xt-row xt-between">
-                <div class="xt-row xt-gap-md xt-grow">
+                <div class="xt-row xt-detail-identity xt-grow">
                     <IconView Item="@Row" Class="xt-icon-xl" />
                     <div class="xt-col xt-grow">
                         <div class="xt-row xt-gap-sm">
                             <text class="xt-detail-name">@Row.Name</text>
-                            <text class="xt-badge">@Row.VersionText</text>
+                            <text class="xt-version-label">@Row.VersionText</text>
                         </div>
-                        <text class="xt-row-desc">&#xE77B;  @Row.AuthorText</text>
+                        <text class="xt-row-desc">@Row.AuthorText  ·  @Strings.details_plugin_id.CurrentValue  @Row.Info.Id</text>
                     </div>
                 </div>
-                <text class="xt-status-pill">@Row.EnabledText</text>
+                <div class="xt-status-pill">
+                    <div class="@(Row.HasLoadError ? "xt-state-dot is-error" : Row.IsEnabled ? "xt-state-dot is-loaded" : "xt-state-dot")"></div>
+                    <text class="xt-muted">@Row.EnabledText  ·  @Row.StatusSummaryText</text>
+                </div>
             </div>
             <text class="xt-row-title xt-leading-22">@Row.DescriptionText</text>
             @if (Row.HasTags)
@@ -35,26 +40,21 @@
             <div class="xt-banner xt-banner-error xt-mb-md"><text class="xt-row-desc">@Row.LoadErrorMessage</text></div>
         }
 
-        <div class="xt-detail-card">
-            <text class="xt-card-heading">@Strings.details_status.CurrentValue</text>
-            <div class="xt-divider xt-divider-spaced"></div>
-            <div class="xt-detail-kv"><text class="xt-detail-key">@Strings.details_plugin_id.CurrentValue</text><text class="xt-detail-val">@Row.Info.Id</text></div>
-            <div class="xt-detail-kv last"><text class="xt-detail-key">@Strings.details_status.CurrentValue</text><text class="xt-detail-val">@Row.StateText</text></div>
-        </div>
-
         @if (Row.HasCommands)
         {
             <div class="xt-detail-card">
-                <text class="xt-card-heading">@Strings.details_commands.CurrentValue</text>
                 <div class="xt-cmd-header">
-                    <text class="xt-grow">@Strings.details_command_name.CurrentValue</text>
+                    <div class="xt-row xt-grow xt-gap-md">
+                        <text class="xt-card-heading">@Strings.details_commands.CurrentValue</text>
+                        <text class="xt-badge">@Row.Commands.Count</text>
+                    </div>
                     <text class="xt-col-w80">@Strings.details_return_type.CurrentValue</text>
                     <text class="xt-col-w64">@Strings.details_usage.CurrentValue</text>
                 </div>
                 @for (var i = 0; i < Row.Commands.Count; i++)
                 {
                     var command = Row.Commands[i];
-                    <div @key="command.Name" class="@(i == Row.Commands.Count - 1 ? "xt-command-row last" : "xt-command-row")">
+                    <div @key="command" class="@(i == Row.Commands.Count - 1 ? "xt-command-row last" : "xt-command-row")">
                         <IconView Item="@command" Class="xt-icon-sm" />
                         <div class="xt-col xt-grow">
                             <text class="xt-row-title">@command.Name</text>

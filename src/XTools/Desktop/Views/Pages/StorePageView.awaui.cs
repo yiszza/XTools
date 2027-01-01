@@ -1,5 +1,4 @@
 using XTools.Platform;
-using XTools.Core;
 using Microsoft.Extensions.Logging;
 using XTools.Core.Store;
 using XTools.Localization;
@@ -24,7 +23,7 @@ public partial class StorePageView
         _refresh = new ComponentRefresh(Invalidate);
         _observer = Vm.Observe(_refresh.Request);
         LocalizationHost.CultureChanged += OnCultureChanged;
-        _ = Vm.InitializeAsync();
+        _ = Vm.InitializeAsync(showSource: Highlight == "source");
     }
 
     protected override void OnUnmount()
@@ -41,6 +40,14 @@ public partial class StorePageView
 
     private void OnFilterSelected(int index) => Vm.FilterIndex = index;
     private void ClearFilters() => Vm.ClearFiltersCommand.Execute(null);
+    private void OnSourceKey(AwAUI.UI.KeyEvent e)
+    {
+        if (e.IsComposing || e.Key is not ("Enter" or " ")) return;
+        e.PreventDefault();
+        e.StopPropagation();
+        ToggleSource();
+    }
+
     private void ToggleSource() => Vm.SourceExpanded = !Vm.SourceExpanded;
 
     private void SyncNow() => Vm.RefreshCommand.Execute(null);
@@ -53,9 +60,9 @@ public partial class StorePageView
             await Vm.PrepareReadmeAsync(item);
             if (!IsMounted) return;
             var error = AppCore.Dialogs.OpenReadmeWindow(item.Name, item.Info.FolderPath);
-            if (error is not null) Vm.StatusMessage = error;
+            if (error is not null) Vm.Status = new(error, ToastSeverity.Error);
         }
-        catch (Exception ex) { Vm.StatusMessage = string.Format(Strings.store_sync_failed.CurrentValue, ex.Message); }
+        catch (Exception ex) { Vm.Status = new(string.Format(Strings.store_sync_failed.CurrentValue, ex.Message), ToastSeverity.Error); }
         if (IsMounted) Invalidate();
     }
 
@@ -69,10 +76,7 @@ public partial class StorePageView
 
     private async void InstallFlow(StoreItemViewModel item, StoreVersion? release)
     {
-        string? downgradeFrom = null;
-        if (item.InstalledVersion is { } installed && release is not null &&
-            SemVer.TryParse(installed, out var current) && SemVer.TryParse(release.Version, out var target) && target < current)
-            downgradeFrom = installed;
+        var downgradeFrom = release is not null && item.CompareToInstalled(release) < 0 ? item.InstalledVersion : null;
         var source = string.IsNullOrWhiteSpace(Vm.CatalogLocation) ? Vm.RepositoryUrl : Vm.CatalogLocation;
         if (await AppCore.Dialogs.ShowInstallStoreDialogAsync(item, release, source, downgradeFrom, HostWindow))
         {

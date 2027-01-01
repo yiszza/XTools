@@ -1,127 +1,139 @@
-<div class="xt-page-body">
-    <div class="xt-toolbar">
+<div class="xt-catalog">
+    <div class="xt-toolbar xt-catalog-toolbar">
         <div class="xt-toolbar-grow">
-            <input class="xt-input" value="@Vm.Query" placeholder="@Strings.store_search_short.CurrentValue" @oninput="e => Vm.Query = e.Value" />
+            <SearchField Value="@Vm.Query" Placeholder="@Strings.store_search_short.CurrentValue" Changed="value => Vm.Query = value" />
         </div>
         <div class="xt-combo-wide">
             <ComboBox ItemsSource="@FilterOptions" SelectedIndex="@Vm.FilterIndex" SelectedIndexChanged="OnFilterSelected" />
         </div>
-        <Button IsEnabled="@(!Vm.IsBusy)" @onclick="CheckUpdates">
+        <Button class="@(Highlight == "updates" ? "is-search-target" : "")" IsEnabled="@(!Vm.IsBusy)" @onclick="CheckUpdates">
             <text class="xt-symbol">&#xE72C;</text><text>@Strings.store_check_updates.CurrentValue</text>
         </Button>
     </div>
-
-    <div class="xt-source-card">
-        <div class="xt-source-header" @onclick="ToggleSource">
-            <text class="xt-status-symbol">&#xE774;</text>
-            <text class="xt-row-title">@Strings.plugins_source.CurrentValue</text>
-            <text class="xt-muted xt-trim xt-grow">@Vm.LastSyncText</text>
+    <PageBody Model="@Vm">
+        <div class="xt-source-card @(Highlight == "source" ? "is-search-target" : "")">
+            <div class="xt-source-header" role="button" tabindex="0" @onkeydown="OnSourceKey" @onclick="ToggleSource">
+                <text class="xt-status-symbol">&#xE774;</text>
+                <text class="xt-row-title">@Strings.plugins_source.CurrentValue</text>
+                <text class="xt-muted xt-trim xt-grow">@Vm.LastSyncText</text>
+                @if (Vm.SourceExpanded)
+                {
+                    <text class="xt-nav-chevron">&#xE70D;</text>
+                }
+                else
+                {
+                    <text class="xt-nav-chevron">&#xE76C;</text>
+                }
+            </div>
             @if (Vm.SourceExpanded)
             {
-                <text class="xt-nav-chevron">&#xE70D;</text>
-            }
-            else
-            {
-                <text class="xt-nav-chevron">&#xE76C;</text>
+                <div class="xt-source-body">
+                    <div class="xt-toolbar">
+                        <div class="xt-toolbar-grow">
+                            <input class="xt-input" value="@Vm.RepositoryUrl" placeholder="@Strings.store_repo_placeholder.CurrentValue" @oninput="e => Vm.RepositoryUrl = e.Value" />
+                        </div>
+                        <Button IsAccent="true" IsEnabled="@(!Vm.IsBusy)" @onclick="SyncNow">@Strings.store_refresh.CurrentValue</Button>
+                    </div>
+                    <text class="xt-muted">@Strings.store_hint.CurrentValue</text>
+                </div>
             }
         </div>
-        @if (Vm.SourceExpanded)
+
+        @if (Vm.IsBusy)
         {
-            <div class="xt-source-body">
-                <div class="xt-toolbar">
-                    <div class="xt-toolbar-grow">
-                        <input class="xt-input" value="@Vm.RepositoryUrl" placeholder="@Strings.store_repo_placeholder.CurrentValue" @oninput="e => Vm.RepositoryUrl = e.Value" />
-                    </div>
-                    <Button IsAccent="true" IsEnabled="@(!Vm.IsBusy)" @onclick="SyncNow">@Strings.store_refresh.CurrentValue</Button>
-                </div>
-                <text class="xt-muted">@Strings.store_hint.CurrentValue</text>
+            <div class="xt-busy-bar"></div>
+        }
+
+        @if (!Vm.HasItems && Vm.IsBusy)
+        {
+            <div class="xt-empty-card">
+                <text class="xt-empty-icon">&#xE72C;</text>
+                <text class="xt-card-heading">@Strings.store_syncing.CurrentValue</text>
             </div>
         }
-    </div>
-
-    @if (Vm.IsBusy)
-    {
-        <div class="xt-busy-bar"></div>
-    }
-
-    @if (!Vm.HasItems)
-    {
-        <div class="xt-empty-card">
-            <text class="xt-empty-icon">&#xE719;</text>
-            <text class="xt-card-heading">@Strings.store_empty.CurrentValue</text>
-            <text class="xt-muted">@Strings.store_empty_hint.CurrentValue</text>
-        </div>
-    }
-    else if (Vm.NoMatches)
-    {
-        <div class="xt-empty-card">
-            <text class="xt-card-heading">@Strings.plugins_none.CurrentValue</text>
-            <Button @onclick="ClearFilters">@Strings.plugins_clear.CurrentValue</Button>
-        </div>
-    }
-    else
-    {
-        <div class="xt-page-stack">
-            @foreach (var pair in Vm.VisibleItems.Chunk(2).Select((c, i) => (Items: c, Index: i)))
-            {
-                <div @key="pair.Index" class="xt-store-row">
-                    @foreach (var item in pair.Items)
-                    {
-                        <div @key="item.Info.Id" class="xt-store-cell">
-                            <div class="xt-store-card">
-                                <div class="xt-store-header">
-                                    <IconView Item="@item" Class="xt-icon-md" />
-                                    <div class="xt-col xt-grow">
-                                        <text class="xt-plugin-name">@item.Name</text>
-                                        <text class="xt-row-desc">@item.AuthorText</text>
-                                    </div>
-                                    <text class="xt-badge">@item.VersionText</text>
-                                </div>
-                                <text class="xt-store-desc">@item.DescriptionText</text>
-                                <div class="xt-store-tags-row">
-                                    <text class="xt-row-desc xt-trim">@(item.HasTags ? item.TagSummary : "")</text>
-                                    @if (item.HasUpdate)
-                                    {
-                                        <text class="xt-accent-ink xt-row-desc xt-trim">@item.InstallStateText</text>
-                                    }
-                                </div>
-                                <div class="xt-store-footer">
-                                    @if (item.HasReadme)
-                                    {
-                                        <Button class="xt-btn-text" @onclick="() => OpenReadme(item)">@Strings.store_readme.CurrentValue</Button>
-                                    }
-                                    @if (item.HasVersions)
-                                    {
-                                        <Button class="xt-btn-text" @onclick="() => OpenVersions(item)">@Strings.store_versions.CurrentValue</Button>
-                                    }
-                                    <div class="xt-grow"></div>
-                                    @if (item.CanInstall)
-                                    {
-                                        <Button IsAccent="true" IsEnabled="@(!Vm.IsBusy)" @onclick="() => InstallFlow(item, null)">@item.ButtonText</Button>
-                                    }
-                                    else
-                                    {
-                                        <text class="xt-installed-label">✓  @item.ButtonText</text>
-                                    }
-                                </div>
+        else if (!Vm.HasItems)
+        {
+            <div class="xt-empty-card">
+                <text class="xt-empty-icon">&#xE719;</text>
+                <text class="xt-card-heading">@Strings.store_empty.CurrentValue</text>
+                <text class="xt-muted">@Strings.store_empty_hint.CurrentValue</text>
+            </div>
+        }
+        else if (Vm.NoMatches)
+        {
+            <div class="xt-empty-card">
+                <text class="xt-empty-icon">&#xE721;</text>
+                <text class="xt-card-heading">@Strings.plugins_none.CurrentValue</text>
+                <Button @onclick="ClearFilters">@Strings.plugins_clear.CurrentValue</Button>
+            </div>
+        }
+        else
+        {
+            <div class="xt-store-grid">
+                @foreach (var item in Vm.VisibleItems)
+                {
+                    <div @key="item.Info.Id" class="xt-store-card">
+                        <div class="xt-store-header">
+                            <IconView Item="@item" Class="xt-icon-store" />
+                            <div class="xt-col xt-grow">
+                                <ToolTip Content="@item.Name" ShowDelay="450">
+                                    <text class="xt-plugin-name">@item.Name</text>
+                                </ToolTip>
+                                <text class="xt-muted xt-trim">@item.AuthorText</text>
                             </div>
+                            <text class="xt-badge">@item.VersionText</text>
                         </div>
-                    }
-                    @if (pair.Items.Length == 1)
-                    {
-                        <div class="xt-store-cell"></div>
-                    }
-                </div>
-            }
-        </div>
-    }
+                        <ToolTip Content="@item.DescriptionText" ShowDelay="500">
+                            <text class="xt-store-desc">@item.DescriptionText</text>
+                        </ToolTip>
+                        <div class="xt-store-tags-row">
+                            @if (item.HasTags)
+                            {
+                                <PluginTags Tags="@item.Info.GetTags()" />
+                            }
+                            else
+                            {
+                                <div class="xt-grow"></div>
+                            }
+                            @if (item.HasUpdate)
+                            {
+                                <text class="xt-update-label">@item.InstallStateText</text>
+                            }
+                        </div>
+                        <div class="xt-store-footer">
+                            @if (item.HasReadme)
+                            {
+                                <Button class="xt-btn-text" @onclick="() => OpenReadme(item)">@Strings.store_readme.CurrentValue</Button>
+                            }
+                            @if (item.HasVersions)
+                            {
+                                <Button class="xt-btn-text" @onclick="() => OpenVersions(item)">@Strings.store_versions.CurrentValue</Button>
+                            }
+                            <div class="xt-grow"></div>
+                            @if (item.CanInstall)
+                            {
+                                <Button IsAccent="true" IsEnabled="@(!Vm.IsBusy)" @onclick="() => InstallFlow(item, null)">
+                                    <text class="xt-symbol">&#xE896;</text><text>@item.ButtonText</text>
+                                </Button>
+                            }
+                            else
+                            {
+                                <div class="xt-row xt-gap-sm"><text class="xt-symbol xt-success-ink">&#xE930;</text><text class="xt-installed-label">@item.ButtonText</text></div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
 
-    <div class="xt-status-row">
-        <text class="xt-muted">@Vm.ResultCount</text>
-        <text class="xt-muted xt-trim">@Vm.StatusMessage</text>
-    </div>
+        @if (Vm.HasItems && !Vm.NoMatches && Vm.VisibleItems.Count < Vm.Items.Count)
+        {
+            <div class="xt-status-row"><text class="xt-muted">@Vm.ResultCount</text></div>
+        }
+    </PageBody>
 </div>
 
 @code {
     public object App { get; set; } = null!;
+    public string? Highlight { get; set; }
 }

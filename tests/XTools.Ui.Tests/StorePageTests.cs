@@ -42,7 +42,7 @@ public sealed class StorePageTests
     }
 
     [Fact]
-    public async Task HistoryShowsCompatibilityAndReturnsOnlyTheSelectedDowngrade()
+    public async Task HistoryOffersReinstallWhileTheStoreCardStillShowsInstalled()
     {
         await using var env = new UiTestEnvironment();
         var current = new StoreVersion { Id = "sample", Name = "Sample", Version = "2.0.0", FilesSha256 = new string('a', 64) };
@@ -56,10 +56,11 @@ public sealed class StorePageTests
         item.SetInstalledVersion(current.Version);
         Assert.True(item.HasVersions);
         Assert.False(item.CanInstall);
+        Assert.Equal(Strings.common_installed.CurrentValue, item.ButtonText);
 
         Assert.False(future.Compatible);
         Assert.Equal(Strings.store_incompatible.CurrentValue, item.VersionAction(future));
-        Assert.Equal(Strings.common_installed.CurrentValue, item.VersionAction(current));
+        Assert.Equal(Strings.store_reinstall.CurrentValue, item.VersionAction(current));
         Assert.Equal(Strings.store_downgrade.CurrentValue, item.VersionAction(older));
     }
 
@@ -94,8 +95,10 @@ public sealed class StorePageTests
         Assert.Equal(Strings.common_install.CurrentValue, item.ButtonText);
     }
 
-    [Fact]
-    public async Task CachedCatalogSupportsCombinedStatusAndMetadataFilters()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CachedCatalogSupportsCombinedStatusAndMetadataFilters(bool showSource)
     {
         await using var env = new UiTestEnvironment();
         await using var settings = new SettingsService(env.Paths.SettingsFile);
@@ -115,9 +118,9 @@ public sealed class StorePageTests
             ],
         });
 
-        await page.InitializeAsync();
+        await page.InitializeAsync(showSource);
         Assert.True(page.HasItems);
-        Assert.False(page.SourceExpanded);
+        Assert.Equal(showSource, page.SourceExpanded);
         Assert.False(page.IsBusy);
         Assert.Contains("abcdef12", page.LastSyncText);
         Assert.Equal(2, page.VisibleItems.Count);
@@ -157,6 +160,7 @@ public sealed class StorePageTests
         await page.RefreshCommand.ExecuteAsync(null);
         Assert.True(page.SourceExpanded);
         Assert.Equal(Strings.store_need_repo.CurrentValue, page.StatusMessage);
+        Assert.Equal(ToastSeverity.Warning, page.Status?.Severity);
 
         var repo = Path.Combine(env.Root, "local");
         Directory.CreateDirectory(Path.Combine(repo, "plugins"));
@@ -166,6 +170,7 @@ public sealed class StorePageTests
         Assert.False(page.HasItems);
         Assert.False(page.IsBusy);
         var lastSync = page.LastSyncText;
+        Assert.Equal(ToastSeverity.Success, page.Status?.Severity);
 
         page.SourceExpanded = false;
         page.RepositoryUrl = env.Paths.DataDirectory;
@@ -175,6 +180,7 @@ public sealed class StorePageTests
         Assert.Equal(lastSync, page.LastSyncText);
         Assert.Equal(repo, page.CatalogLocation);
         Assert.Equal(Strings.store_missing_plugins.CurrentValue, page.StatusMessage);
+        Assert.Equal(ToastSeverity.Error, page.Status?.Severity);
         Assert.False(page.IsBusy);
     }
 
@@ -189,6 +195,7 @@ public sealed class StorePageTests
         page.RepositoryUrl = source;
         await page.RefreshCommand.ExecuteAsync(null);
         Assert.Contains("broken", page.StatusMessage);
+        Assert.Equal(ToastSeverity.Warning, page.Status?.Severity);
         Assert.Contains(string.Format(Strings.store_sync_done.CurrentValue, 0), page.StatusMessage);
     }
 

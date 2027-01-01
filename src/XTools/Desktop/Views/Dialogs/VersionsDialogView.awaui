@@ -3,21 +3,30 @@
         <div class="xt-row xt-grow xt-gap-md">
             <IconView Item="@Item" Class="xt-icon-md" />
             <div class="xt-col xt-grow">
-                <text class="xt-card-heading">@Strings.store_versions.CurrentValue</text>
+                <text class="xt-dialog-title">@Strings.store_versions.CurrentValue</text>
                 <text class="xt-row-desc xt-trim">@Item.Name</text>
             </div>
         </div>
-        <Button class="xt-btn-titlebar" @onclick="CloseWindow">&#xE8BB;</Button>
+        <Button class="xt-btn-titlebar xt-dialog-close" aria-label="@Strings.common_close.CurrentValue" @onclick="CloseWindow">
+            <text class="xt-symbol">&#xE8BB;</text>
+        </Button>
     </div>
     <div class="xt-dialog-body">
         @foreach (var row in Rows)
         {
-            <div @key="row.Release.Version" class="xt-version-row">
+            <div @key="row.Release.Version" class="@(row.Recommended ? "xt-version-row is-recommended" : "xt-version-row")">
                 <div class="xt-version-head">
                     <text class="xt-version-num">@row.VersionText</text>
                     @if (row.Recommended)
                     {
-                        <text class="xt-accent-ink xt-row-desc">@Strings.store_recommended.CurrentValue</text>
+                        <text class="xt-recommended">@Strings.store_recommended.CurrentValue</text>
+                    }
+                    @if (row.Installed)
+                    {
+                        <div class="xt-row xt-gap-sm">
+                            <text class="xt-symbol xt-success-ink">&#xE930;</text>
+                            <text class="xt-installed-label">@Strings.common_installed.CurrentValue</text>
+                        </div>
                     }
                     <div class="xt-grow"></div>
                     @if (row.Date is { } date)

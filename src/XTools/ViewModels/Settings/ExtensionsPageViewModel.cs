@@ -24,9 +24,6 @@ public sealed partial class ExtensionsPageViewModel : PluginListViewModel<Plugin
     private bool _isBusy;
 
     [ObservableProperty]
-    private string _statusMessage = string.Empty;
-
-    [ObservableProperty]
     private bool _hasPlugins;
 
     /// <summary>
@@ -86,25 +83,7 @@ public sealed partial class ExtensionsPageViewModel : PluginListViewModel<Plugin
 
         HasPlugins = Plugins.Count > 0;
         ApplyFilter();
-        StatusMessage = string.Empty;
-    }
-
-    /// <summary>
-    /// 刷新列表并保留提示文字。
-    /// Refreshes the list and keeps the status text.
-    /// </summary>
-    /// <param name="message">
-    /// 提示文字。
-    /// Status text.
-    /// </param>
-    /// <returns>
-    /// 表示刷新完成的任务。
-    /// A task that represents the refresh.
-    /// </returns>
-    public async Task RefreshWithMessageAsync(string message)
-    {
-        await RefreshAsync().ConfigureAwait(true);
-        StatusMessage = message;
+        Status = null;
     }
 
     /// <summary>
@@ -130,7 +109,7 @@ public sealed partial class ExtensionsPageViewModel : PluginListViewModel<Plugin
             var disable = row.Info.Enabled;
             await Task.Run(() => disable ? _plugins.DisableAsync(id) : _plugins.EnableAsync(id)).ConfigureAwait(true);
             var message = disable ? Strings.extensions_disabled.CurrentValue : Strings.extensions_enabled.CurrentValue;
-            return string.Format(message, row.Name);
+            return new(string.Format(message, row.Name), ToastSeverity.Success);
         }, Strings.extensions_failed.CurrentValue);
     }
 
@@ -155,7 +134,7 @@ public sealed partial class ExtensionsPageViewModel : PluginListViewModel<Plugin
         return RunOperationAsync(async () =>
         {
             await Task.Run(() => _plugins.ReloadAsync(row.Info.Id)).ConfigureAwait(true);
-            return string.Format(Strings.extensions_reloaded.CurrentValue, row.Name);
+            return new(string.Format(Strings.extensions_reloaded.CurrentValue, row.Name), ToastSeverity.Success);
         }, Strings.extensions_reload_failed.CurrentValue);
     }
 
@@ -180,8 +159,8 @@ public sealed partial class ExtensionsPageViewModel : PluginListViewModel<Plugin
         {
             var error = await Task.Run(() => _plugins.RollbackAsync(row.Info.Id)).ConfigureAwait(true);
             return error is null
-                ? string.Format(Strings.extensions_rolled_back.CurrentValue, row.Name, row.Info.PreviousVersion)
-                : string.Format(Strings.extensions_rollback_failed.CurrentValue, error);
+                ? new(string.Format(Strings.extensions_rolled_back.CurrentValue, row.Name, row.Info.PreviousVersion), ToastSeverity.Success)
+                : new(string.Format(Strings.extensions_rollback_failed.CurrentValue, error), ToastSeverity.Error);
         }, Strings.extensions_rollback_failed.CurrentValue);
     }
 
@@ -202,7 +181,7 @@ public sealed partial class ExtensionsPageViewModel : PluginListViewModel<Plugin
         RunOperationAsync(async () =>
         {
             await Task.Run(() => _plugins.UninstallAsync(row.Info.Id)).ConfigureAwait(true);
-            return string.Format(Strings.extensions_uninstalled.CurrentValue, row.Name);
+            return new(string.Format(Strings.extensions_uninstalled.CurrentValue, row.Name), ToastSeverity.Success);
         }, Strings.extensions_uninstall_failed.CurrentValue);
 
 
@@ -218,7 +197,7 @@ public sealed partial class ExtensionsPageViewModel : PluginListViewModel<Plugin
         }
 
         ApplyFilter();
-        StatusMessage = string.Empty;
+        Status = null;
     }
 
     /// <summary>
@@ -250,13 +229,13 @@ public sealed partial class ExtensionsPageViewModel : PluginListViewModel<Plugin
     public Task InstallFromFolderAsync(string folder) =>
         RunOperationAsync(async () =>
         {
-            StatusMessage = Strings.extensions_installing.CurrentValue;
+            Status = new(Strings.extensions_installing.CurrentValue);
             var result = await Task.Run(() => _plugins.InstallLocalAsync(folder)).ConfigureAwait(true);
-            return result.Message;
+            return new(result.Message, result.Success ? ToastSeverity.Success : ToastSeverity.Error);
         }, Strings.extensions_install_failed.CurrentValue);
 
     private async Task RunOperationAsync(
-        Func<Task<string>> operation, string failureFormat, [CallerMemberName] string operationName = "")
+        Func<Task<ToastMessage>> operation, string failureFormat, [CallerMemberName] string operationName = "")
     {
         if (IsBusy) return;
 
@@ -264,12 +243,13 @@ public sealed partial class ExtensionsPageViewModel : PluginListViewModel<Plugin
         try
         {
             var message = await operation().ConfigureAwait(true);
-            await RefreshWithMessageAsync(message).ConfigureAwait(true);
+            await RefreshAsync().ConfigureAwait(true);
+            Status = message;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "扩展操作 {Operation} 失败。", operationName);
-            StatusMessage = string.Format(failureFormat, ex.Message);
+            Status = new(string.Format(failureFormat, ex.Message), ToastSeverity.Error);
         }
         finally
         {
@@ -304,7 +284,7 @@ public sealed partial class ExtensionsPageViewModel : PluginListViewModel<Plugin
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "打开扩展目录失败。");
-            StatusMessage = string.Format(Strings.extensions_open_dir_failed.CurrentValue, ex.Message);
+            Status = new(string.Format(Strings.extensions_open_dir_failed.CurrentValue, ex.Message), ToastSeverity.Error);
         }
     }
 }

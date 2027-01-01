@@ -56,6 +56,13 @@ public partial class PluginDetailPageView
     private void OnCommandsChanged(object? sender, EventArgs e) => _refresh?.Request();
 
     private string TabClass(int index) => Tab == index ? "xt-tab-item is-selected" : "xt-tab-item";
+    private void OnTabKey(AwAUI.UI.KeyEvent e, int tab)
+    {
+        if (e.IsComposing || e.Key is not ("Enter" or " ")) return;
+        e.PreventDefault();
+        e.StopPropagation();
+        SelectTab(tab);
+    }
     private void SelectTab(int tab) { Tab = tab; Invalidate(); }
     private void Back() => Navigate?.Invoke("extensions");
     private void OpenDetails() => AppCore.Dialogs.OpenPluginDetailsWindow(Row);

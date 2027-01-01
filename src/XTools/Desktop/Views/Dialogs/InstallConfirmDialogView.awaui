@@ -5,8 +5,8 @@
     <div class="xt-dialog-body">
         @if (IsError)
         {
-            <div class="xt-banner xt-banner-error">
-                <text class="xt-status-symbol">&#xE7BA;</text>
+            <div class="xt-banner xt-banner-error" role="alert">
+                <text class="xt-status-symbol">&#xEA39;</text>
                 <text class="xt-row-title xt-grow">@ErrorText</text>
             </div>
             <text class="xt-data-path xt-mt-md">@Source</text>
@@ -51,7 +51,7 @@
                 </div>
             </div>
 
-            <div class="xt-install-warning">
+            <div class="xt-install-warning" role="alert">
                 <text class="xt-status-symbol xt-warning-ink">&#xE7BA;</text>
                 <div class="xt-col xt-grow">
                     <text class="xt-row-title xt-fw-semibold">@Strings.install_trust_title.CurrentValue</text>

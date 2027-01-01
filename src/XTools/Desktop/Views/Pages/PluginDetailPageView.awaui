@@ -1,16 +1,19 @@
 <div class="xt-page-body">
-    <div class="xt-shrink0">
-        <Button class="xt-btn-text xt-detail-back" @onclick="Back">←  @Strings.settings_nav_extensions.CurrentValue</Button>
+    <div class="xt-between xt-shrink0">
+        <Button class="xt-btn-text xt-detail-back" @onclick="Back">
+            <text class="xt-symbol">&#xE72B;</text><text>@Strings.settings_nav_extensions.CurrentValue</text>
+        </Button>
+        <Button class="xt-btn-small" @onclick="OpenDetails">@Strings.plugins_details.CurrentValue</Button>
     </div>
 
     <div class="xt-tabs">
-        <div class="@TabClass(0)" @onclick="() => SelectTab(0)">
+        <div class="@TabClass(0)" tabindex="0" role="button" @onkeydown="e => OnTabKey(e, 0)" @onclick="() => SelectTab(0)">
             <text>@Strings.extensions_readme.CurrentValue</text>
             <div class="xt-tab-line"></div>
         </div>
         @if (HasSettings)
         {
-            <div class="@TabClass(1)" @onclick="() => SelectTab(1)">
+            <div class="@TabClass(1)" tabindex="0" role="button" @onkeydown="e => OnTabKey(e, 1)" @onclick="() => SelectTab(1)">
                 <text>@Strings.plugins_settings.CurrentValue</text>
                 <div class="xt-tab-line"></div>
             </div>
@@ -34,16 +37,13 @@
                         <text class="xt-row-title">@Row.DescriptionText</text>
                         <text class="xt-row-desc">@Row.AuthorText  ·  @Row.VersionText</text>
                     </div>
-                    <Button @onclick="OpenDetails">@Strings.plugins_details.CurrentValue</Button>
                 </div>
             </div>
         }
     }
     else
     {
-        <div class="xt-card xt-layout-card">
-            <PluginSettingsPanel App="@App" PluginId="@PluginId" />
-        </div>
+        <PluginSettingsPanel App="@App" PluginId="@PluginId" />
     }
 </div>
 

@@ -108,7 +108,7 @@ internal sealed class DesktopDialogs(LauncherApplication app, Window launcher,
                 IsError = true, ErrorText = string.Join(Environment.NewLine, preview.Errors),
                 Source = folder, ConfirmText = Strings.common_close.CurrentValue,
             };
-        var window = DialogWindow(view.Heading, new Size(492, preview.IsValid ? 530 : 320), 440, 280, view);
+        var window = DialogWindow(view.Heading, new Size(492, preview.IsValid ? 452 : 320), 440, 280, view);
         return await ShowModalResultAsync(window, owner) is true;
     }
 
@@ -120,12 +120,14 @@ internal sealed class DesktopDialogs(LauncherApplication app, Window launcher,
         if (downgradeFrom is not null) version = $"v{downgradeFrom}  →  {version}";
         var view = new InstallConfirmDialogView
         {
-            Heading = downgradeFrom is not null ? Strings.store_downgrade_title.CurrentValue : Strings.store_update_title.CurrentValue,
+            Heading = downgradeFrom is not null ? Strings.store_downgrade_title.CurrentValue
+                : release is not null && item.CompareToInstalled(release) == 0 ? Strings.store_reinstall_title.CurrentValue
+                : Strings.store_update_title.CurrentValue,
             Name = name, VersionText = version, Source = source, TagsText = string.Join("  ·  ", tags),
             Author = release is null ? item.Info.Author : release.Author,
             ConfirmText = release is null ? item.ButtonText : item.VersionAction(release), Icon = item.Image,
         };
-        var window = DialogWindow(view.Heading, new Size(492, 540), 440, 300, view);
+        var window = DialogWindow(view.Heading, new Size(492, 488), 440, 300, view);
         return await ShowModalResultAsync(window, owner) is true;
     }
 

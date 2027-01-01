@@ -52,7 +52,7 @@ public partial class ExtensionsPageView
         catch (Exception ex)
         {
             AppCore.Loggers.CreateLogger<ExtensionsPageView>().LogError(ex, "Failed to load installed extensions");
-            Vm.StatusMessage = string.Format(Strings.extensions_failed.CurrentValue, ex.Message);
+            Vm.Status = new(string.Format(Strings.extensions_failed.CurrentValue, ex.Message), ToastSeverity.Error);
         }
         _initialLoad = false;
         if (IsMounted) Invalidate();
@@ -84,7 +84,7 @@ public partial class ExtensionsPageView
             if (ok && preview.IsValid)
                 await Vm.InstallFromFolderAsync(folder.Path);
         }
-        catch (Exception ex) { Vm.StatusMessage = ex.Message; }
+        catch (Exception ex) { Vm.Status = new(ex.Message, ToastSeverity.Error); }
         if (IsMounted) Invalidate();
     }
 
@@ -110,7 +110,7 @@ public partial class ExtensionsPageView
         _menuPluginId = null;
         var ok = await AppCore.Dialogs.ConfirmAsync(Strings.extensions_uninstall_title.CurrentValue,
             string.Format(Strings.extensions_uninstall_body.CurrentValue, row.Name),
-            Strings.common_uninstall.CurrentValue, HostWindow);
+            Strings.common_uninstall.CurrentValue, HostWindow, destructive: true);
         if (ok) await Vm.UninstallAsync(row);
         if (IsMounted) Invalidate();
     }
@@ -119,7 +119,7 @@ public partial class ExtensionsPageView
     {
         _menuPluginId = null;
         var error = AppCore.Dialogs.OpenReadmeWindow(row.Name, row.Info.InstallDirectory);
-        if (error is not null) Vm.StatusMessage = error;
+        if (error is not null) Vm.Status = new(error, ToastSeverity.Error);
         Invalidate();
     }
 
