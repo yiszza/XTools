@@ -58,6 +58,64 @@ public sealed class IndexedStoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task OnlyExplicitVersionSelectionReinstallsAndRepairsTheCurrentRelease()
+    {
+        var current = Publish("1.1.0");
+        WriteIndex(current);
+        var item = await Sync(Root);
+        Assert.True((await _store.InstallAsync(_manager, item)).Success);
+        var original = _manager.GetPluginInfo(item.Id)!;
+        var relative = Path.Combine("sub", "资源 #1.txt");
+        File.WriteAllText(Path.Combine(original.InstallDirectory, relative), "bad");
+
+        var unchanged = await _store.InstallAsync(_manager, item);
+        Assert.True(unchanged.Success);
+        Assert.False(unchanged.IsUpdate);
+        Assert.Equal(original.InstallDirectory, _manager.GetPluginInfo(item.Id)!.InstallDirectory);
+
+        var result = await _store.InstallAsync(_manager, item, current.Version);
+        Assert.True(result.Success, result.Message);
+        Assert.True(result.IsUpdate);
+        Assert.Equal(XTools.Localization.Strings.install_reinstalled.CurrentValue, result.Message);
+        var reinstalled = _manager.GetPluginInfo(item.Id)!;
+        Assert.NotEqual(original.InstallDirectory, reinstalled.InstallDirectory);
+        Assert.Equal("abc", File.ReadAllText(Path.Combine(reinstalled.InstallDirectory, relative)));
+        Assert.True(reinstalled.Enabled);
+        Assert.Null(reinstalled.PreviousVersion);
+        Assert.Single(_manager.Commands);
+    }
+
+    [Fact]
+    public async Task ReinstallPreservesDisabledStateAndRollbackAcrossFailedAndSuccessfulRepairs()
+    {
+        var first = Publish("1.0.0");
+        var current = Publish("1.1.0");
+        WriteIndex(current, first);
+        var item = await Sync(Root);
+        Assert.True((await _store.InstallAsync(_manager, item, first.Version)).Success);
+        Assert.True((await _store.InstallAsync(_manager, item)).Success);
+        await _manager.DisableAsync(item.Id);
+        var original = _manager.GetPluginInfo(item.Id)!;
+        File.Delete(Path.Combine(original.InstallDirectory, "README.md"));
+        var readme = Path.Combine(Root, "plugins", item.Id, current.Version, "README.md");
+        File.WriteAllText(readme, "broken");
+        await Assert.ThrowsAsync<InvalidDataException>(() => _store.InstallAsync(_manager, item, current.Version));
+        Assert.Equal(original.InstallDirectory, _manager.GetPluginInfo(item.Id)!.InstallDirectory);
+
+        File.WriteAllText(readme, "Sample");
+        var result = await _store.InstallAsync(_manager, item, current.Version);
+        Assert.True(result.Success, result.Message);
+        var repaired = _manager.GetPluginInfo(item.Id)!;
+        Assert.True(File.Exists(Path.Combine(repaired.InstallDirectory, "README.md")));
+        Assert.False(repaired.Enabled);
+        Assert.Empty(_manager.Commands);
+        Assert.Equal(first.Version, repaired.PreviousVersion);
+        Assert.Null(await _manager.RollbackAsync(item.Id));
+        Assert.Equal(first.Version, _manager.GetPluginInfo(item.Id)!.Version);
+        Assert.Empty(Directory.GetDirectories(_profile.Paths.StoreDirectory, "install-*"));
+    }
+
+    [Fact]
     public async Task DefaultStoreCanRefreshAfterItsIndexIsPublished()
     {
         var missing = await _store.SyncAsync(Github);

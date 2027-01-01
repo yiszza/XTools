@@ -201,7 +201,7 @@ public sealed partial class PluginManager
         InstallAsync(sourceFolder, reinstallSameVersion: false, cancellationToken);
 
     internal Task<InstallResult> InstallSelectedVersionAsync(string sourceFolder, string? downgradeFrom, CancellationToken token) =>
-        InstallAsync(sourceFolder, false, token, downgradeFrom);
+        InstallAsync(sourceFolder, reinstallSameVersion: true, token, downgradeFrom);
 
     private async Task<InstallResult> InstallAsync(
         string sourceFolder, bool reinstallSameVersion, CancellationToken cancellationToken, string? downgradeFrom = null)
@@ -424,7 +424,8 @@ public sealed partial class PluginManager
         return new InstallResult
         {
             Success = true,
-            Message = existing is null ? Strings.install_done.CurrentValue : Strings.install_updated.CurrentValue,
+            Message = sameVersion ? Strings.install_reinstalled.CurrentValue
+                : existing is null ? Strings.install_done.CurrentValue : Strings.install_updated.CurrentValue,
             PluginId = descriptor.Id,
             Version = descriptor.Version,
             IsUpdate = existing is not null,

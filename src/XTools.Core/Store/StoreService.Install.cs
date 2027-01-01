@@ -63,8 +63,11 @@ public sealed partial class StoreService
             if (!loaded.IsValid || loaded.Descriptor?.Id != item.Id || loaded.Descriptor.Version != version)
                 throw VerificationFailed("plugin.json");
 
-            return await manager.InstallSelectedVersionAsync(staging, selectedVersion is null ? null : downgradeFrom, token)
-                .ConfigureAwait(false);
+            // 只有用户明确选择了版本才允许重装，普通商店安装保持幂等。
+            // Only an explicit version selection can reinstall. Default store installs stay idempotent.
+            return selectedVersion is null
+                ? await manager.InstallFromStoreAsync(staging, token).ConfigureAwait(false)
+                : await manager.InstallSelectedVersionAsync(staging, downgradeFrom, token).ConfigureAwait(false);
         }
         finally
         {
