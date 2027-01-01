@@ -52,7 +52,7 @@ public sealed class SearchAndSettingsTests
 
 
     [Fact]
-    public async Task SearchConvertsImagePathsAndPreservesMixedInputOrder()
+    public async Task SearchConvertsImagePathsAndInspectsOnlyTheFirstFile()
     {
         await using var env = new UiTestEnvironment();
         var vm = env.ViewModel;
@@ -71,10 +71,8 @@ public sealed class SearchAndSettingsTests
         File.WriteAllText(fake, "text");
         await vm.AddPastedInputAsync(LauncherInput.FromFiles("query",
             [new(path, false), new(env.Root, true), new(fake, false), new(path, false)]));
-        Assert.Equal("query", vm.QueryText);
-        Assert.Collection(vm.InputChips,
-            chip => Assert.IsType<ImageItem>(chip.Item),
-            chip => Assert.IsType<FileItem>(chip.Item));
+        Assert.Empty(vm.QueryText);
+        Assert.IsType<ImageItem>(Assert.Single(vm.InputChips).Item);
         await vm.AddPastedInputAsync(LauncherInput.FromText(fake));
         Assert.Empty(vm.InputChips);
         Assert.Equal(fake, vm.QueryText);
@@ -118,7 +116,7 @@ public sealed class SearchAndSettingsTests
 
 
     [Fact]
-    public async Task 图片输入只接受一张且保留普通文件()
+    public async Task 图片输入只接受第一张并忽略其他内容()
     {
         await using var env = new UiTestEnvironment();
         var vm = env.ViewModel;
@@ -134,10 +132,8 @@ public sealed class SearchAndSettingsTests
             new FileItem(file, false),
         ]));
 
-        Assert.Equal("query", vm.QueryText);
-        Assert.Collection(vm.InputChips,
-            chip => Assert.IsType<ImageItem>(chip.Item),
-            chip => Assert.IsType<FileItem>(chip.Item));
+        Assert.Empty(vm.QueryText);
+        Assert.IsType<ImageItem>(Assert.Single(vm.InputChips).Item);
     }
 
     [Fact]
@@ -168,18 +164,17 @@ public sealed class SearchAndSettingsTests
     public void 多行文本判定(string text, bool expected) =>
         Assert.Equal(expected, MultilineText.IsMultiline(text));
     [Fact]
-    public async Task RemoveLastInputRemovesOnlyTheLastChip()
+    public async Task MultiFilePasteKeepsOnlyTheFirstFile()
     {
         await using var env = new UiTestEnvironment();
         var vm = env.ViewModel;
         await vm.AddPastedInputAsync(LauncherInput.FromFiles("",
             [new(Path.Combine(env.Root, "first.txt"), false), new(Path.Combine(env.Root, "last.txt"), false)]));
-        var first = vm.InputChips[0].Item;
-        Assert.Equal(2, vm.SearchChips.Count);
-
-        Assert.True(vm.RemoveLastInput());
-        Assert.Same(first, Assert.Single(vm.InputChips).Item);
+        var item = Assert.IsType<FileItem>(Assert.Single(vm.InputChips).Item);
+        Assert.Equal("first.txt", Path.GetFileName(item.Path));
         Assert.Same(vm.InputChips[0], Assert.Single(vm.SearchChips));
+        Assert.True(vm.RemoveLastInput());
+        Assert.True(vm.IsHomeVisible);
     }
 
 
@@ -188,7 +183,7 @@ public sealed class SearchAndSettingsTests
     {
         await using var env = new UiTestEnvironment();
         var vm = env.ViewModel;
-        await vm.AddPastedInputAsync(LauncherInput.FromFiles("before", [new(Path.Combine(env.Root, "file.txt"), false)]));
+        await vm.AddPastedInputAsync(LauncherInput.FromFiles("", [new(Path.Combine(env.Root, "file.txt"), false)]));
         var original = Assert.Single(vm.SearchChips);
         await using var layout = new PageLayout();
         vm.BeginLayout(UiTestEnvironment.CreateLayoutEntry(), layout);
@@ -199,7 +194,7 @@ public sealed class SearchAndSettingsTests
         Assert.Empty(vm.PlaceholderText);
 
         vm.EndLayout(restoreText: true, refresh: false);
-        Assert.Equal("before", vm.QueryText);
+        Assert.Empty(vm.QueryText);
         Assert.Same(original, Assert.Single(vm.SearchChips));
     }
 
@@ -208,18 +203,18 @@ public sealed class SearchAndSettingsTests
     {
         await using var env = new UiTestEnvironment();
         var vm = env.ViewModel;
-        await vm.AddPastedInputAsync(LauncherInput.FromFiles("before", [new(Path.Combine(env.Root, "file.txt"), false)]));
+        await vm.AddPastedInputAsync(LauncherInput.FromFiles("", [new(Path.Combine(env.Root, "file.txt"), false)]));
         var original = Assert.Single(vm.SearchChips);
         await using var layout = new UiTestEnvironment.FakeLayout();
         vm.BeginLayout(UiTestEnvironment.CreateLayoutEntry(), layout);
         Assert.IsType<LayoutChipViewModel>(vm.SearchChips[0]);
-        Assert.Same(original, vm.SearchChips[1]);
+        Assert.Single(vm.SearchChips);
 
         vm.QueryText = "  after  ";
         Assert.Equal("after", layout.LastSearchText);
         vm.EndLayout(restoreText: true, refresh: false);
 
-        Assert.Equal("before", vm.QueryText);
+        Assert.Empty(vm.QueryText);
         Assert.Same(original, Assert.Single(vm.SearchChips));
     }
     [Fact]

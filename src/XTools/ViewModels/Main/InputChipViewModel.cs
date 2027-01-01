@@ -50,9 +50,8 @@ public sealed class InputChipViewModel : SearchChipViewModel
                 Glyph = "\uEB9F";
                 if (image.HasInMemoryData)
                 {
-                    // 缩略图按输入项缓存：删除其它块导致的重建不再重复解码同一张 PNG。
-                    // The thumbnail is cached per input item, so rebuilding the chips after removing another one
-                    // does not decode the same PNG again.
+                    // 恢复窗口时复用同一张图片的缩略图。
+                    // Reuse the thumbnail when the launcher restores this input.
                     _ = LoadImageDataAsync(image);
                 }
                 else

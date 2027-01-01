@@ -9,35 +9,7 @@ internal static class SearchImages
         ".png" or ".jpg" or ".jpeg" or ".jfif" or ".bmp" or ".gif" or ".webp" or ".ico"
         or ".avif" or ".heic" or ".heif" or ".tif" or ".tiff" or ".wbmp";
 
-    public static LauncherInput? Convert(LauncherInput input, string candidate, CancellationToken token)
-    {
-        if (input.IsTextOnly)
-        {
-            return IsCandidate(candidate) && ReadImage(candidate) is { } image
-                ? LauncherInput.FromImage(string.Empty, image.ImagePath)
-                : null;
-        }
-
-        var items = input.Items.ToArray();
-        var changed = false;
-        for (var i = 0; i < items.Length; i++)
-        {
-            if (token.IsCancellationRequested)
-            {
-                return null;
-            }
-
-            if (items[i] is FileItem file && ReadImage(file.Path) is { } image)
-            {
-                items[i] = image;
-                changed = true;
-            }
-        }
-
-        return changed ? LauncherInput.FromPastedText(input.Text, items) : null;
-    }
-
-    private static ImageItem? ReadImage(string path)
+    public static ImageItem? ReadImage(string path)
     {
         try
         {

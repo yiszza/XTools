@@ -5,8 +5,7 @@ namespace XTools.Platform;
 
 internal interface IPasteSource
 {
-    bool HasInterceptableContent();
-    Task<LauncherInput?> TryCreateInputAsync(string currentText);
+    Task<LauncherInput?> TryCreateInputAsync();
 }
 
 /// <summary>
@@ -30,24 +29,13 @@ public sealed class ClipboardService : IPasteSource
         _logger = logger;
     }
 
-    /// <summary>
-    /// 按“文件、文件夹 &gt; 图片 &gt; 多行文本”的优先级读取剪贴板。
-    /// 单行纯文本返回 <see langword="null"/>，由文本框执行默认粘贴；多行文本返回完整文本输入，
-    /// 由宿主显示为输入块而不是塞进单行文本框。
-    /// Reads the clipboard with the priority "files, folders &gt; image &gt; multi-line text".
-    /// Single-line plain text returns <see langword="null"/> so the text box performs the default paste; multi-line
-    /// text returns the complete text input so the host can show it as an input chip instead of squeezing it into
-    /// the single-line text box.
-    /// </summary>
-    /// <param name="currentText">
-    /// 当前搜索文本。
-    /// The current search text.
-    /// </param>
-    /// <returns>
-    /// 新的输入；没有可拦截的内容时为 <see langword="null"/>。
-    /// The new input, or <see langword="null"/> when there is nothing to intercept.
-    /// </returns>
-    public async Task<LauncherInput?> TryCreateInputAsync(string currentText)
+    /// <summary>启动器一次只接收一项。 Read one item for the launcher.</summary>
+    public Task<LauncherInput?> TryCreateInputAsync() => ReadAsync(forHistory: false);
+
+    // Preserve the original clipboard snapshot when recording history.
+    internal Task<LauncherInput?> ReadForHistoryAsync() => ReadAsync(forHistory: true);
+
+    private async Task<LauncherInput?> ReadAsync(bool forHistory)
     {
         try
         {
@@ -59,21 +47,16 @@ public sealed class ClipboardService : IPasteSource
                 var files = Win32.GetClipboardFiles();
                 if (files is { Length: > 0 })
                 {
-                    var items = new List<FileItem>(files.Length);
+                    var items = forHistory ? new List<FileItem>(files.Length) : null;
                     foreach (var path in files)
                     {
-                        if (string.IsNullOrEmpty(path))
-                        {
-                            continue;
-                        }
-
-                        items.Add(new FileItem(path, Directory.Exists(path)));
+                        if (string.IsNullOrEmpty(path)) continue;
+                        var file = new FileItem(path, Directory.Exists(path));
+                        if (items is not null) items.Add(file);
+                        else if (!file.IsDirectory) return LauncherInput.FromFiles(string.Empty, [file]);
                     }
 
-                    if (items.Count > 0)
-                    {
-                        return LauncherInput.FromFiles(currentText, items);
-                    }
+                    return items is { Count: > 0 } ? LauncherInput.FromFiles(string.Empty, items) : null;
                 }
             }
 
@@ -84,15 +67,12 @@ public sealed class ClipboardService : IPasteSource
                 var png = await Task.Run(() => EncodePng(imageBytes, format)).ConfigureAwait(true);
                 if (png is not null)
                 {
-                    return LauncherInput.FromImage(currentText, png);
+                    return LauncherInput.FromImage(string.Empty, png);
                 }
             }
 
             var text = Win32.GetClipboardText();
-            if (text is not null && MultilineText.IsMultiline(text))
-            {
-                return LauncherInput.FromPastedText(text);
-            }
+            if (!string.IsNullOrEmpty(text)) return LauncherInput.FromPastedText(text);
         }
         catch (Exception ex)
         {
@@ -100,31 +80,6 @@ public sealed class ClipboardService : IPasteSource
         }
 
         return null;
-    }
-
-    /// <summary>
-    /// 同步判断剪贴板是否含有需要宿主拦截的粘贴内容（文件、图片或多行文本）。
-    /// 单行文本返回 <see langword="false"/>，交给文本框默认粘贴。
-    /// Synchronously checks whether the clipboard holds content the host must intercept (files, an image, or
-    /// multi-line text). Single-line text returns <see langword="false"/> so the text box performs the default paste.
-    /// </summary>
-    /// <returns>
-    /// 需要宿主处理时为 <see langword="true"/>。
-    /// <see langword="true"/> when the host needs to handle the paste.
-    /// </returns>
-    public bool HasInterceptableContent()
-    {
-        try
-        {
-            return Win32.HasClipboardFiles()
-                || Win32.HasClipboardImage()
-                || MultilineText.IsMultiline(Win32.GetClipboardText());
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "读取剪贴板失败。");
-            return false;
-        }
     }
 
     private static byte[]? EncodePng(byte[] imageBytes, Win32.ClipboardImageFormat format)

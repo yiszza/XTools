@@ -351,17 +351,14 @@ public sealed class ClipboardHistoryService : IClipboardHistoryAccessor, IDispos
         _capturing = true;
         try
         {
-            var input = await _clipboard.TryCreateInputAsync(string.Empty).ConfigureAwait(true);
+            var input = await _clipboard.ReadForHistoryAsync().ConfigureAwait(true);
             if (_disposed || !_started || generation != _clearGeneration)
                 return;
 
-            if (input is null || input.IsTextOnly)
+            if (input is null) return;
+            if (input.IsTextOnly)
             {
-                var text = input?.Text ?? await _clipboard.GetTextAsync().ConfigureAwait(true);
-                if (!_disposed && _started && generation == _clearGeneration && !string.IsNullOrWhiteSpace(text))
-                {
-                    AddText(text);
-                }
+                if (!string.IsNullOrWhiteSpace(input.Text)) AddText(input.Text);
 
                 return;
             }

@@ -83,7 +83,8 @@ public sealed partial class MainViewModel
         ActiveLayout = null;
         ActiveEntry = null;
         _activeLayoutChip = null;
-        RebuildSearchChips();
+        if (!restoreText && HasQueryText && HasAnyInputBlock) DropChip();
+        else RebuildSearchChips();
         IsLayoutOpen = false;
         IsSearchReadOnly = false;
         PlaceholderText = _defaultPlaceholder;

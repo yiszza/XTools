@@ -1,4 +1,5 @@
 using XTools.Contracts;
+using XTools.Platform;
 using XTools.ViewModels;
 using Xunit;
 
@@ -6,13 +7,92 @@ namespace XTools.Ui.Tests;
 
 public sealed class LauncherStateTests
 {
+    private sealed class DeferredPaste : IPasteSource
+    {
+        public TaskCompletionSource<LauncherInput?> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task<LauncherInput?> TryCreateInputAsync() => Completion.Task;
+    }
+
     [Fact]
-    public async Task IdleReleaseRestoresMultilineTextAndFilesExactlyOnce()
+    public async Task LateClipboardReadsCannotReplaceANewerPasteOrEdit()
+    {
+        await using var env = new UiTestEnvironment();
+        var vm = env.ViewModel;
+        var first = new DeferredPaste();
+        var second = new DeferredPaste();
+        var pending = vm.PasteAsync(first, () => true);
+        var latest = vm.PasteAsync(second, () => true);
+        second.Completion.SetResult(LauncherInput.FromPastedText("new\ntext"));
+        await latest;
+        var chip = Assert.Single(vm.InputChips);
+        first.Completion.SetResult(LauncherInput.FromPastedText("old\ntext"));
+        await pending;
+        Assert.Same(chip, Assert.Single(vm.InputChips));
+
+        var third = new DeferredPaste();
+        pending = vm.PasteAsync(third, () => true);
+        vm.QueryText = "typed";
+        third.Completion.SetResult(LauncherInput.FromPastedText("another\npaste"));
+        await pending;
+        Assert.Equal("typed", vm.QueryText);
+        Assert.Empty(vm.InputChips);
+    }
+
+    [Fact]
+    public async Task MediaOnlyAutoPasteLeavesTextAlone()
+    {
+        await using var env = new UiTestEnvironment();
+        var vm = env.ViewModel;
+        vm.QueryText = "original";
+        var source = new DeferredPaste();
+        source.Completion.SetResult(LauncherInput.FromPastedText("clipboard\ntext"));
+        await vm.PasteAsync(source, () => true, mediaOnly: true);
+        Assert.Equal("original", vm.QueryText);
+        Assert.Empty(vm.InputChips);
+    }
+
+    [Fact]
+    public async Task ReplacingInputNeverSendsMixedOrOlderContentToACommand()
+    {
+        await using var env = new UiTestEnvironment();
+        var vm = env.ViewModel;
+        var first = new FileItem(Path.Combine(env.Root, "first.txt"), false);
+        var second = new FileItem(Path.Combine(env.Root, "second.txt"), false);
+        var entry = UiTestEnvironment.CreateLayoutEntry();
+        var requests = new List<LauncherInput>();
+        vm.UiCommandRequested += (_, args) => requests.Add(args.Input);
+
+        await vm.AddPastedInputAsync(LauncherInput.FromFiles("one\ntwo", [first, second]));
+        await vm.ActivateCommandAsync(entry);
+        Assert.Empty(requests[0].Text);
+        Assert.Same(first, Assert.Single(requests[0].Items));
+
+        await vm.AddPastedInputAsync(LauncherInput.FromFiles("", [second]));
+        await vm.ActivateCommandAsync(entry);
+        Assert.Same(second, Assert.Single(requests[1].Items));
+        await vm.AddPastedInputAsync(LauncherInput.FromPastedText("one\ntwo"));
+        await vm.AddPastedInputAsync(LauncherInput.FromPastedText("  three\nfour\n"));
+        await vm.ActivateCommandAsync(entry);
+        Assert.Equal("  three\nfour\n", requests[2].Text);
+        Assert.Empty(requests[2].Items);
+
+        vm.QueryText = "fresh";
+        await vm.RefreshAsync();
+        await vm.ActivateCommandAsync(entry);
+        Assert.Equal("fresh", requests[3].Text);
+        Assert.Empty(requests[3].Items);
+        Assert.Empty(vm.SearchChips);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task IdleReleaseRestoresOnlyTheCurrentInput(bool text)
     {
         await using var env = new UiTestEnvironment();
         var vm = env.ViewModel;
         var file = new FileItem(Path.Combine(env.Root, "note.txt"), false);
-        await vm.AddPastedInputAsync(LauncherInput.FromFiles("one\ntwo", [file]));
+        await vm.AddPastedInputAsync(text ? LauncherInput.FromPastedText("one\ntwo") : LauncherInput.FromFiles("", [file]));
         Assert.True(vm.HasInputItems);
         vm.ReleaseIdleResources();
         vm.ReleaseIdleResources();
@@ -25,13 +105,11 @@ public sealed class LauncherStateTests
         await vm.RefreshAsync();
         Assert.True(vm.HasInputItems);
         Assert.False(vm.IsHomeVisible);
-        Assert.Collection(vm.InputChips,
-            chip => Assert.Equal("one\ntwo", chip.Text),
-            chip => Assert.Equal(file, chip.Item));
-        Assert.Equal(2, vm.SearchChips.Count);
+        var chip = Assert.Single(vm.InputChips);
+        if (text) Assert.Equal("one\ntwo", chip.Text);
+        else Assert.Same(file, chip.Item);
+        Assert.Same(chip, Assert.Single(vm.SearchChips));
 
-        Assert.True(vm.RemoveLastInput());
-        Assert.Equal("one\ntwo", Assert.Single(vm.InputChips).Text);
         Assert.True(vm.RemoveLastInput());
         Assert.False(vm.RemoveLastInput());
         Assert.True(vm.IsHomeVisible);
@@ -62,14 +140,13 @@ public sealed class LauncherStateTests
         var vm = env.ViewModel;
         var folder = new FileItem(env.Root, true);
         var file = new FileItem(Path.Combine(env.Root, "file.txt"), false);
-        await vm.AddPastedInputAsync(LauncherInput.FromFiles("first", [file]));
-        var chip = Assert.Single(vm.InputChips);
+        await vm.AddPastedInputAsync(LauncherInput.FromText("first"));
         await vm.AddPastedInputAsync(LauncherInput.FromFiles("ignored", [folder]));
         Assert.Equal("first", vm.QueryText);
-        Assert.Same(chip, Assert.Single(vm.InputChips));
+        Assert.Empty(vm.InputChips);
 
         await vm.AddPastedInputAsync(LauncherInput.FromFiles("second", [folder, file, folder]));
-        Assert.Equal("second", vm.QueryText);
+        Assert.Empty(vm.QueryText);
         Assert.Equal(file, Assert.Single(vm.InputChips).Item);
         vm.ClearAll();
         Assert.False(vm.HasQueryText);
@@ -86,7 +163,7 @@ public sealed class LauncherStateTests
         var entry = UiTestEnvironment.CreateLayoutEntry();
         var requests = new List<UiCommandRequestedEventArgs>();
         vm.UiCommandRequested += (_, args) => requests.Add(args);
-        await vm.AddPastedInputAsync(LauncherInput.FromFiles("before",
+        await vm.AddPastedInputAsync(LauncherInput.FromFiles("",
             [new(Path.Combine(env.Root, "notes.txt"), false)]));
         var chip = Assert.Single(vm.SearchChips);
         await vm.ActivateHotkeyAsync(entry);
@@ -96,7 +173,7 @@ public sealed class LauncherStateTests
         Assert.Empty(request.Input.Text);
         Assert.Empty(request.Input.Items);
         Assert.Same(chip, Assert.Single(vm.SearchChips));
-        Assert.Equal("before", vm.QueryText);
+        Assert.Empty(vm.QueryText);
     }
 
     [Fact]

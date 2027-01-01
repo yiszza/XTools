@@ -144,11 +144,9 @@ public sealed partial class MainViewModel : ObservableObject
         Replace(QuickApps, []);
         Replace(CommandItems, []);
         Replace(TopItems, []);
-        Replace(InputChips, []);
-        Replace(SearchChips, []);
+        SetInputChip(null);
         HasCommandItems = false;
         HasQuickApps = false;
-        HasInputItems = false;
         _lastGroups = [];
         _expandedGroups.Clear();
         _rowCache.Clear();
@@ -220,6 +218,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void InvalidateSearch()
     {
+        _pasteVersion++;
+        IsEmptyHintVisible = false;
         _commandsCurrent = _resultsCurrent = false;
         _userSelection = false;
         ClearTopSelection();
@@ -244,12 +244,13 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         InvalidateSearch();
+        if (value.Length > 0 && HasAnyInputBlock) DropChip();
         _debounceTimer.Start();
     }
 
     /// <summary>
-    /// 根据当前文本与输入块重新查询。
-    /// Re-runs the query using the current text and input chips.
+    /// 使用当前输入重新查询。
+    /// Re-runs the query using the current input.
     /// </summary>
     /// <returns>
     /// 表示查询完成的任务。
@@ -274,29 +275,25 @@ public sealed partial class MainViewModel : ObservableObject
         var token = _queries.BeginQuery();
 
         var query = QueryText;
-        var pathText = query.Length == 0 && _chipText is not null && !MultilineText.IsMultiline(_chipText)
-            ? _chipText
-            : query;
-        var candidate = pathText.Trim().Trim('"');
-        if (_inspectFiles || (_inputItems.Count == 0 && SearchImages.IsCandidate(candidate)))
+        var input = BuildInput();
+        var candidate = _inspectFile && input.Items is [FileItem file]
+            ? file.Path
+            : input.IsTextOnly && !MultilineText.IsMultiline(input.Text) ? input.Text.Trim().Trim('"') : string.Empty;
+        if (_inspectFile || SearchImages.IsCandidate(candidate))
         {
-            var original = BuildInput();
-            var normalized = await Task.Run(() => SearchImages.Convert(original, candidate, token))
+            var image = await Task.Run(() => token.IsCancellationRequested ? null : SearchImages.ReadImage(candidate))
                 .ConfigureAwait(true);
             if (token.IsCancellationRequested || IsLayoutOpen || query != QueryText || _idleReleased)
-            {
                 return;
-            }
 
-            if (normalized is not null)
+            _inspectFile = false;
+            if (image is not null)
             {
-                ApplyInput(normalized);
+                input = LauncherInput.FromItems(string.Empty, [image]);
+                ApplyInput(input);
             }
-
-            _inspectFiles = false;
         }
 
-        var input = BuildInput();
         SearchOutcome outcome;
         try
         {
