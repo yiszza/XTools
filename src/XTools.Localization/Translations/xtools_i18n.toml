@@ -15,16 +15,27 @@ common_installed = "Installed"
 common_uninstall = "Uninstall"
 
 # 首页
+home_navigate = "Navigate"
+home_run = "Open"
 home_recent = "Recently used"
+home_quick_access = "Quick access"
+home_show_all = "Show all ({0})"
+home_collapse = "Collapse"
+home_page = "Page"
+clipboard_copy_again = "Copy again"
+search_web_hint = "Search with Bing in your default browser"
+calc_copy_result = "Copy result"
 
 # 搜索与输入
-search_placeholder = "Search apps and commands / paste files or images"
+search_placeholder = "Search apps and commands / paste a file or image"
+search_with_input = "Type or paste to replace"
 search_label = "Search"
 search_settings = "Settings"
 search_no_match = "No commands or results match “{0}”"
+search_no_input_match = "No commands accept this input."
 
 # 结果列表
-result_show_all = "Show more ({0})"
+result_show_all = "Show {0} more"
 
 # 输入块
 chip_image_tip = "Clipboard image"
@@ -57,7 +68,7 @@ tray_settings = "Settings"
 tray_exit = "Exit"
 toast_copied = "Copied"
 toast_copy_failed = "Copy failed"
-calc_result = "{0} = {1} · Press Enter to copy"
+calc_result = "{0} = {1} · Copy result"
 calc_hint = "Enter an expression"
 calc_example = "Use + - * / % ^ and parentheses, for example (1+2)*3"
 install_builtin_id = "A built-in extension already uses this ID."

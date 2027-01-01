@@ -1,0 +1,27 @@
+@if (CaptionOnly)
+{
+    <text class="xt-selection-caption xt-grow xt-trim">@(Model.SelectedTopItem is CommandStripItemViewModel ? Strings.search_web_hint.CurrentValue : Model.SelectionCaption)</text>
+}
+else
+{
+    <div class="xt-selection-bar">
+        <text class="xt-symbol xt-secondary">&#xE974;</text>
+        <text class="xt-selection-caption xt-grow xt-trim">@Model.SelectionCaption</text>
+        @if (Model.IsHomeVisible && Model.RecentItems.Count > MainViewModel.QuickAccessItems)
+        {
+            <div class="xt-row xt-gap-md xt-page-keys">
+                <text class="xt-key-hint">PgUp / PgDn</text>
+                <text class="xt-muted">@Strings.home_page.CurrentValue</text>
+            </div>
+        }
+        <text class="xt-key-hint">@((Model.IsHomeVisible ? Model.RecentItems.Count : Model.TopItems.Count) > MainViewModel.HomeColumns ? "← ↑ ↓ →" : "← →")</text>
+        <text class="xt-muted">@Strings.home_navigate.CurrentValue</text>
+        <EnterKeyHint />
+        <text class="xt-muted">@Strings.home_run.CurrentValue</text>
+    </div>
+}
+
+@code {
+    public MainViewModel Model { get; set; } = null!;
+    public bool CaptionOnly { get; set; }
+}

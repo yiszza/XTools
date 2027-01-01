@@ -14,6 +14,7 @@ public sealed partial class MainViewModel
 
     private bool _commandsCurrent;
     private bool _resultsCurrent;
+    private double _firstCommandScore = double.NegativeInfinity;
     private IReadOnlyList<CommandGroup> _lastGroups = [];
 
     // Use command instance identity across plugin reloads. Null identifies "more", empty IDs use position.
@@ -79,6 +80,7 @@ public sealed partial class MainViewModel
 
         SyncItems(CommandItems, items);
         HasCommandItems = items.Length > 0;
+        _firstCommandScore = HasCommandItems ? commands[0].Score : double.NegativeInfinity;
         _commandsCurrent = true;
         RebuildTopItems();
     }
@@ -99,10 +101,10 @@ public sealed partial class MainViewModel
         }
 
         _lastInput = input;
-        BuildRows(groups);
+        BuildRows(groups, complete: groups.Count == outcome.Groups.Count);
     }
 
-    internal void BuildRows(IReadOnlyList<CommandGroup> groups)
+    internal void BuildRows(IReadOnlyList<CommandGroup> groups, bool complete = true)
     {
         // Partial batches may add earlier groups. Follow an explicit choice by identity, not position.
         var previousRow = _resultsCurrent && _userSelection ? SelectedRow : null;
@@ -122,6 +124,7 @@ public sealed partial class MainViewModel
         }
 
         var rows = new List<ResultRowViewModel>(ResultRows.Count);
+        var firstGroupScore = double.NegativeInfinity;
         var total = 0;
 
         foreach (var group in groups)
@@ -133,17 +136,19 @@ public sealed partial class MainViewModel
             }
 
             var expanded = _expandedGroups.Contains(group.Entry.Key);
-            var displayCount = expanded ? group.Items.Count : Math.Min(CollapsedGroupSize, group.Items.Count);
+            if (total == 0) firstGroupScore = group.Score;
+            var available = Math.Min(group.Items.Count, MaxResults - total);
+            var displayCount = expanded ? available : Math.Min(CollapsedGroupSize, available);
 
-            for (var index = 0; index < displayCount && total < MaxResults; index++)
+            for (var index = 0; index < displayCount; index++)
             {
-                rows.Add(GetOrCreateRow(group.Entry, group.Items[index], index, totalCount: 0));
+                rows.Add(GetOrCreateRow(group.Entry, group.Items[index], index, moreCount: 0));
                 total++;
             }
 
-            if (displayCount < group.Items.Count && total < MaxResults)
+            if (displayCount < available)
             {
-                rows.Add(GetOrCreateRow(group.Entry, null, index: 0, totalCount: group.Items.Count));
+                rows.Add(GetOrCreateRow(group.Entry, null, index: 0, moreCount: available - displayCount));
             }
         }
 
@@ -168,39 +173,52 @@ public sealed partial class MainViewModel
         }
         else
         {
-            if (TopItems.Count > 0)
-            {
-                if (_topIndex != 0 || SelectedRow is not null)
-                    SelectTopItem(0);
-            }
-            else
-            {
-                SelectedRow = rows.FirstOrDefault(row => !row.IsMoreRow) ?? rows.FirstOrDefault();
-            }
-
+            SelectBestMatch(firstGroupScore, appGroup);
             _userSelection = false;
         }
 
-        IsEmptyHintVisible = IsSearchResultsVisible && !HasSearchActions && rows.Count == 0;
+        IsEmptyHintVisible = complete && IsSearchResultsVisible && !HasSearchActions && rows.Count == 0;
+    }
+
+    private void SelectBestMatch(double firstGroupScore, CommandGroup? apps)
+    {
+        // Provider item scores are local to their group. Only promote the leading app
+        // for an exact name or a prefix of the name, full pinyin or initials.
+        const double initialsPrefixScore = 0.85;
+        var appScore = HasQuickApps && apps is not null ? apps.Score : double.NegativeInfinity;
+        if (HasQuickApps && _lastInput.Text.Length is > 0 and <= SearchService.MaxQueryLength)
+        {
+            var nameScore = QuickApps[0].MatchName(_lastInput.Text);
+            if (nameScore >= initialsPrefixScore) appScore = Math.Max(appScore, nameScore);
+        }
+
+        if (TopItems.Count == 0 || firstGroupScore > Math.Max(_firstCommandScore, appScore))
+        {
+            SelectedRow = ResultRows.FirstOrDefault();
+            return;
+        }
+
+        var index = appScore > _firstCommandScore ? CommandItems.Count : 0;
+        if (_topIndex != index) SelectTopItem(index);
     }
 
     private ResultRowViewModel GetOrCreateRow(
         CommandEntry entry,
         CommandResultItem? item,
         int index,
-        int totalCount
+        int moreCount
     )
     {
         var id = item is null ? null : item.Id ?? string.Empty;
         var key = new RowKey(entry, id, id == string.Empty ? index : 0);
         if (_rowCache.TryGetValue(key, out var row))
         {
-            row.Update(item, index == 0, totalCount, _icons);
+            row.Update(item, index == 0, moreCount, _icons);
         }
         else
         {
             row = item is null
-                ? ResultRowViewModel.CreateMore(entry, totalCount)
+                ? ResultRowViewModel.CreateMore(entry, moreCount)
                 : ResultRowViewModel.CreateItem(entry, item, index == 0, _icons);
         }
 
@@ -220,6 +238,7 @@ public sealed partial class MainViewModel
             ) ?? new QuickAppItemViewModel(group.Entry, item, _icons);
         }
 
+        foreach (var app in items) app.UpdateTileDetail(items);
         SyncItems(QuickApps, items);
         HasQuickApps = items.Length > 0;
         RebuildTopItems();

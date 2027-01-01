@@ -30,8 +30,12 @@ public sealed class HomeItemViewModel : IconCarrierViewModel
             _ => "\uE8FD",
         };
 
-        // 没有图标路径时回退到品牌图标；有路径则按路径加载。
-        // Falls back to the brand icon when no icon path is given; otherwise loads the icon from that path.
+        if (string.IsNullOrEmpty(iconPath) && entry?.PluginId == "builtin")
+        {
+            if (entry.CommandId == "websearch") Emoji = "🔍";
+            return;
+        }
+
         if (string.IsNullOrEmpty(iconPath))
         {
             Image = icons.GetDefaultIcon();

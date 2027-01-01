@@ -50,6 +50,7 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
     private Rect _launcherWorkArea;
     private T Service<T>() where T : notnull => _host.Services.GetRequiredService<T>();
     internal MainViewModel Model => Service<MainViewModel>();
+    internal UsageTracker Usage => Service<UsageTracker>();
     internal SettingsService Settings => Service<SettingsService>();
     internal AppPaths Paths => Service<AppPaths>();
     internal IPasteSource PasteSource => Service<IPasteSource>();
@@ -99,7 +100,7 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
         if (capture is not null && Environment.GetEnvironmentVariable("XTOOLS_UI_THEME") is "light" or "dark")
             Settings.Update(s => s.Theme = Environment.GetEnvironmentVariable("XTOOLS_UI_THEME")!);
         LocalizationHost.Initialize(Settings.Snapshot().Language);
-        Service<UsageTracker>().Load();
+        Usage.Load();
         var png = Win32.ExtractIconPng(Path.Combine(AppContext.BaseDirectory, "Assets", "XTools.ico"), 64);
         if (png is not null)
         {
@@ -255,7 +256,7 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
         else Show(true);
     }
 
-    private async void Show(bool autoPaste)
+    private async void Show(bool autoPaste, bool selectSearch = true)
     {
         var generation = ++_generation;
         if (!_launcher.IsVisible)
@@ -269,16 +270,10 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
         }
         _launcher.BringToFront();
         _launcher.Activate();
-        _dispatcher.Post(() => _view.FocusSearch(true));
+        _dispatcher.Post(() => _view.FocusSearch(selectSearch));
         var mode = Settings.Snapshot().AutoPasteMode;
         if (!autoPaste || mode == AutoPasteModes.Off || _sequence == Win32.GetClipboardSequenceNumber()) return;
-        var previous = Model.QueryText;
-        var input = await Clipboard.TryCreateInputAsync("");
-        if (mode == AutoPasteModes.Media && input is { IsTextOnly: true }) return;
-        if (input is null && mode == AutoPasteModes.All && await Clipboard.GetTextAsync() is { Length: > 0 } text)
-            input = LauncherInput.FromText(text);
-        if (input is not null && generation == _generation && Model.QueryText == previous)
-            await Model.AddPastedInputAsync(input);
+        await Model.PasteAsync(PasteSource, () => generation == _generation, mediaOnly: mode == AutoPasteModes.Media);
     }
 
     internal void Hide(bool restore = true)
@@ -366,13 +361,25 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
         _preferences.Activate();
     }
 
+    private async void StartFromWelcome(string? example)
+    {
+        if (example is not null && Model.IsLayoutOpen)
+            await CloseLayoutAsync(restoreText: false, refresh: false);
+        Show(false, selectSearch: example is null);
+        if (example is not null)
+        {
+            Model.QueryText = example;
+            await Model.RefreshAsync();
+        }
+    }
+
     private void Welcome()
     {
         _welcome = new Window(new WindowOptions
         {
             Title = Strings.welcome_title.CurrentValue, ShowInTaskbar = false, Icon = _icon, Size = new Size(556, 580), Resizable = false, Decorations = WindowDecorations.ExtendClientArea, Backdrop = WindowBackdrop.None,
             StartupLocation = WindowStartupLocation.CenterScreen
-        }) { Content = new Views.WelcomeView { App = this, Start = () => Show(false) } };
+        }) { Content = new Views.WelcomeView { App = this, Start = StartFromWelcome } };
         _welcome.Closed += _ => _welcome = null;
         _welcome.Show();
         DesktopTheme.Apply(_welcome, Settings.Snapshot());

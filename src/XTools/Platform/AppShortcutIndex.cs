@@ -22,7 +22,10 @@ namespace XTools.Platform;
 /// 用于提取图标的文件路径。
 /// File path used to extract the icon.
 /// </param>
-public sealed record AppShortcut(string Key, string Name, string Path, string IconPath);
+public sealed record AppShortcut(string Key, string Name, string Path, string IconPath)
+{
+    internal static string KeyFor(string launchPath) => "app:" + launchPath;
+}
 
 /// <summary>
 /// 首页用的应用快捷方式索引：递归扫描开始菜单与桌面，缓存结果并由定时器每 10 分钟刷新一次。
@@ -34,7 +37,7 @@ public sealed record AppShortcut(string Key, string Name, string Path, string Ic
 public sealed class AppShortcutIndex : IDisposable
 {
     private const int MaxDepth = 3;
-    private const int MaxEntries = 160;
+    private const int MaxResolvedEntries = 160;
 
     private readonly object _gate = new();
     private readonly object _resolveGate = new();
@@ -68,8 +71,8 @@ public sealed class AppShortcutIndex : IDisposable
     /// Returns the currently cached shortcut list.
     /// </summary>
     /// <returns>
-    /// 按名称排序的只读快照。
-    /// A read-only snapshot sorted by name.
+    /// 首页候选快照，常用系统工具在前，其余按名称排序。
+    /// A snapshot with common Windows utilities first, then other apps by name.
     /// </returns>
     public IReadOnlyList<AppShortcut> GetEntries()
     {
@@ -111,6 +114,21 @@ public sealed class AppShortcutIndex : IDisposable
         }
     }
 
+    // Shell identifiers are stable across UI languages. Only rank apps found on this PC.
+    private static int QuickAccessRank(string? path) => path switch
+    {
+        AppsFolder.LaunchPrefix + "Microsoft.Windows.Explorer" => 0,
+        AppsFolder.LaunchPrefix + "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App" => 1,
+        AppsFolder.LaunchPrefix + "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App" => 2,
+        AppsFolder.LaunchPrefix + "Microsoft.Paint_8wekyb3d8bbwe!App" => 3,
+        AppsFolder.LaunchPrefix + "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App" => 4,
+        AppsFolder.LaunchPrefix + "Microsoft.WindowsCamera_8wekyb3d8bbwe!App" => 5,
+        AppsFolder.LaunchPrefix + "Microsoft.WindowsAlarms_8wekyb3d8bbwe!App" => 6,
+        AppsFolder.LaunchPrefix + "Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic" => 7,
+        AppsFolder.LaunchPrefix + "Microsoft.WindowsSoundRecorder_8wekyb3d8bbwe!App" => 8,
+        _ => int.MaxValue,
+    };
+
     private List<AppShortcut> Scan()
     {
         var folders = new[]
@@ -151,13 +169,13 @@ public sealed class AppShortcutIndex : IDisposable
         }
 
         foreach (var candidate in candidates
-            .OrderBy(static item => item.Name, StringComparer.CurrentCulture)
-            .Take(MaxEntries))
+            .OrderBy(static item => QuickAccessRank(item.StoreApp?.LaunchPath))
+            .ThenBy(static item => item.Name, StringComparer.CurrentCulture))
         {
             if (candidate.StoreApp is { } storeApp)
             {
                 results.Add(new AppShortcut(
-                    "app:" + storeApp.LaunchPath,
+                    AppShortcut.KeyFor(storeApp.LaunchPath),
                     storeApp.Name,
                     storeApp.LaunchPath,
                     storeApp.LaunchPath));
@@ -165,13 +183,14 @@ public sealed class AppShortcutIndex : IDisposable
             }
 
             var file = candidate.File!;
-            var info = ResolveCached(file);
+            // Limit eager COM resolution, not the set of shortcuts eligible for recents.
+            var info = results.Count < MaxResolvedEntries ? ResolveCached(file) : null;
             var iconPath = info is { } resolved
                 ? File.Exists(resolved.IconPath)
                     ? resolved.IconPath
                     : File.Exists(resolved.TargetPath) ? resolved.TargetPath : file
                 : file;
-            results.Add(new AppShortcut("app:" + file, candidate.Name, file, iconPath));
+            results.Add(new AppShortcut(AppShortcut.KeyFor(file), candidate.Name, file, iconPath));
         }
 
         return results;

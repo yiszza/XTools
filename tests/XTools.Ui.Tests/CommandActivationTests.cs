@@ -1,5 +1,6 @@
 using XTools.Contracts;
 using XTools.Core.Manifest;
+using XTools.Core.Search;
 using XTools.Core.Settings;
 using XTools.ViewModels;
 using Xunit;
@@ -8,6 +9,53 @@ namespace XTools.Ui.Tests;
 
 public sealed class CommandActivationTests
 {
+    [Fact]
+    public async Task SpecificMatchesBeatWebFallbackWithoutOverridingAnExplicitChoice()
+    {
+        await using var env = new UiTestEnvironment();
+        await env.Plugins.RegisterBuiltinAsync(new PluginDescriptor
+        {
+            Manifest = new PluginManifest { Id = "builtin", Name = "Test", Version = "1.0.0" },
+            Directory = env.Root, EntryAssemblyPath = string.Empty,
+            Commands = [new CommandDefinition
+            {
+                Id = "websearch", Name = "Web search", ReturnType = CommandReturnType.Action,
+                Match = new MatchRule { InputTypes = [InputType.Text], Keywords = ["search"] },
+            }],
+        }, new TestPlugin("websearch", fallback: true));
+
+        var vm = env.ViewModel;
+        await vm.RefreshAsync();
+        Assert.DoesNotContain(vm.RecentItems, item => item.Entry?.CommandId == "websearch");
+        await vm.AddPastedInputAsync(LauncherInput.FromText("23*45"));
+        var web = Assert.Single(vm.CommandItems);
+        Assert.Same(web, vm.SelectedTopItem);
+        var calc = ResultNavigationTests.Group("calc", 1);
+        vm.BuildRows([calc]);
+        Assert.Same(Assert.Single(vm.ResultRows), vm.SelectedRow);
+        Assert.Null(vm.SelectedTopItem);
+        vm.SelectTopItem(0);
+        vm.BuildRows([calc, ResultNavigationTests.Group("other", 1)]);
+        Assert.Same(web, vm.SelectedTopItem);
+        Assert.Null(vm.SelectedRow);
+
+        await vm.AddPastedInputAsync(LauncherInput.FromText("jsb"));
+        var apps = ResultNavigationTests.Group("apps", 1);
+        CommandGroup Match(string title) => new()
+        {
+            Entry = apps.Entry, Score = 0.30, Items = [apps.Items[0] with { Title = title }],
+        };
+        vm.BuildRows([Match("JavaScript bundle")]);
+        Assert.Same(web, vm.SelectedTopItem);
+        vm.BuildRows([Match("记事本")]);
+        Assert.Same(Assert.Single(vm.QuickApps), vm.SelectedTopItem);
+        Assert.Single(vm.TopItems, item => item.IsSelected);
+
+        await vm.AddPastedInputAsync(LauncherInput.FromText("search"));
+        vm.BuildRows([Match("Search tools"), calc]);
+        Assert.Same(web, vm.SelectedTopItem);
+    }
+
     [Fact]
     public async Task UnmatchedQueryStillShowsTheEmptyHint()
     {
@@ -91,6 +139,28 @@ public sealed class CommandActivationTests
         Assert.Equal(new CommandAction.CopyText(expected), Assert.Single(actions.Applied));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnlySuccessfulAppSearchLaunchesContributeToHomeRecents(bool opened)
+    {
+        await using var env = new UiTestEnvironment();
+        await env.Plugins.RegisterBuiltinAsync(new PluginDescriptor
+        {
+            Manifest = new PluginManifest { Id = "builtin", Name = "Test", Version = "1.0.0" },
+            Directory = env.Root, EntryAssemblyPath = string.Empty,
+            Commands = [new CommandDefinition
+            {
+                Id = "apps", Name = "Apps", ReturnType = CommandReturnType.Results,
+                Match = new MatchRule { InputTypes = [InputType.Text] },
+            }],
+        }, new AppLaunchPlugin(opened));
+
+        await env.ViewModel.AddPastedInputAsync(LauncherInput.FromText("Item"));
+        await env.ViewModel.ActivateTopSelectionAsync();
+        Assert.Equal(opened ? 1 : 0, env.Usage.GetCount("app:item"));
+    }
+
     [Fact]
     public async Task CommandStripOnlyMaterializesVisibleCommandsAndReusesThem()
     {
@@ -128,6 +198,31 @@ public sealed class CommandActivationTests
         Assert.Equal(0, changes);
         Assert.Equal(tiles, vm.RecentItems);
         Assert.Same(tiles[1], Assert.Single(vm.RecentItems, item => item.IsSelected));
+    }
+
+    [Fact]
+    public async Task UsedCommandsLeadTheHomeGridWithoutDisplacingOtherShortcuts()
+    {
+        await using var env = new UiTestEnvironment();
+        await RegisterManyCommandsAsync(env);
+        var vm = env.ViewModel;
+        await vm.InitializeAsync();
+        Assert.False(vm.ShowingOnlyRecentItems);
+        var recent = vm.RecentItems[^1];
+        env.Usage.Record(recent.Key);
+        await vm.RefreshAsync();
+        Assert.Same(recent, vm.RecentItems[0]);
+        Assert.Equal(recent.Title, vm.SelectionCaption);
+        Assert.Equal(18, vm.RecentItems.Count);
+        Assert.False(vm.ShowingOnlyRecentItems);
+
+        vm.MoveHomeSelection(2, 0);
+        var selected = Assert.Single(vm.RecentItems, item => item.IsSelected);
+        foreach (var item in vm.RecentItems) env.Usage.Record(item.Key);
+        await vm.RefreshAsync();
+        Assert.True(vm.ShowingOnlyRecentItems);
+        Assert.Same(selected, Assert.Single(vm.RecentItems, item => item.IsSelected));
+        Assert.Equal(selected.Title, vm.SelectionCaption);
     }
 
     private static async Task RegisterManyCommandsAsync(UiTestEnvironment env)
@@ -217,6 +312,41 @@ public sealed class CommandActivationTests
     }
 
     [Fact]
+    public async Task HotkeysGroupBindingsBeforeRankingByUsageEvenWithConflictsAndFilters()
+    {
+        await using var env = new UiTestEnvironment();
+        static CommandEntry Entry(string id, string? hotkey = null) => new()
+        {
+            PluginId = "test", PluginName = "Test", CommandId = id, Name = id, Hotkey = hotkey,
+            ReturnType = CommandReturnType.Action, Match = new MatchRule { InputTypes = [InputType.Text] },
+        };
+        var conflict = Entry("A", "Alt+F8");
+        var removed = Entry("B", "Alt+F9");
+        var bound = Entry("C");
+        var popular = Entry("D");
+        env.Settings.Update(s => s.CommandHotkeys[removed.Key] = "");
+        env.Usage.Record(bound.Key);
+        env.Usage.Record(popular.Key);
+        env.Usage.Record(popular.Key);
+        var vm = new HotkeyPageViewModel(env.Settings, _ => null, () => [conflict, removed, bound, popular],
+            (_, _) => null, key => key != conflict.Key, usage: env.Usage);
+        vm.Filter = "test";
+        Assert.Equal(["A", "D", "C", "B"], vm.Rows.Select(row => row.Name));
+        vm.BeginRecording(vm.Rows[2]);
+        vm.CommitRecording("Ctrl+Alt+C");
+        Assert.Equal(["C", "A", "D", "B"], vm.Rows.Select(row => row.Name));
+        Assert.Equal(ToastSeverity.Success, vm.Status?.Severity);
+        Assert.False(vm.IsRecording);
+        Assert.True(vm.Rows[1].Conflict);
+        vm.Change(vm.Rows[0], "");
+        Assert.Equal(["A", "D", "C", "B"], vm.Rows.Select(row => row.Name));
+        vm.BeginRecording(vm.Rows[1]);
+        vm.Filter = "Alt+F8";
+        Assert.False(vm.IsRecording);
+        Assert.Null(vm.RecordingKey);
+    }
+
+    [Fact]
     public async Task RemovingAHotkeyPersistsUntilResetAndConflictsKeepThePreviousValue()
     {
         await using var env = new UiTestEnvironment();
@@ -230,6 +360,9 @@ public sealed class CommandActivationTests
         vm.BeginRecording(Assert.Single(vm.Rows));
         vm.CommitRecording("Alt+Space");
         Assert.Equal("conflict", vm.StatusMessage);
+        Assert.Equal(ToastSeverity.Error, vm.Status?.Severity);
+        Assert.Equal(entry.Key, vm.RecordingKey);
+        Assert.True(vm.IsRecording);
         Assert.Equal("Ctrl+Alt+T", settings.Snapshot().CommandHotkeys[entry.Key]);
 
         vm.Change(Assert.Single(vm.Rows), "");
@@ -244,7 +377,7 @@ public sealed class CommandActivationTests
     private sealed class WindowActions : IWindowActions
     {
         public List<CommandAction?> Applied { get; } = [];
-        public void ShowToast(string message) => Assert.Fail(message);
+        public void ShowToast(ToastMessage message) => Assert.Fail(message.Text);
         public Task ApplyActionAsync(CommandAction? action)
         {
             Applied.Add(action);
@@ -259,8 +392,15 @@ public sealed class CommandActivationTests
             Task.FromResult<CommandAction>(new CommandAction.CopyText("hotkey"));
     }
 
-    private class TestPlugin(string commandId) : IPlugin, IActionCommandHandler, IResultsCommandHandler, IInputMatcher
+    private sealed class AppLaunchPlugin(bool opened) : TestPlugin("apps")
     {
+        public override Task<CommandAction> ActivateAsync(CommandContext context, LauncherInput input, string itemId) =>
+            Task.FromResult<CommandAction>(opened ? new CommandAction.Hide() : new CommandAction.KeepOpen("Failed"));
+    }
+
+    private class TestPlugin(string commandId, bool fallback = false) : IPlugin, IActionCommandHandler, IResultsCommandHandler, IInputMatcher
+    {
+        public bool IsFallback => fallback;
         public bool CanMatch(LauncherInput input) => input.Text.Length > 0;
         public Task InitializeAsync(IPluginContext context, CancellationToken token) => Task.CompletedTask;
         public IReadOnlyDictionary<string, ICommandHandler> GetHandlers() =>
@@ -269,7 +409,7 @@ public sealed class CommandActivationTests
             Task.FromResult<CommandAction>(new CommandAction.CopyText(input.Text));
         public Task<IReadOnlyList<CommandResultItem>> QueryAsync(CommandContext context, LauncherInput input) =>
             Task.FromResult<IReadOnlyList<CommandResultItem>>([new() { Id = "item", Title = "Item" }]);
-        public Task<CommandAction> ActivateAsync(CommandContext context, LauncherInput input, string itemId) =>
+        public virtual Task<CommandAction> ActivateAsync(CommandContext context, LauncherInput input, string itemId) =>
             Task.FromResult<CommandAction>(new CommandAction.CopyText($"{input.Text}/{itemId}"));
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }

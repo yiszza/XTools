@@ -1,6 +1,7 @@
 using XTools.Contracts;
 using XTools.Core.Search;
 using XTools.Localization;
+using XTools.Platform;
 
 namespace XTools.ViewModels;
 
@@ -50,7 +51,8 @@ public sealed partial class MainViewModel
     /// </returns>
     public async Task ActivateRowAsync(ResultRowViewModel row)
     {
-        if (!_resultsCurrent || !ResultRows.Contains(row) || !TryBeginActivation())
+        var index = ResultRows.IndexOf(row);
+        if (!_resultsCurrent || index < 0 || !TryBeginActivation())
         {
             return;
         }
@@ -59,6 +61,8 @@ public sealed partial class MainViewModel
         {
             _expandedGroups.Add(row.GroupEntry.Key);
             BuildRows(_lastGroups);
+            // The first newly revealed result takes the place of the expansion row.
+            SelectedRow = ResultRows[index];
             return;
         }
 
@@ -134,13 +138,18 @@ public sealed partial class MainViewModel
 
     private Task ActivateResultAsync(CommandEntry entry, string itemId) =>
         RunCommandAsync(entry, () =>
-            _plugins.ActivateResultAsync(entry, _lastInput, itemId, _dispatcher, CancellationToken.None));
+            _plugins.ActivateResultAsync(entry, _lastInput, itemId, _dispatcher, CancellationToken.None),
+            appLaunchPath: entry is { PluginId: "builtin", CommandId: "apps" } ? itemId : null);
 
-    private async Task RunCommandAsync(CommandEntry entry, Func<Task<CommandAction>> invoke, bool preserveLauncher = false)
+    private async Task RunCommandAsync(CommandEntry entry, Func<Task<CommandAction>> invoke,
+        bool preserveLauncher = false, string? appLaunchPath = null)
     {
         try
         {
             var action = await invoke().ConfigureAwait(true);
+            // The built-in app handler returns Hide only after Process.Start succeeds.
+            if (action is CommandAction.Hide && !string.IsNullOrEmpty(appLaunchPath))
+                _usage.Record(AppShortcut.KeyFor(appLaunchPath));
             _usage.Record(entry.Key);
             if (Actions is { } actions)
             {
@@ -169,7 +178,5 @@ public sealed partial class MainViewModel
     }
 
     private void ShowPluginError(CommandEntry entry) =>
-        Actions?.ShowToast(
-            string.Format(Strings.toast_plugin_error.CurrentValue, entry.PluginName)
-        );
+        Actions?.ShowToast(new(string.Format(Strings.toast_plugin_error.CurrentValue, entry.PluginName), ToastSeverity.Error));
 }

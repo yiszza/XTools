@@ -35,6 +35,7 @@ public sealed partial class MainViewModel
         }
 
         _topIndex = -1;
+        OnPropertyChanged(nameof(SelectionCaption));
     }
 
     /// <summary>
@@ -53,6 +54,7 @@ public sealed partial class MainViewModel
         _userSelection = true;
         _topIndex = index;
         TopItems[index].IsSelected = true;
+        OnPropertyChanged(nameof(SelectionCaption));
     }
 
     /// <summary>

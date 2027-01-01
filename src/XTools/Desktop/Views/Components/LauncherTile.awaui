@@ -1,26 +1,58 @@
-<div class="xt-grid-cell-9">
-    <div class="@TileClass" aria-label="@Title" @onclick="() => Activate(Item)" @onpointerenter="() => Hover(true)" @onpointerleave="() => Hover(false)">
-        <div class="@(Item.HasImage ? "xt-tile-icon" : "xt-tile-icon xt-tile-icon-well")">
-            @if (Item.Image is { } img)
+<div class="xt-tile-cell">
+    <ToolTip Content="@ToolTipContent" ShowDelay="550">
+        <div class="@TileClass" aria-label="@AccessibleTitle" @onclick="() => Activate(Item)" @onpointerenter="() => Hover(true)" @onpointerleave="() => Hover(false)">
+            <div class="xt-tile-icon">
+                @if (Item.Image is { } img)
+                {
+                    <img src="@img" class="xt-tile-img" alt="" />
+                }
+                else if (IsWebSearch)
+                {
+                    <text class="xt-tile-glyph">&#xE774;</text>
+                }
+                else
+                {
+                    <text class="@(Item.HasEmoji ? "xt-tile-glyph emoji" : "xt-tile-glyph")">@(Item.HasEmoji ? Item.Emoji : Item.Glyph)</text>
+                }
+            </div>
+            @if (Compact && Standalone && Detail is { Length: > 0 } detail)
             {
-                <img src="@img" class="xt-tile-img" alt="" />
+                <div class="xt-result-text">
+                    <text class="xt-result-title">@Title</text>
+                    <text class="xt-result-subtitle">@detail</text>
+                </div>
             }
-            else if (FallbackIcon.Length > 0 && Item is HomeItemViewModel { Entry: not null })
+            else if (Item is QuickAppItemViewModel { TileDetail: { Length: > 0 } hint } app)
             {
-                <img src="@FallbackIcon" class="xt-tile-img" alt="" />
+                <div class="xt-result-text xt-tile-lines">
+                    <text class="xt-result-title">@app.TileHeading</text>
+                    <text class="xt-result-subtitle">@hint</text>
+                </div>
             }
             else
             {
-                <text class="@(Item.HasEmoji ? "xt-tile-glyph emoji" : "xt-tile-glyph")">@(Item.HasEmoji ? Item.Emoji : Item.Glyph)</text>
+                <text class="xt-tile-label">@Title</text>
+            }
+            @if (!Compact && Item.IsSelected)
+            {
+                <text class="xt-symbol xt-tile-return">&#xE751;</text>
+            }
+            @if (Compact && Item.IsSelected)
+            {
+                <EnterKeyHint />
+            }
+            else if (Compact && !Standalone)
+            {
+                <text class="xt-key-hint">Tab</text>
             }
         </div>
-        <text class="xt-tile-label">@Title</text>
-    </div>
+    </ToolTip>
 </div>
 
 @code {
     public IconCarrierViewModel Item { get; set; } = null!;
     public string Title { get; set; } = "";
-    public string FallbackIcon { get; set; } = "";
+    public bool Compact { get; set; }
+    public bool Standalone { get; set; }
     public Action<IconCarrierViewModel> Activate { get; set; } = null!;
 }

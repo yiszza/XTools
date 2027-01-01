@@ -12,26 +12,49 @@ public partial class LauncherView
 {
     private LauncherApplication AppCore => (LauncherApplication)App;
     private MainViewModel Model => AppCore.Model;
+    // Keep command identity and activation order in the model. Only move a lone web
+    // command to the footer when there are local matches to show above it.
+    private CommandStripItemViewModel? WebAlternative =>
+        Model.TopItems is [CommandStripItemViewModel { Entry.PluginId: "builtin", Entry.CommandId: "websearch" } web, ..]
+        && Model.CommandItems.Count == 1 && (Model.TopItems.Count > 1 || Model.ResultRows.Count > 0) ? web : null;
+    private int FirstTile => WebAlternative is null ? 0 : 1;
+    private int TileCount => Model.TopItems.Count - FirstTile;
+    private bool SingleAction => TileCount == 1;
+    private string StripClass => !SingleAction ? "xt-command-strip"
+        : Model.ResultRows.Count > 0 ? "xt-command-strip is-compact" : "xt-command-strip is-compact is-standalone";
+    private string SearchPlaceholder => !Model.IsLayoutOpen && Model.HasInputItems
+        ? Strings.search_with_input.CurrentValue : Model.PlaceholderText;
+    private string EmptyHint => Model.HasQueryText
+        ? string.Format(Strings.search_no_match.CurrentValue, Model.QueryText)
+        : Strings.search_no_input_match.CurrentValue;
 
     private readonly Ref<Element> _inputRef = new();
     private readonly Ref<Element> _homeInner = new();
+    private readonly Ref<Element> _homeGrid = new();
+    private readonly ScrollController _homeScroll = new();
+    private bool _homeExpanded;
+    private bool _alignHomePage;
+    private float _homeViewportHeight;
+    private bool HasMoreHome => Model.RecentItems.Count > MainViewModel.QuickAccessItems;
+    private string ExpandLabel => _homeExpanded ? Strings.home_collapse.CurrentValue
+        : string.Format(Strings.home_show_all.CurrentValue, Model.RecentItems.Count);
     private readonly Ref<Element> _resultsInner = new();
     private readonly Ref<Element> _layoutInner = new();
     private readonly ScrollController _resultScroll = new();
     private ComponentRefresh? _refresh;
     internal Task LayoutDetached { get; private set; } = Task.CompletedTask;
     private void TrackLayout(Task detached) => LayoutDetached = detached;
-    private string? _message;
-    private int _toastId;
+    private ToastMessage? _message;
     private bool _horizontalOverflow;
     private bool _measuredPlugin;
+    private bool _scrollPending;
 
     protected override void OnMount()
     {
         base.OnMount();
         _refresh = new ComponentRefresh(RefreshModel);
         _refresh.Observe(Model, AffectsLauncher);
-        _refresh.ObserveCollections(Model.RecentItems, Model.TopItems, Model.ResultRows, Model.SearchChips);
+        _refresh.ObserveCollections(Model.RecentItems, Model.TopItems, Model.ResultRows);
         FocusSearch();
         if (Root is { } root) root.LayoutCompleted += OnLayoutCompleted;
     }
@@ -39,6 +62,7 @@ public partial class LauncherView
     protected override void OnUnmount()
     {
         if (Root is { } root) root.LayoutCompleted -= OnLayoutCompleted;
+        _scrollPending = false;
         _refresh?.Dispose();
         _refresh = null;
         base.OnUnmount();
@@ -64,13 +88,17 @@ public partial class LauncherView
 
     public void RefreshFromHost() => Invalidate();
 
-    public async void Toast(string message)
+    public void Toast(ToastMessage message)
     {
-        var id = ++_toastId;
         _message = message;
         if (IsMounted) Invalidate();
-        await Task.Delay(2000);
-        if (id == _toastId && IsMounted) { _message = null; Invalidate(); }
+    }
+
+    private void DismissToast(ToastMessage message)
+    {
+        if (!ReferenceEquals(_message, message)) return;
+        _message = null;
+        Invalidate();
     }
 
     // Selection and icon changes are rendered by their keyed children.
@@ -78,12 +106,15 @@ public partial class LauncherView
         name is nameof(MainViewModel.QueryText) or nameof(MainViewModel.PlaceholderText)
             or nameof(MainViewModel.IsSearchReadOnly) or nameof(MainViewModel.IsLayoutOpen)
             or nameof(MainViewModel.ActiveLayout) or nameof(MainViewModel.IsHomeVisible)
-            or nameof(MainViewModel.IsEmptyHintVisible);
+            or nameof(MainViewModel.ShowingOnlyRecentItems)
+            or nameof(MainViewModel.SearchChips) or nameof(MainViewModel.IsEmptyHintVisible);
 
     private void RefreshModel()
     {
         Invalidate();
         Root?.RequestAfterLayout(CollapseOverflowIfNeeded);
+        // New groups can move the selection even when the selected object is unchanged.
+        ScrollSelectedIntoView();
     }
 
     internal AwAUI.Size DesiredSize { get; private set; }
@@ -112,11 +143,24 @@ public partial class LauncherView
 
         var frame = root.ViewportSize;
         var height = frame.Height - visible.Height + content.Height;
+        if (Model.IsHomeVisible && !Model.IsLayoutOpen && _homeGrid.Current is { } grid)
+        {
+            // 沿第三行的实际下沿收起，所有入口仍在同一个滚动区中。
+            // Measure through the third row, keeping all shortcuts in one scrollable grid.
+            const int count = MainViewModel.QuickAccessItems;
+            if (!_homeExpanded && grid.ChildCount > count)
+                height -= grid.GetBoundingClientRect().Bottom - grid.Children[count - 1].GetBoundingClientRect().Bottom;
+            if (_homeViewportHeight != visible.Height)
+            {
+                _homeViewportHeight = visible.Height;
+                ScrollSelectedIntoView();
+            }
+        }
         var width = Model.IsLayoutOpen ? frame.Width - visible.Width + content.Width : 0;
         if (_inputRef.Current is InputElement input)
         {
-            // 给多枚输入块旁的编辑框保留输入空间。
-            // Keep room to type alongside multiple input chips.
+            // 给输入块旁的编辑框保留输入空间。
+            // Keep room to type beside the input chip.
             const int typingSpace = 160;
             width = Math.Max(width, frame.Width - input.GetBoundingClientRect().Width + typingSpace);
         }
@@ -126,6 +170,12 @@ public partial class LauncherView
         _measuredPlugin = Model.IsLayoutOpen;
         DesiredSize = desired;
         AppCore.RequestLauncherResize();
+    }
+
+    private void ClearSearch()
+    {
+        Model.ClearAll();
+        FocusSearch();
     }
 
     private void OnSearchInput(InputEvent e)
@@ -180,7 +230,8 @@ public partial class LauncherView
         for (Element? current = e.Target as Element; current is not null; current = current.Parent)
         {
             if (current.Tag is "input" or "button" or "a" || current.HasClass("xt-tile") ||
-                current.HasClass("xt-result-item") || current.HasClass("xt-chip"))
+                current.HasClass("xt-result-item") || current.HasClass("xt-chip") ||
+                current.HasClass("xt-toast"))
                 return;
             if (ReferenceEquals(current, Root?.RootElement)) break;
         }
@@ -189,9 +240,25 @@ public partial class LauncherView
 
     private async void OnPaste(ClipboardEvent e)
     {
-        if (Model.IsLayoutOpen || !AppCore.PasteSource.HasInterceptableContent()) return;
+        if (Model.IsLayoutOpen) return;
         e.PreventDefault();
         await PasteFromClipboardAsync();
+    }
+
+    private void ToggleHome()
+    {
+        _homeExpanded = !_homeExpanded;
+        Invalidate();
+        FocusSearch();
+        ScrollSelectedIntoView();
+    }
+
+    private async void ShowClipboard()
+    {
+        if (!Model.IsHomeVisible) return;
+        Model.QueryText = "cb ";
+        FocusSearch();
+        await Model.RefreshAsync();
     }
 
     private void OpenSettings() => AppCore.OpenSettings();
@@ -235,15 +302,13 @@ public partial class LauncherView
         if (e.IsComposing) return;
         var key = MapKey(e.Key);
         var isBack = key == LauncherKey.None && e.Key == "Backspace";
-        var isCtrlV = !Model.IsLayoutOpen && e.Key is "v" or "V" && e.Modifiers == KeyModifiers.Control;
+        var isPaste = !Model.IsLayoutOpen && (e.Key is "v" or "V" && e.Modifiers == KeyModifiers.Control ||
+            e.Key == "Insert" && e.Modifiers == KeyModifiers.Shift);
 
-        if (key == LauncherKey.None && !isBack && !isCtrlV) return;
+        if (key == LauncherKey.None && !isBack && !isPaste) return;
 
-        if (isCtrlV)
+        if (isPaste)
         {
-            // Let the native input insert single-line text at the caret or replace the selection.
-            // Files and images may have no text, so handle them before the input requests text.
-            if (!AppCore.PasteSource.HasInterceptableContent()) return;
             e.PreventDefault();
             e.StopPropagation();
             await PasteFromClipboardAsync();
@@ -270,6 +335,18 @@ public partial class LauncherView
         if (!Model.IsLayoutOpen) EnsureSearchFocus();
         var context = new KeyboardContext(Model.IsHomeVisible, Model.IsLayoutOpen, GetFocusArea(), (e.Modifiers & KeyModifiers.Shift) != 0);
 
+        if (context.IsHomeVisible && !context.IsLayoutOpen && HasMoreHome &&
+            e.Modifiers == KeyModifiers.None && key is LauncherKey.PageUp or LauncherKey.PageDown)
+        {
+            e.PreventDefault();
+            e.StopPropagation();
+            const int rows = MainViewModel.QuickAccessItems / MainViewModel.HomeColumns;
+            _alignHomePage = true;
+            Model.MoveHomeSelection(0, key == LauncherKey.PageDown ? rows : -rows);
+            ScrollSelectedIntoView();
+            return;
+        }
+
         if (!context.IsHomeVisible && !context.IsLayoutOpen && e.Modifiers == KeyModifiers.None &&
             e.Key is "ArrowLeft" or "ArrowRight" or "ArrowUp" or "ArrowDown" && TryMoveLogicalFocus(e.Key))
         {
@@ -287,10 +364,8 @@ public partial class LauncherView
         {
             case LauncherKeyAction.Escape:
                 if (Model.IsLayoutOpen) { await AppCore.CloseLayoutAsync(true, true); return; }
-                if (!Model.RemoveLastInput())
-                {
-                    if (Model.HasQueryText) Model.ClearAll(); else AppCore.Hide();
-                }
+                if (Model.HasQueryText || Model.HasInputItems) Model.ClearAll();
+                else AppCore.Hide();
                 break;
             case LauncherKeyAction.ActivateHome:
                 await Model.ActivateHomeSelectionAsync();
@@ -308,11 +383,13 @@ public partial class LauncherView
             case LauncherKeyAction.MoveHomeDown: Model.MoveHomeSelection(0, 1); break;
             case LauncherKeyAction.MoveResultUp: MoveResults(-1); break;
             case LauncherKeyAction.MoveResultDown: MoveResults(1); break;
+            case LauncherKeyAction.MoveResultPageUp: MovePage(-1); break;
+            case LauncherKeyAction.MoveResultPageDown: MovePage(1); break;
             case LauncherKeyAction.MoveCommandLeft: Model.MoveTopSelection(-1); break;
             case LauncherKeyAction.MoveCommandRight: Model.MoveTopSelection(1); break;
             case LauncherKeyAction.FocusNext:
             case LauncherKeyAction.FocusPrevious:
-                CycleFocus();
+                CycleFocus(action == LauncherKeyAction.FocusPrevious);
                 break;
         }
         ScrollSelectedIntoView();
@@ -334,6 +411,8 @@ public partial class LauncherView
         "ArrowDown" => LauncherKey.Down,
         "ArrowLeft" => LauncherKey.Left,
         "ArrowRight" => LauncherKey.Right,
+        "PageUp" => LauncherKey.PageUp,
+        "PageDown" => LauncherKey.PageDown,
         "Enter" => LauncherKey.Enter,
         "Tab" => LauncherKey.Tab,
         _ => LauncherKey.None,
@@ -341,55 +420,54 @@ public partial class LauncherView
 
     private bool TryMoveLogicalFocus(string key)
     {
-        var hasTop = Model.HasSearchActions;
-        var hasResults = Model.ResultRows.Count > 0;
-        if (!hasTop && !hasResults) return false;
+        var hasRows = Model.ResultRows.Count > 0;
+        var first = FirstTile;
+        var count = TileCount;
+        if (Model.TopItems.Count == 0 && !hasRows) return false;
 
-        if (Model.HasTopSelection)
+        if (Model.SelectedTopItem is { } top)
         {
-            switch (key)
+            var index = Model.TopItems.IndexOf(top) - first;
+            if (index < 0)
             {
-                case "ArrowLeft":
-                case "ArrowUp":
-                    Model.MoveTopSelection(-1);
-                    return true;
-                case "ArrowRight":
-                    Model.MoveTopSelection(1);
-                    return true;
-                case "ArrowDown":
-                    if (hasResults) Model.SelectFirstResult();
-                    else Model.MoveTopSelection(1);
-                    return true;
+                // Web search is below the results, with wraparound to the first section.
+                CycleFocus(key is "ArrowUp" or "ArrowLeft");
+                return true;
             }
+
+            const int columns = MainViewModel.HomeColumns;
+            if (key is "ArrowLeft" or "ArrowRight")
+            {
+                Model.SelectTopItem(first + Math.Clamp(index + (key == "ArrowLeft" ? -1 : 1), 0, count - 1));
+            }
+            else if (key == "ArrowDown")
+            {
+                if ((index / columns + 1) * columns < count)
+                    Model.SelectTopItem(first + Math.Min(index + columns, count - 1));
+                else if (hasRows || first > 0) CycleFocus(false);
+            }
+            else if (index >= columns) Model.SelectTopItem(first + index - columns);
+            else if (first > 0) Model.SelectTopItem(0);
+            return true;
         }
 
         if (Model.SelectedRow is { } selected)
         {
-            var rows = Model.ResultRows;
-            var index = rows.IndexOf(selected);
             if (key is "ArrowLeft" or "ArrowRight")
             {
-                if (!hasTop) return false;
-                Model.SelectTopItem(0);
+                if (!Model.HasSearchActions) return false;
+                CycleFocus(key == "ArrowLeft");
                 return true;
             }
-            if (key == "ArrowUp")
-            {
-                if (index <= 0 && hasTop) Model.SelectTopItem(0);
-                else Model.MoveSelection(-1);
-                return true;
-            }
-            if (key == "ArrowDown")
-            {
-                if (index >= rows.Count - 1 && hasTop) Model.SelectTopItem(0);
-                else Model.MoveSelection(1);
-                return true;
-            }
+            var up = key == "ArrowUp";
+            var boundary = up ? 0 : Model.ResultRows.Count - 1;
+            if (Model.ResultRows.IndexOf(selected) == boundary && Model.HasSearchActions) CycleFocus(up);
+            else Model.MoveSelection(up ? -1 : 1);
+            return true;
         }
 
-        if (hasTop) { Model.SelectTopItem(0); return true; }
-        if (hasResults) { Model.SelectFirstResult(); return true; }
-        return false;
+        CycleFocus(false);
+        return true;
     }
 
     private void MoveResults(int delta)
@@ -399,43 +477,102 @@ public partial class LauncherView
         else Model.MoveSelection(delta);
     }
 
-    private void CycleFocus()
+    private void MovePage(int direction)
     {
-        var hasResults = Model.ResultRows.Count > 0;
-        var hasTop = Model.HasSearchActions;
-        if (!hasTop && !hasResults) return;
-        if (Model.HasTopSelection)
+        if (Model.SelectedRow is not { } selected)
         {
-            if (hasResults) Model.SelectFirstResult();
+            Model.SelectFirstResult();
             return;
         }
-        if (Model.SelectedRow is not null)
+
+        if (_resultsInner.Current is not { Parent: { } viewport } rows) return;
+        var index = Model.ResultRows.IndexOf(selected);
+        if (index < 0 || index >= rows.ChildCount) return;
+
+        // Count rendered rows, including group headers and the shorter expansion controls.
+        var height = viewport.GetBoundingClientRect().Height;
+        var start = rows.Children[index].GetBoundingClientRect();
+        var target = index;
+        for (var i = index + direction; i >= 0 && i < rows.ChildCount; i += direction)
         {
-            if (hasTop) Model.SelectTopItem(0);
-            return;
+            var next = rows.Children[i].GetBoundingClientRect();
+            var span = direction > 0 ? next.Bottom - start.Top : start.Bottom - next.Top;
+            if (target != index && span > height) break;
+            target = i;
         }
-        if (hasTop) Model.SelectTopItem(0);
-        else Model.SelectFirstResult();
+        Model.MoveSelection(target - index);
     }
 
-    private async Task PasteFromClipboardAsync()
+    private void CycleFocus(bool reverse)
     {
-        var previous = Model.QueryText;
-        var pasted = await AppCore.PasteSource.TryCreateInputAsync(previous);
-        if (pasted is null || !IsMounted || HostWindow is { IsVisible: false } ||
-            Model.IsLayoutOpen || Model.QueryText != previous) return;
+        // Follow the displayed sections in either direction, skipping empty ones.
+        const int results = -1;
+        Span<int> sections = stackalloc int[3];
+        var count = 0;
+        if (TileCount > 0) sections[count++] = FirstTile;
+        if (Model.ResultRows.Count > 0) sections[count++] = results;
+        if (WebAlternative is not null) sections[count++] = 0;
+        if (count == 0) return;
 
-        await Model.AddPastedInputAsync(pasted);
+        var current = Model.SelectedRow is not null ? results
+            : !Model.HasTopSelection ? -2 : Model.SelectedTopItem == WebAlternative ? 0 : FirstTile;
+        var index = sections[..count].IndexOf(current);
+        if (index >= 0 && count == 1) return;
+        var target = index < 0 ? 0 : (index + (reverse ? -1 : 1) + count) % count;
+        if (sections[target] == results) Model.SelectFirstResult();
+        else Model.SelectTopItem(sections[target]);
     }
+
+    private Task PasteFromClipboardAsync() =>
+        Model.PasteAsync(AppCore.PasteSource, () => IsMounted && HostWindow is not { IsVisible: false });
 
     private void ScrollSelectedIntoView()
     {
-        Root?.RequestAfterLayout(() =>
+        if (_scrollPending || Root is not { } root || Model.IsLayoutOpen) return;
+        _scrollPending = true;
+        root.RequestAfterLayout(() =>
         {
-            if (!IsMounted || Model.SelectedRow is not { } selected || _resultsInner.Current is not { } rows) return;
+            _scrollPending = false;
+            if (!IsMounted) return;
+            var alignPage = _alignHomePage;
+            _alignHomePage = false;
+            if (Model.IsHomeVisible && _homeGrid.Current is { } grid && _homeInner.Current?.Parent is { } home)
+            {
+                var active = Model.RecentItems.FirstOrDefault(item => item.IsSelected);
+                var tile = active is null ? -1 : Model.RecentItems.IndexOf(active);
+                if (tile < 0 || tile >= grid.ChildCount) return;
+                if (alignPage)
+                {
+                    const int count = MainViewModel.QuickAccessItems;
+                    var top = grid.Children[tile / count * count].GetBoundingClientRect().Top;
+                    var viewport = home.GetBoundingClientRect();
+                    if (grid.Children[tile].GetBoundingClientRect().Bottom - top <= viewport.Height)
+                    {
+                        _ = _homeScroll.ScrollTo(0, _homeScroll.OffsetY + top - viewport.Top, ScrollAnimation.Instant);
+                        return;
+                    }
+                }
+                Reveal(home, grid.Children[tile], _homeScroll);
+                return;
+            }
+            if (!Model.IsSearchResultsVisible || _resultsInner.Current is not { } rows) return;
+            if (Model.SelectedRow is not { } selected)
+            {
+                if (_resultScroll.OffsetY > 0) _ = _resultScroll.ScrollTo(0, 0, ScrollAnimation.Instant);
+                return;
+            }
             var index = Model.ResultRows.IndexOf(selected);
-            if (index >= 0 && index < rows.ChildCount)
-                _ = _resultScroll.ScrollIntoView(rows.Children[index], ScrollAlignment.Nearest);
+            if (index < 0 || index >= rows.ChildCount || rows.Parent is not { } parent) return;
+            Reveal(parent, rows.Children[index], _resultScroll);
         });
+    }
+
+    private static void Reveal(Element viewportElement, Element selected, ScrollController controller)
+    {
+        var viewport = viewportElement.GetBoundingClientRect();
+        var bounds = selected.GetBoundingClientRect();
+        var delta = bounds.Top < viewport.Top ? bounds.Top - viewport.Top
+            : Math.Max(0, bounds.Bottom - viewport.Bottom);
+        if (delta != 0) _ = controller.ScrollTo(0, controller.OffsetY + delta, ScrollAnimation.Instant);
     }
 }

@@ -2,25 +2,39 @@
     @if (Row.ShowGroupHeader)
     {
         <div class="xt-group-header">
-            @if (Row.GroupImage is { } groupIcon)
+            @if (Row.GroupEntry.PluginId != "builtin" && Row.GroupImage is { } groupIcon)
             {
                 <img src="@groupIcon" class="xt-icon-xs" alt="" />
             }
             <text class="xt-group-title">@Row.GroupName</text>
+            <div class="xt-group-rule"></div>
         </div>
     }
     <div class="@RowClass" aria-label="@Row.Title" @onclick="() => Activate(Row)" @onpointerenter="() => Hover(true)" @onpointerleave="() => Hover(false)">
         @if (Row.IsMoreRow)
         {
-            <div class="xt-more-line"><text>@Row.Title</text></div>
+            <div class="xt-more-line">
+                <text class="xt-symbol xt-more-chevron">&#xE70D;</text>
+                <text class="xt-grow">@Row.Title</text>
+                @if (Row.IsSelected)
+                {
+                    <EnterKeyHint />
+                }
+            </div>
         }
         else
         {
-            <div class="xt-result-line">
+            <div class="@(IsCalculation ? "xt-result-line xt-calculation" : "xt-result-line")">
                 <div class="xt-result-icon">
                     @if (Row.Image is { } rowImage)
                     {
                         <img src="@rowImage" class="xt-result-img" alt="" />
+                    }
+                    else if (NativeGlyph is { } glyph)
+                    {
+                        <div class="xt-native-icon">
+                            <text class="xt-symbol">@glyph</text>
+                        </div>
                     }
                     else
                     {
@@ -28,17 +42,29 @@
                     }
                 </div>
                 <div class="xt-result-text">
-                    <text class="xt-result-title">@Row.Title</text>
-                    @if (Row.HasSubtitle)
+                    <text class="@(IsCalculation ? "xt-calc-value xt-trim" : "xt-result-title")">@Row.Title</text>
+                    @if (!IsCalculation && Row.HasSubtitle)
                     {
                         <text class="xt-result-subtitle">@Row.Subtitle</text>
                     }
                 </div>
+                @if (IsCalculation)
+                {
+                    <text class="xt-muted">@Strings.calc_copy_result.CurrentValue</text>
+                }
+                else if (Row.IsSelected && CanCopy)
+                {
+                    <text class="xt-muted xt-copy-hint">@Strings.clipboard_copy_again.CurrentValue</text>
+                }
+                @if (Row.IsSelected)
+                {
+                    <EnterKeyHint />
+                }
             </div>
         }
         @if (Row.IsSelected)
         {
-            <div class="xt-selected-bar"></div>
+            <div class="@(Row.IsMoreRow ? "xt-selected-bar is-more" : IsCalculation ? "xt-selected-bar is-calculation" : "xt-selected-bar")"></div>
         }
     </div>
 </div>

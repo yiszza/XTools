@@ -8,6 +8,75 @@ namespace XTools.Ui.Tests;
 public sealed class ResultNavigationTests
 {
     [Fact]
+    public async Task EmptyHintWaitsForTheLastProviderAndClearsOnEdit()
+    {
+        await using var env = new UiTestEnvironment();
+        var vm = env.ViewModel;
+        var input = LauncherInput.FromText("query");
+        await vm.AddPastedInputAsync(input);
+        Assert.True(vm.IsEmptyHintVisible);
+        var first = Group("first", 0);
+        var last = Group("last", 0);
+        var outcome = new SearchOutcome { HasQuery = true, Groups = [first, last] };
+        vm.PublishResults(input, outcome, [first]);
+        Assert.False(vm.IsEmptyHintVisible);
+        vm.PublishResults(input, outcome, [first, last]);
+        Assert.True(vm.IsEmptyHintVisible);
+        vm.QueryText = "changed";
+        Assert.False(vm.IsEmptyHintVisible);
+        vm.ClearAll();
+    }
+
+    [Fact]
+    public async Task AppTilesExposeDistinctEndingsAndClearHintsWhenResultsNarrow()
+    {
+        await using var env = new UiTestEnvironment();
+        var vm = env.ViewModel;
+        var apps = Group("apps", 3);
+        const string name = "x64 Native Tools Command Prompt for VS";
+        var items = new[] { name, name + " (2)", name + " Insiders" }
+            .Select((title, i) => apps.Items[i] with { Title = title }).ToArray();
+        vm.BuildRows([new CommandGroup { Entry = apps.Entry, Score = 1, Items = items }]);
+        Assert.Equal(["VS", "VS (2)", "VS Insiders"], vm.QuickApps.Select(app => app.TileDetail));
+        var insiders = vm.QuickApps[2];
+        Assert.Equal(items[2].Title, insiders.Title);
+        Assert.Equal(items[2].Id, insiders.ItemId);
+        vm.BuildRows([new CommandGroup { Entry = apps.Entry, Score = 1, Items = [items[2]] }]);
+        Assert.Same(insiders, Assert.Single(vm.QuickApps));
+        Assert.Null(insiders.TileDetail);
+    }
+
+    [Theory]
+    [InlineData("Visual Studio 2022", "Visual Studio 2019", "Visual Studio", "2022")]
+    [InlineData("云端开发工具箱专业版", "云端开发工具箱测试版", "云端开发工具箱", "专业版")]
+    public async Task AppTileSplitsAtTheVersionWithoutRepeatingIt(string title, string peer, string heading, string detail)
+    {
+        await using var env = new UiTestEnvironment();
+        var vm = env.ViewModel;
+        var apps = Group("apps", 2);
+        vm.BuildRows([new CommandGroup
+        {
+            Entry = apps.Entry, Score = 1,
+            Items = [apps.Items[0] with { Title = title }, apps.Items[1] with { Title = peer }],
+        }]);
+        Assert.Equal(heading, vm.QuickApps[0].TileHeading);
+        Assert.Equal(detail, vm.QuickApps[0].TileDetail);
+    }
+
+    [Fact]
+    public async Task IdenticallyNamedAppsShowTheNearestDistinctFolder()
+    {
+        await using var env = new UiTestEnvironment();
+        var vm = env.ViewModel;
+        var apps = Group("apps", 2);
+        var items = new[] { "2022", "Preview" }
+            .Select((folder, i) => apps.Items[i] with { Title = "Tools", Id = $@"C:\{folder}\VC\Tools.lnk" }).ToArray();
+        vm.BuildRows([new CommandGroup { Entry = apps.Entry, Score = 1, Items = items }]);
+        Assert.Equal(["2022", "Preview"], vm.QuickApps.Select(app => app.TileDetail));
+        Assert.Equal("Tools · 2022", vm.QuickApps[0].AccessibleTitle);
+    }
+
+    [Fact]
     public async Task QuickAppsAndRowsHaveExclusiveSelectionAndClampAtBothEnds()
     {
         await using var env = new UiTestEnvironment();
@@ -146,6 +215,27 @@ public sealed class ResultNavigationTests
     }
 
     [Fact]
+    public async Task ExpandSelectsTheFirstNewRowAndTracksItWhenEarlierGroupsArrive()
+    {
+        await using var env = new UiTestEnvironment();
+        var vm = env.ViewModel;
+        var earlier = Group("earlier", 3);
+        var files = Group("files", 8);
+        var apps = Group("apps", 1);
+        vm.BuildRows([apps, earlier, files]);
+        var more = Assert.Single(vm.ResultRows, row => row.IsMoreRow);
+        vm.SelectedRow = more;
+        await vm.ActivateRowAsync(more);
+        Assert.Same(vm.ResultRows[7], vm.SelectedRow);
+        Assert.Equal(files.Items[4].Id, vm.SelectedRow.ItemId);
+        Assert.False(vm.HasTopSelection);
+
+        vm.BuildRows([apps, Group("late", 3), earlier, files]);
+        Assert.Same(vm.ResultRows[10], vm.SelectedRow);
+        Assert.Single(vm.ResultRows, row => row.IsSelected);
+    }
+
+    [Fact]
     public async Task ExpandingLargeGroupCapsActualResultsWithoutDanglingMoreRow()
     {
         await using var env = new UiTestEnvironment();
@@ -153,7 +243,9 @@ public sealed class ResultNavigationTests
         var large = Group("large", 130);
         vm.BuildRows([large, Group("next", 2)]);
         var more = Assert.Single(vm.ResultRows, row => row.IsMoreRow);
+        Assert.Contains("96", more.Title);
         await vm.ActivateRowAsync(more);
+        Assert.Same(vm.ResultRows[4], vm.SelectedRow);
         Assert.Equal(large.Items.Take(100).Select(i => i.Id), vm.ResultRows.Select(row => row.ItemId));
         Assert.DoesNotContain(vm.ResultRows, row => row.IsMoreRow);
         Assert.Single(vm.ResultRows, row => row.ShowGroupHeader);

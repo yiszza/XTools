@@ -35,6 +35,16 @@ public sealed class KeyboardRouterTests
         Assert.Equal(expected, KeyboardRouter.Route(key, new(false, false, focus, false)));
 
     [Theory]
+    [InlineData(LauncherKey.PageUp, LauncherKeyAction.MoveResultPageUp)]
+    [InlineData(LauncherKey.PageDown, LauncherKeyAction.MoveResultPageDown)]
+    public void PageKeysOnlyNavigateLauncherResults(LauncherKey key, LauncherKeyAction action)
+    {
+        Assert.Equal(action, KeyboardRouter.Route(key, new(false, false, FocusArea.SearchBox, false)));
+        Assert.Equal(LauncherKeyAction.None, KeyboardRouter.Route(key, new(true, false, FocusArea.SearchBox, false)));
+        Assert.Equal(LauncherKeyAction.None, KeyboardRouter.Route(key, new(false, true, FocusArea.Layout, false)));
+    }
+
+    [Theory]
     [InlineData(false, LauncherKeyAction.FocusNext)]
     [InlineData(true, LauncherKeyAction.FocusPrevious)]
     public void TabCyclesAreasUnlessLayoutOwnsFocus(bool shift, LauncherKeyAction expected)

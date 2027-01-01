@@ -69,26 +69,26 @@ public sealed class ResultRowViewModel : IconCarrierViewModel
     /// 所属命令。
     /// Owning command.
     /// </param>
-    /// <param name="totalCount">
-    /// 该组的结果总数。
-    /// Total number of results in the group.
+    /// <param name="moreCount">
+    /// 展开后可新增的结果数。
+    /// Number of additional results that can be shown.
     /// </param>
     /// <returns>
     /// 行模型。
     /// Row view model.
     /// </returns>
-    public static ResultRowViewModel CreateMore(CommandEntry group, int totalCount)
+    public static ResultRowViewModel CreateMore(CommandEntry group, int moreCount)
     {
         var row = new ResultRowViewModel(group, isMoreRow: true);
-        row.Title = string.Format(Strings.result_show_all.CurrentValue, totalCount);
+        row.Title = string.Format(Strings.result_show_all.CurrentValue, moreCount);
         return row;
     }
 
-    internal void Update(CommandResultItem? item, bool showGroupHeader, int totalCount, IconService icons)
+    internal void Update(CommandResultItem? item, bool showGroupHeader, int moreCount, IconService icons)
     {
         if (item is null)
         {
-            Title = string.Format(Strings.result_show_all.CurrentValue, totalCount);
+            Title = string.Format(Strings.result_show_all.CurrentValue, moreCount);
             return;
         }
 
@@ -103,7 +103,7 @@ public sealed class ResultRowViewModel : IconCarrierViewModel
             _ = LoadIconAsync(icons, item.Icon, GroupEntry.IconPath, 32);
         }
 
-        if (showGroupHeader && !_groupIconRequested)
+        if (showGroupHeader && !_groupIconRequested && GroupEntry.PluginId != "builtin")
         {
             _groupIconRequested = true;
             _ = LoadGroupIconAsync(icons);

@@ -53,6 +53,12 @@ public enum LauncherKey
     /// Tab.
     /// </summary>
     Tab,
+
+    /// <summary>向上翻页键。 Page Up.</summary>
+    PageUp,
+
+    /// <summary>向下翻页键。 Page Down.</summary>
+    PageDown,
 }
 
 /// <summary>
@@ -187,6 +193,12 @@ public enum LauncherKeyAction
     /// Moves focus to the previous area.
     /// </summary>
     FocusPrevious,
+
+    /// <summary>结果列表向上翻页。 Move up one page of results.</summary>
+    MoveResultPageUp,
+
+    /// <summary>结果列表向下翻页。 Move down one page of results.</summary>
+    MoveResultPageDown,
 }
 
 /// <summary>
@@ -279,6 +291,12 @@ public static class KeyboardRouter
 
             case LauncherKey.Down:
                 return LauncherKeyAction.MoveResultDown;
+
+            case LauncherKey.PageUp:
+                return LauncherKeyAction.MoveResultPageUp;
+
+            case LauncherKey.PageDown:
+                return LauncherKeyAction.MoveResultPageDown;
 
             case LauncherKey.Left when context.Focus == FocusArea.CommandStrip:
                 return LauncherKeyAction.MoveCommandLeft;

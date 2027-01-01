@@ -18,6 +18,13 @@ public sealed partial class MainViewModel
     private int _homeIndex;
 
     [ObservableProperty]
+    private bool _showingOnlyRecentItems;
+
+    internal string SelectionCaption => IsHomeVisible
+        ? RecentItems.ElementAtOrDefault(_homeIndex)?.Title ?? string.Empty
+        : SelectedTopItem is QuickAppItemViewModel app ? app.AccessibleTitle : SelectedTopItem?.Title ?? string.Empty;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSearchResultsVisible))]
     private bool _isHomeVisible = true;
 
@@ -31,7 +38,7 @@ public sealed partial class MainViewModel
     /// 首页“最近使用”网格列数。
     /// Number of columns in the home page "recent" grid.
     /// </summary>
-    public const int HomeColumns = 9;
+    public const int HomeColumns = 3;
 
     /// <summary>
     /// 搜索结果区是否可见（首页和插件布局都不显示搜索内容）。
@@ -39,7 +46,8 @@ public sealed partial class MainViewModel
     /// </summary>
     public bool IsSearchResultsVisible => !IsHomeVisible && !IsLayoutOpen;
 
-    private const int MaxRecentItems = 2 * HomeColumns;
+    internal const int QuickAccessItems = 3 * HomeColumns;
+    private const int MaxRecentItems = 18;
 
     private readonly record struct HomeCandidate(
         string Key,
@@ -80,12 +88,15 @@ public sealed partial class MainViewModel
 
         foreach (var entry in _plugins.Commands)
         {
-            if (entry.ReturnType != CommandReturnType.Results)
+            // Web search cannot execute without a query.
+            if (entry.ReturnType != CommandReturnType.Results &&
+                entry is not { PluginId: "builtin", CommandId: "websearch" })
             {
                 Add(new HomeCandidate(entry.Key, entry.Name, entry, null, entry.IconPath));
             }
         }
 
+        var availableCommands = used.Count + unused.Count;
         foreach (var app in _appShortcuts.GetEntries())
         {
             Add(new HomeCandidate(app.Key, app.Name, null, app.Path, app.IconPath));
@@ -100,11 +111,17 @@ public sealed partial class MainViewModel
         });
 
         var pool = used.Take(MaxRecentItems).Select(candidate => candidate.Item).ToList();
-        pool.AddRange(unused.Take(MaxRecentItems - pool.Count).OrderBy(item => item.Name, StringComparer.CurrentCulture));
+        // Use extra rows for known commands and recent items only.
+        var capacity = Math.Clamp(availableCommands, QuickAccessItems, MaxRecentItems);
+        var slots = Math.Max(0, capacity - pool.Count);
+        ShowingOnlyRecentItems = pool.Count > 0 && (slots == 0 || unused.Count == 0);
+        pool.AddRange(unused.Take(slots).OrderBy(item => item.Entry is null)
+            .ThenBy(item => item.Entry?.Name, StringComparer.CurrentCulture));
+        // Preserve an explicit grid choice when a shortcut scan or a usage update reorders the tiles.
+        var previous = _homeIndex > 0 ? RecentItems.ElementAtOrDefault(_homeIndex)?.Key : null;
+        var selected = previous is null ? 0 : pool.FindIndex(item => item.Key == previous);
         SyncItems(RecentItems, pool.ConvertAll(GetOrCreateHomeItem));
-
-        _homeIndex = Math.Clamp(_homeIndex, 0, Math.Max(0, RecentItems.Count - 1));
-        SetHomeSelected(_homeIndex);
+        SetHomeSelected(Math.Max(0, selected));
     }
 
     private HomeItemViewModel GetOrCreateHomeItem(HomeCandidate candidate)
@@ -130,6 +147,7 @@ public sealed partial class MainViewModel
         {
             RecentItems[i].IsSelected = i == index;
         }
+        OnPropertyChanged(nameof(SelectionCaption));
     }
 
     /// <summary>
@@ -150,6 +168,10 @@ public sealed partial class MainViewModel
         {
             return;
         }
+
+        if (deltaY < 0 && _homeIndex < HomeColumns ||
+            deltaY > 0 && (_homeIndex / HomeColumns + 1) * HomeColumns >= RecentItems.Count)
+            return;
 
         var target = Math.Clamp(
             _homeIndex + deltaX + (deltaY * HomeColumns),
@@ -208,7 +230,7 @@ public sealed partial class MainViewModel
             }
             catch (Exception)
             {
-                Actions?.ShowToast(string.Format(Strings.toast_app_launch_failed.CurrentValue, item.Title));
+                Actions?.ShowToast(new(string.Format(Strings.toast_app_launch_failed.CurrentValue, item.Title), ToastSeverity.Error));
                 return;
             }
 

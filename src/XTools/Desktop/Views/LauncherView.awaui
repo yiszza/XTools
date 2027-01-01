@@ -3,39 +3,52 @@
         <div class="xt-launcher-searchbar">
             <div class="xt-search-inner">
                 <div class="xt-search-leading">
-                    @if (Model.SearchChips.Count == 0)
+                    @if (Model.SearchChips is [var chip])
+                    {
+                        <ToolTip @key="chip" Content="@chip.ToolTip" ShowDelay="550">
+                            <div class="xt-chip">
+                                <div class="xt-chip-slot">
+                                    @if (chip.IsTextChip)
+                                    {
+                                        <svg class="xt-chip-lines" viewBox="0 0 17 14"><path d="M0,0 H17 V2 H0 Z M0,4 H12 V6 H0 Z M0,8 H17 V10 H0 Z M0,12 H10 V14 H0 Z" /></svg>
+                                    }
+                                    else
+                                    {
+                                        <IconView Item="@chip" Class="xt-icon-sm" />
+                                    }
+                                </div>
+                                @if (chip.HasDisplayName)
+                                {
+                                    <text class="xt-chip-label">@chip.DisplayName</text>
+                                }
+                            </div>
+                        </ToolTip>
+                    }
+                    else
                     {
                         <text class="xt-lens">&#xE721;</text>
                     }
-                    @foreach (var chip in Model.SearchChips.Take(4))
-                    {
-                        <div @key="chip" class="xt-chip">
-                            <div class="xt-chip-slot">
-                                @if (chip.IsTextChip)
-                                {
-                                    <svg class="xt-chip-lines" viewBox="0 0 17 14"><path d="M0,0 H17 V2 H0 Z M0,4 H12 V6 H0 Z M0,8 H17 V10 H0 Z M0,12 H10 V14 H0 Z" /></svg>
-                                }
-                                else
-                                {
-                                    <IconView Item="@chip" Class="xt-icon-sm" />
-                                }
-                            </div>
-                            @if (chip.HasDisplayName)
-                            {
-                                <text class="xt-chip-label">@chip.DisplayName</text>
-                            }
-                        </div>
-                    }
                 </div>
                 <AwAUI.UI.Input @ref="_inputRef" Id="search" class="xt-launcher-input"
-                    Value="@Model.QueryText" Placeholder="@Model.PlaceholderText" ReadOnly="@Model.IsSearchReadOnly"
+                    Value="@Model.QueryText" Placeholder="@SearchPlaceholder" ReadOnly="@Model.IsSearchReadOnly"
                     AriaLabel="@Strings.search_label.CurrentValue" OnInput="OnSearchInput" OnPaste="OnPaste" />
-                <Button class="xt-settings-btn" aria-label="@Strings.search_settings.CurrentValue" @onclick="OpenSettings">
-                    @if (AppCore.IconSource.Length > 0)
-                    {
-                        <img src="@AppCore.IconSource" class="xt-brand-32" alt="XTools" />
-                    }
-                </Button>
+                @if (!Model.IsLayoutOpen && (Model.HasQueryText || Model.HasInputItems))
+                {
+                    <Button class="xt-btn-titlebar xt-launcher-clear" aria-label="@Strings.common_clear_search.CurrentValue" @onclick="ClearSearch">
+                        <text class="xt-symbol">&#xE8BB;</text>
+                    </Button>
+                }
+                <div class="xt-search-separator"></div>
+                <ToolTip Content="@Strings.search_settings.CurrentValue" ShowDelay="400">
+                    <div>
+                        <Button class="xt-settings-btn" aria-label="@Strings.search_settings.CurrentValue" @onclick="OpenSettings">
+                            @if (AppCore.IconSource.Length > 0)
+                            {
+                                <img src="@AppCore.IconSource" class="xt-brand-32" alt="XTools" />
+                            }
+                        </Button>
+                    </div>
+                </ToolTip>
             </div>
             <div class="xt-search-divider"></div>
         </div>
@@ -46,31 +59,52 @@
         }
         else if (Model.IsHomeVisible)
         {
-            <div class="xt-home-scroll">
-                <div @ref="_homeInner" class="xt-home-stack">
-                    <text class="xt-home-heading">@Strings.home_recent.CurrentValue</text>
-                    @foreach (var row in Model.RecentItems.Chunk(9).Select((r, i) => (Items: r, Index: i)))
+            <div class="xt-between xt-home-header">
+                <div class="xt-row xt-gap-md">
+                    <text class="xt-symbol xt-home-symbol">@(Model.ShowingOnlyRecentItems ? "\uE81C" : "\uECA5")</text>
+                    <text class="xt-home-heading">@(Model.ShowingOnlyRecentItems ? Strings.home_recent.CurrentValue : Strings.home_quick_access.CurrentValue)</text>
+                    @if (HasMoreHome)
                     {
-                        <div @key="row.Index" class="xt-grid-row-9">
-                            @foreach (var item in row.Items)
-                            {
-                                <LauncherTile @key="item" Item="@item" Title="@item.Title" FallbackIcon="@AppCore.IconSource" Activate="ActivateTile" />
-                            }
-                        </div>
+                        <Button class="xt-home-expand" aria-label="@ExpandLabel" @onclick="ToggleHome">
+                            <div class="xt-row xt-gap-sm">
+                                <text>@ExpandLabel</text>
+                                <text class="xt-symbol">@(_homeExpanded ? "\uE70E" : "\uE70D")</text>
+                            </div>
+                        </Button>
                     }
                 </div>
+                <Button class="xt-home-clipboard" aria-label="@Strings.welcome_tip_clipboard_title.CurrentValue" @onclick="ShowClipboard">
+                    <div class="xt-row xt-gap-md">
+                        <text class="xt-symbol">&#xE77F;</text>
+                        <text>@Strings.welcome_tip_clipboard_title.CurrentValue</text>
+                    </div>
+                </Button>
             </div>
+            <AwAUI.UI.Div class="xt-home-scroll" ScrollController="@_homeScroll">
+                <div @ref="_homeInner" class="xt-home-stack">
+                    <div @ref="_homeGrid" class="xt-tile-grid">
+                        @foreach (var item in Model.RecentItems)
+                        {
+                            <LauncherTile @key="item" Item="@item" Title="@item.Title" Activate="ActivateTile" />
+                        }
+                    </div>
+                </div>
+            </AwAUI.UI.Div>
+            @if (Model.RecentItems.Count > 0)
+            {
+                <LauncherSelectionBar Model="@Model" />
+            }
         }
         else
         {
             <div class="xt-search-results">
-                @if (Model.TopItems.Count > 0)
+                @if (TileCount > 0)
                 {
-                    <div class="xt-command-strip">
-                        <div class="xt-grid-row-9">
-                            @foreach (var item in Model.TopItems)
+                    <div class="@StripClass">
+                        <div class="@(SingleAction ? "xt-single-action" : "xt-tile-grid")">
+                            @foreach (var item in Model.TopItems.Skip(FirstTile))
                             {
-                                <LauncherTile @key="item" Item="@item" Title="@item.Title" Activate="ActivateTile" />
+                                <LauncherTile @key="item" Item="@item" Title="@item.Title" Compact="@SingleAction" Standalone="@(Model.ResultRows.Count == 0)" Activate="ActivateTile" />
                             }
                         </div>
                     </div>
@@ -83,16 +117,39 @@
                         }
                         @if (Model.IsEmptyHintVisible)
                         {
-                            <text class="xt-empty-hint">@(string.Format(Strings.search_no_match.CurrentValue, Model.QueryText))</text>
+                            <div class="xt-empty-hint">
+                                <text class="xt-symbol">&#xE721;</text>
+                                <text class="xt-muted xt-trim">@EmptyHint</text>
+                                <Button class="xt-btn-small xt-empty-clear" aria-label="@Strings.common_clear_search.CurrentValue" @onclick="ClearSearch">
+                                    <div class="xt-row xt-gap-md">
+                                        <text>@Strings.common_clear_search.CurrentValue</text>
+                                        <text class="xt-key-hint">Esc</text>
+                                    </div>
+                                </Button>
+                            </div>
                         }
                     </div>
                 </AwAUI.UI.Div>
+                @if (WebAlternative is { } web)
+                {
+                    <div class="@(TileCount > 0 ? "xt-web-bar with-caption" : "xt-web-bar")">
+                        @if (TileCount > 0)
+                        {
+                            <LauncherSelectionBar Model="@Model" CaptionOnly="true" />
+                        }
+                        <LauncherTile @key="web" Item="@web" Title="@web.Title" Compact="true" Activate="ActivateTile" />
+                    </div>
+                }
+                else if (Model.TopItems.Count > 1 && Model.ResultRows.Count == 0)
+                {
+                    <LauncherSelectionBar Model="@Model" />
+                }
             </div>
         }
 
-        @if (_message is not null)
+        @if (_message is { } message)
         {
-            <div class="xt-toast"><text class="xt-toast-text">@_message</text></div>
+            <ToastView @key="message" Message="@message" Dismiss="DismissToast" />
         }
     </div>
 </AwAUI.UI.Div>

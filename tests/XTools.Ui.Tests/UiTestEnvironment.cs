@@ -43,6 +43,7 @@ internal sealed class UiTestEnvironment : IAsyncDisposable
     public string Root { get; }
     public AppPaths Paths { get; }
     public PluginManager Plugins => _plugins;
+    public UsageTracker Usage => _usage;
     public SettingsService Settings => _settings;
     public MainViewModel ViewModel { get; }
 
