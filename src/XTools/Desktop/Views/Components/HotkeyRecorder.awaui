@@ -1,0 +1,11 @@
+<div class="xt-recording" @ref="_hint">
+    <text class="xt-symbol">&#xE765;</text>
+    <text class="xt-recording-hint">@Hint</text>
+    <Button class="xt-btn-small" @onclick="Cancel">@Strings.common_cancel.CurrentValue</Button>
+</div>
+
+@code {
+    public AwAUI.UI.ScrollController Scroll { get; set; } = null!;
+    public string Hint { get; set; } = "";
+    public Action Cancel { get; set; } = null!;
+}

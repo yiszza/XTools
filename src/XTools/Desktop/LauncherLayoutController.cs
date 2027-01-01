@@ -124,7 +124,7 @@ internal sealed class LauncherLayoutController
                     catch (Exception error) { _logger.LogWarning(error, "释放未挂载布局失败"); }
                 }
             }
-            _actions.ShowToast(string.Format(Strings.toast_plugin_error.CurrentValue, e.Entry.PluginName));
+            _actions.ShowToast(new(string.Format(Strings.toast_plugin_error.CurrentValue, e.Entry.PluginName), ToastSeverity.Error));
         }
     }
 

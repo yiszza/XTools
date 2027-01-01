@@ -1,0 +1,13 @@
+<div class="xt-page-frame">
+    <AwAUI.UI.Div class="xt-page-body" ScrollController="@Scroll">@Children</AwAUI.UI.Div>
+    @if (Model.Status is { } status)
+    {
+        <ToastView @key="status" Message="@status" Dismiss="Model.Dismiss" />
+    }
+</div>
+
+@code {
+    public StatusViewModel Model { get; set; } = null!;
+    public AwAUI.UI.ScrollController? Scroll { get; set; }
+    public AwAUI.UI.NodeList? Children { get; set; }
+}

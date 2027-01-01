@@ -1,0 +1,14 @@
+<div class="xt-shortcut-keys" aria-label="@Gesture">
+    @foreach (var part in Gesture.Split('+').Select((key, index) => (Key: key, Index: index)))
+    {
+        @if (part.Index > 0)
+        {
+            <text @key="part.Index * 2 - 1" class="xt-key-join">+</text>
+        }
+        <text @key="part.Index * 2" class="xt-keycap">@part.Key</text>
+    }
+</div>
+
+@code {
+    public string Gesture { get; set; } = "";
+}

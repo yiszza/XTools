@@ -1,0 +1,14 @@
+<div class="@ToastClass" role="@(Message.Severity == ToastSeverity.Error ? AwAUI.UI.Role.Alert : AwAUI.UI.Role.Status)">
+    <text class="xt-toast-icon">@Glyph</text>
+    <div class="xt-toast-body">
+        <text class="xt-toast-text">@Message.Text</text>
+    </div>
+    <Button class="xt-btn-titlebar xt-toast-close" aria-label="@Strings.common_close.CurrentValue" @onclick="Close">
+        <text class="xt-symbol">&#xE8BB;</text>
+    </Button>
+</div>
+
+@code {
+    public ToastMessage Message { get; set; } = null!;
+    public Action<ToastMessage> Dismiss { get; set; } = null!;
+}

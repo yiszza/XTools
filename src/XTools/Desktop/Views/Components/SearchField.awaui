@@ -1,0 +1,27 @@
+<div class="xt-search-field @Class">
+    <AwAUI.UI.Input @ref="Field" Id="@InputId" class="xt-input xt-search-input"
+        Value="@Value" Placeholder="@Placeholder" AriaLabel="@Placeholder"
+        OnInput="OnInput" OnKeyDownCapture="OnFieldKeyDown" />
+    <text class="xt-symbol xt-search-icon">&#xE721;</text>
+    @if (Value.Length > 0)
+    {
+        <Button class="xt-btn-titlebar xt-search-clear" aria-label="@Strings.common_clear_search.CurrentValue" @onclick="Clear">
+            <text class="xt-symbol">&#xE8BB;</text>
+        </Button>
+    }
+    else if (ShowShortcut)
+    {
+        <text class="xt-search-shortcut">Ctrl+F</text>
+    }
+</div>
+
+@code {
+    public string Class { get; set; } = "";
+    public string? InputId { get; set; }
+    public string Value { get; set; } = "";
+    public string Placeholder { get; set; } = "";
+    public Action<string> Changed { get; set; } = null!;
+    public Action<AwAUI.UI.KeyEvent>? KeyDown { get; set; }
+    public bool ShowShortcut { get; set; }
+    public AwAUI.UI.Ref<AwAUI.UI.Element>? InputRef { get; set; }
+}

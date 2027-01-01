@@ -7,6 +7,7 @@ generated_namespace = "XTools.Localization"
 # 通用
 common_ok = "OK"
 common_cancel = "Cancel"
+common_clear_search = "Clear search"
 common_close = "Close"
 common_install = "Install"
 common_update = "Update"

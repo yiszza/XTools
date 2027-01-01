@@ -2,6 +2,7 @@ using XTools.Localization;
 using Microsoft.Extensions.Logging.Abstractions;
 using XTools.Contracts;
 using XTools.Platform;
+using XTools.ViewModels;
 using Xunit;
 
 namespace XTools.Ui.Tests;
@@ -73,16 +74,18 @@ public sealed class WindowServiceTests
     public async Task 静态收尾分发只对Hide执行隐藏且保留非法Url与KeepOpen输入()
     {
         var hidden = 0;
-        var toasts = new List<string>();
+        var toasts = new List<ToastMessage>();
         var log = NullLogger.Instance;
 
         await WindowService.DispatchAsync(new CommandAction.KeepOpen("ok"), () => hidden++, toasts.Add, 0, () => false, log);
         Assert.Equal(0, hidden);
-        Assert.Equal(["ok"], toasts);
+        Assert.Equal("ok", Assert.Single(toasts).Text);
+        Assert.Equal(ToastSeverity.Info, toasts[0].Severity);
 
         await WindowService.DispatchAsync(new CommandAction.OpenUrl("javascript:alert(1)"), () => hidden++, toasts.Add, 0, () => false, log);
         Assert.Equal(0, hidden);
-        Assert.Equal(Strings.toast_invalid_web_url.CurrentValue, toasts[^1]);
+        Assert.Equal(Strings.toast_invalid_web_url.CurrentValue, toasts[^1].Text);
+        Assert.Equal(ToastSeverity.Warning, toasts[^1].Severity);
 
         await WindowService.DispatchAsync(new CommandAction.Hide(), () => hidden++, toasts.Add, 0, () => false, log);
         Assert.Equal(1, hidden);

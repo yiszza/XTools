@@ -31,6 +31,21 @@ public sealed class AccentPickerTests
         Assert.Equal(3, changes);
     }
 
+    [Theory]
+    [InlineData("#000000")]
+    [InlineData("#ffffff")]
+    [InlineData("#ffff00")]
+    [InlineData("#0000ff")]
+    [InlineData("#0078d4")]
+    public void AccentTextStaysReadableOnThemedSurfaces(string hex)
+    {
+        var color = ColorMath.Parse(hex);
+        var light = DesktopTheme.AccentInk(color, false);
+        var dark = DesktopTheme.AccentInk(color, true);
+        Assert.True((ColorMath.Luminance(ColorMath.Parse("#f8f8f8")) + 0.05) / (ColorMath.Luminance(light) + 0.05) >= 4.5);
+        Assert.True((ColorMath.Luminance(dark) + 0.05) / (ColorMath.Luminance(ColorMath.Parse("#303030")) + 0.05) >= 4.5);
+    }
+
     [Fact]
     public void DarkModeAdjustmentDoesNotChangeSubsequentLightAccents()
     {

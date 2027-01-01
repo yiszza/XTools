@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using XTools.Contracts;
 using XTools.Localization;
+using XTools.ViewModels;
 
 namespace XTools.Platform;
 
@@ -31,7 +32,7 @@ public static class WindowService
             Fit(desired.Height, workArea.Height, MinHeight, plugin ? MaxPluginHeight : MaxListHeight, plugin ? 56 : 0));
     }
 
-    internal static async Task DispatchAsync(CommandAction? action, Action hide, Action<string> toast,
+    internal static async Task DispatchAsync(CommandAction? action, Action hide, Action<ToastMessage> toast,
         nint target, Func<bool> canSendPaste, ILogger logger)
     {
         switch (action)
@@ -44,7 +45,7 @@ public static class WindowService
             case CommandAction.KeepOpen keepOpen:
                 if (!string.IsNullOrEmpty(keepOpen.Toast))
                 {
-                    toast(keepOpen.Toast);
+                    toast(new(keepOpen.Toast));
                 }
 
                 break;
@@ -52,11 +53,11 @@ public static class WindowService
             case CommandAction.CopyText copy:
                 if (Win32.SetClipboardText(copy.Text))
                 {
-                    toast(Strings.toast_copied.CurrentValue);
+                    toast(new(Strings.toast_copied.CurrentValue, ToastSeverity.Success));
                 }
                 else
                 {
-                    toast(Strings.toast_copy_failed.CurrentValue);
+                    toast(new(Strings.toast_copy_failed.CurrentValue, ToastSeverity.Error));
                 }
 
                 break;
@@ -64,7 +65,7 @@ public static class WindowService
             case CommandAction.PasteText paste:
                 if (target == 0 || !Win32.IsWindow(target) || !Win32.SetClipboardText(paste.Text))
                 {
-                    toast(Strings.toast_copy_failed.CurrentValue);
+                    toast(new(Strings.toast_copy_failed.CurrentValue, ToastSeverity.Error));
                     break;
                 }
 
@@ -81,22 +82,20 @@ public static class WindowService
             case CommandAction.OpenUrl openUrl:
                 if (!IsWebUrl(openUrl.Url))
                 {
-                    toast(Strings.toast_invalid_web_url.CurrentValue);
+                    toast(new(Strings.toast_invalid_web_url.CurrentValue, ToastSeverity.Warning));
                     break;
                 }
-                OpenShell(openUrl.Url, logger, toast);
-                hide();
+                if (OpenShell(openUrl.Url, logger, toast)) hide();
                 break;
 
             case CommandAction.OpenPath openPath:
                 if (!TryResolveLocalPath(openPath.Path, out var localPath))
                 {
-                    toast(Strings.toast_invalid_path.CurrentValue);
+                    toast(new(Strings.toast_invalid_path.CurrentValue, ToastSeverity.Warning));
                     break;
                 }
 
-                OpenShell(localPath, logger, toast);
-                hide();
+                if (OpenShell(localPath, logger, toast)) hide();
                 break;
 
             case CommandAction.ShowInFolder showInFolder:
@@ -157,16 +156,18 @@ public static class WindowService
         }
     }
 
-    private static void OpenShell(string target, ILogger logger, Action<string> toast)
+    private static bool OpenShell(string target, ILogger logger, Action<ToastMessage> toast)
     {
         try
         {
             Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+            return true;
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "打开目标失败：{Target}", target);
-            toast(string.Format(Strings.toast_open_failed.CurrentValue, ex.Message));
+            toast(new(string.Format(Strings.toast_open_failed.CurrentValue, ex.Message), ToastSeverity.Error));
+            return false;
         }
     }
 

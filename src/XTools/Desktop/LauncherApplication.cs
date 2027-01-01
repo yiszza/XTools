@@ -238,11 +238,9 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
             previous.CommandHotkeys.Any(pair => options.CommandHotkeys.GetValueOrDefault(pair.Key) != pair.Value))
             SyncCommandHotkeys();
 
-        var themeChanged = previous.Theme != options.Theme || previous.ThemeColor != options.ThemeColor;
-        if (_launcher.IsVisible && (themeChanged || previous.LauncherOpacity != options.LauncherOpacity))
-            DesktopTheme.Apply(_launcher, options);
-        if (themeChanged)
+        if (previous.Theme != options.Theme || previous.ThemeColor != options.ThemeColor)
         {
+            if (_launcher.IsVisible) DesktopTheme.Apply(_launcher, options);
             if (_preferences is { IsVisible: true }) DesktopTheme.Apply(_preferences, options);
             if (_welcome is { IsVisible: true }) DesktopTheme.Apply(_welcome, options);
             Dialogs.ApplyTheme(options);
@@ -340,7 +338,7 @@ internal sealed partial class LauncherApplication(SingleInstance? instance, stri
         Service<ILogger<LauncherApplication>>().LogWarning(error,
             "Plugin layout {Layout} failed during {Operation}", layout.GetType().FullName, operation);
 
-    public void ShowToast(string message) => _view.Toast(message);
+    public void ShowToast(ToastMessage message) => _view.Toast(message);
 
     public Task ApplyActionAsync(CommandAction? action) =>
         WindowService.DispatchAsync(action, () => { Hide(); Model.ClearAll(); }, ShowToast,

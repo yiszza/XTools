@@ -1,0 +1,16 @@
+<ToolTip Content="@(string.Join(" · ", Tags))" ShowDelay="400">
+    <div class="xt-plugin-tags">
+        @foreach (var item in Tags.Take(3).Select((tag, index) => (Text: tag, Index: index)))
+        {
+            <text @key="item.Index" class="xt-plugin-tag">@item.Text</text>
+        }
+        @if (Tags.Count > 3)
+        {
+            <text class="xt-muted">+@(Tags.Count - 3)</text>
+        }
+    </div>
+</ToolTip>
+
+@code {
+    public IReadOnlyList<string> Tags { get; set; } = [];
+}

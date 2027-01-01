@@ -16,7 +16,7 @@ public interface IWindowActions
     /// 提示文字。
     /// Toast text.
     /// </param>
-    void ShowToast(string message);
+    void ShowToast(ToastMessage message);
 
     /// <summary>
     /// 执行命令返回的动作。
