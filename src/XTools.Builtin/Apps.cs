@@ -14,10 +14,12 @@ internal readonly struct AppNameMatcher
 {
     private readonly string _query;
     private readonly int _maxDistance;
+    private readonly bool _strongMatchesOnly;
 
     public AppNameMatcher(string query)
     {
         _query = query.Trim().ToLowerInvariant();
+        _strongMatchesOnly = ClipboardHistoryHandler.HasTrigger(_query);
         _maxDistance = _query.AsSpan().ContainsAnyExceptInRange('a', 'z')
             ? 0
             : FuzzyMatcher.AllowedDistance(_query.Length);
@@ -57,6 +59,9 @@ internal readonly struct AppNameMatcher
         {
             return 0.80;
         }
+
+        // Keep direct names and prefixes, but skip weak matches for clipboard commands.
+        if (_strongMatchesOnly) return 0;
 
         if (app.FullPinyin.Contains(q, StringComparison.Ordinal) ||
             app.Initials.Contains(q, StringComparison.Ordinal))

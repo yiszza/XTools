@@ -55,10 +55,15 @@ public sealed class ClipboardCommandTests
             await unavailable.ActivateAsync(Context, input, "unavailable"));
 
         var handler = new ClipboardHistoryHandler(_history);
-        Assert.Equal(Strings.clipboard_empty.CurrentValue, Assert.Single(await handler.QueryAsync(Context, input)).Title);
+        var empty = Assert.Single(await handler.QueryAsync(Context, input));
+        Assert.Equal(Strings.clipboard_empty.CurrentValue, empty.Title);
+        Assert.Equal(new CommandAction.KeepOpen(null), await handler.ActivateAsync(Context, input, empty.Id));
         _history.Items.Add(Text("one", "hello"));
-        var results = await handler.QueryAsync(Context, LauncherInput.FromText("cb missing"));
-        Assert.Equal(Strings.clipboard_no_match.CurrentValue, Assert.Single(results).Title);
+        var filter = LauncherInput.FromText("cb missing");
+        var noMatch = Assert.Single(await handler.QueryAsync(Context, filter));
+        Assert.Equal(Strings.clipboard_no_match.CurrentValue, noMatch.Title);
+        Assert.Equal(new CommandAction.KeepOpen(null), await handler.ActivateAsync(Context, filter, noMatch.Id));
+        Assert.Null(_history.Attempted);
         Assert.Equal(0, _host.InvocationCount);
     }
 

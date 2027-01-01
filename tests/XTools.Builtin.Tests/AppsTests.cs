@@ -25,6 +25,20 @@ public sealed class AppsTests
         Assert.Equal("usage:app.lnk", app.UsageKey);
     }
 
+    [Theory]
+    [InlineData("Cobalt", "cb", false)]
+    [InlineData("My Clipboard", "clipboard", true)]
+    [InlineData("注册表编辑器", "CB ", false)]
+    [InlineData("Clipboard Viewer", "clipboard", true)]
+    [InlineData("CB Studio", "cb", true)]
+    [InlineData("注册表编辑器", "zcb", true)]
+    [InlineData("计算器", "jq", true)]
+    public void ClipboardKeywordsSuppressOnlyWeakAppMatches(string name, string query, bool shouldMatch)
+    {
+        var app = new AppEntry(name, "app.lnk") { TargetPath = "app.exe", IconPath = "app.ico" };
+        Assert.Equal(shouldMatch, new AppNameMatcher(query).Score(app) > 0);
+    }
+
     [Fact]
     public async Task 取消旧查询不取消共享的首次扫描()
     {

@@ -11,9 +11,10 @@ namespace XTools.Builtin;
 /// </summary>
 internal sealed class ClipboardHistoryHandler : IResultsCommandHandler, IInputMatcher
 {
-    public bool CanMatch(LauncherInput input)
+    public bool CanMatch(LauncherInput input) => HasTrigger(input.Text);
+
+    internal static bool HasTrigger(string text)
     {
-        var text = input.Text;
         foreach (var prefix in TriggerPrefixes)
         {
             if (text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
@@ -24,6 +25,7 @@ internal sealed class ClipboardHistoryHandler : IResultsCommandHandler, IInputMa
     }
 
     private const string ClearItemId = "__clear_clipboard_history__";
+    private const string EmptyItemId = "empty";
     private static readonly string[] TriggerPrefixes = ["clipboard", "剪贴板", "粘贴板", "历史", "cb"];
 
     private readonly IClipboardHistoryAccessor? _history;
@@ -70,9 +72,9 @@ internal sealed class ClipboardHistoryHandler : IResultsCommandHandler, IInputMa
         {
             results.Add(new CommandResultItem
             {
-                Id = "empty",
+                Id = EmptyItemId,
                 Title = query.Length > 0 ? Strings.clipboard_no_match.CurrentValue : Strings.clipboard_empty.CurrentValue,
-                Subtitle = Strings.clipboard_empty_desc.CurrentValue,
+                Subtitle = query.Length > 0 ? Strings.clipboard_no_match_desc.CurrentValue : Strings.clipboard_empty_desc.CurrentValue,
                 Icon = IconSpec.FromEmoji("📋"),
             });
         }
@@ -97,6 +99,9 @@ internal sealed class ClipboardHistoryHandler : IResultsCommandHandler, IInputMa
         {
             return new CommandAction.KeepOpen(Strings.clipboard_unavailable_toast.CurrentValue);
         }
+
+        // Activating an empty state refreshes the search without attempting to copy a placeholder.
+        if (itemId == EmptyItemId) return new CommandAction.KeepOpen(null);
 
         if (string.Equals(itemId, ClearItemId, StringComparison.Ordinal))
         {
